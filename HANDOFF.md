@@ -1,0 +1,131 @@
+# 交接文件 · 香港麻雀釣魚（給下一位代理）
+
+> 最後更新：2026-12-02 · 版本 **1.4.164** · 主分支 `main`（已推送上線）
+
+## 1. 專案是什麼
+
+`Mahjong-fishing` 是純靜態的 **香港麻雀釣魚** 網頁遊戲，上線網址見 `README.md` 頂端
+（https://timmylaikh.github.io/Mahjong-fishing/ ）。四位玩家在同一片海底拋竿釣牌，
+從無限加權牌池釣起麻將牌，湊成合法牌型胡牌。單機模式由三位 AI 自動補位；聯機用 PeerJS P2P 房間碼。
+
+- 沒有後端、帳號、配對服務、框架、打包步驟；所有狀態都在瀏覽器內。
+- 所有玩家可見文字一律 **繁體中文**。
+- 每次改動都要小而明確、可測試，並記錄在 `CHANGELOG.md`。
+- `AGENTS.md` 是完整專案規格（規則引擎、派彩、 state machine、聯機協定、UI、素材、Storage 與驗證清單），
+  **接手時請先完整讀過一遍**，本文件只補充交接所需的實務資訊。
+
+## 2. 目前狀態
+
+- 目前版本 **1.4.164**：玄武造型改用 Downloads 中最新的 `xuanwu_black_final_v10.png`，
+  去黑底、裁切透明 PNG 後覆蓋 `assets/characters/turtle.png`；同時更新 `AGENTS.md` 與新增本文件。
+- 1.4.139–1.4.164 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+  （魷魚潑墨、猴子偷錢、長頸鹿偷看等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
+- 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
+- 最近一輪完整驗證全綠：abilities 12/0、static 10/0、custom 8/0、rules 64/0、payout 12/0、net 2/0、
+  四次 `node --check`、`git diff --check`。
+
+## 3. 工作環境與流程
+
+- 工作樹：`/home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table`（分支 `hkma-fan-table`）。
+  主 repo checkout：`/home/timmy/Mahjong-fishing`。
+- 在本工作樹開發 → commit → 回主 repo `git merge hkma-fan-table` → **直接 push `main`（不開 PR）**
+  → 用不同 cachebust 驗證線上是新程式碼。
+- Node 不在 PATH 時用 `/home/timmy/.local/node/bin/node`；Pillow 只在 `/home/timmy/miniconda3/bin/python3`。
+- push 用 `~/.git-credentials-mahjong`（如需重新設定 credential helper）。
+- 瀏覽器檢查一律用 `?test=1&v=<全新數字或版本>`，例如 `?test=1&v=1.4.164-check-1`。
+  headless 分頁不會跨工具呼叫保留，請在同一次呼叫完成 setup、probe 與截圖。
+  `.playwright-mcp/` 是暫存檔，**永不 commit**。
+- 以原生／inline 方式執行，不派遣 subagent（使用者要求）。
+
+### 版本號遞增（每次改動都做，順序很重要）
+
+1. **TDD RED**：先把 `tests/hkma-ui.test.mjs` 內所有版本 pin
+   （形式如 `1\.4\.164` 的 escaped regex）改成下一版，例如 `1\.4\.165`；執行靜態測試應得到
+   `9 通過，1 失敗`。
+2. 再生產碼 pin 全部改掉：
+   - `js/game.js`（`rules.js?v=`、`abilities.js?v=`、`wildcard.png?v=`、`ink-splash.png?v=`）
+   - `index.html`（`css/style.css?v=`、`js/game.js?v=`）
+   - `README.md` 頂端遊玩連結
+   - `CHANGELOG.md` 最前面新增 `## <新版本> — ...`
+   - 若改到規則引擎／音訊／牌面繪製，記得同步 `js/game.js` 內對應 import 的版本。
+3. 重跑驗證，靜態測試回到 `10 通過，0 失敗`。
+4. 每次版本只 +1（1.4.163 → 1.4.164 → 1.4.165 …）；`js/tiles.js` 的 `1.4.99` pin 是獨立的，
+   除非真的改到牌面繪製否則不要動。
+
+### 驗證指令（commit 前必跑）
+
+```sh
+cd /home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table
+NODE=/home/timmy/.local/node/bin/node
+$NODE --check js/rules.js && $NODE --check js/payout.js && \
+$NODE --check js/game.js && $NODE --check js/net.js
+$NODE tests/abilities.test.mjs     # 12 通過，0 失敗
+$NODE tests/hkma-ui.test.mjs       # 10 通過，0 失敗
+$NODE tests/custom-patterns.test.mjs # 8 通過，0 失敗
+$NODE tests/rules.test.mjs         # 64 通過，0 失敗
+$NODE tests/payout.test.mjs        # 12 通過，0 失敗
+$NODE tests/net.test.mjs           # 2 通過，0 失敗
+git diff --check
+```
+
+注意：`npm test` 只跑 `tests/rules.test.mjs`，其餘 suites 必須手動執行。
+所有測試用極簡本地 harness + `process.exitCode`，沒有外部測試框架。
+
+### 素材替換流程（角色圖）
+
+1. 來源通常在 `/mnt/c/Users/timmy/Downloads/`。先用 Pillow 看 mode、size、alpha、角落像素。
+2. 若是黑底不透明圖：從四邊對 `max(r,g,b) <= 12` 的近黑像素做 flood-fill 設為透明，
+   再 `im.getbbox()` 裁切，存成 RGBA 覆蓋 `assets/characters/<id>.png`。
+3. 絕對不要動 `assets/tiles/` 那 43 張 120×181 牌面 PNG。
+
+## 4. 不可違反的限制
+
+- 43 張牌面 PNG 不可改；`TILE_ASSET_VERSION` 與牌面繪製保持原樣。
+- HUD 高度固定，canvas / 海底幾何只能因 viewport resize 改變；status / toast / claim box /
+  meld / flowers / hand / score UI 不得撐大 HUD。
+- localStorage 只允許 `mf-sound`、`mf-volume`、`mf-fantotal`、`mf-hookspeed`、`mf-gameseconds`；
+  絕不新增金錢／番數上限／AI 強度／提示等鍵。
+- `FAN_CAP` 保持 `Infinity`；房間只傳 `fanCapTen` boolean，10 或無限由各裝置本地推導。
+- `js/rules.js` 必須保持 pure（只 import `tiles.js`，不碰 DOM／audio／timer／storage）。
+- 玩家可見字串是合約（例如等待狀態必須是 `拋竿釣起你需要的牌吧！(點擊屏幕)`、
+  `房主已離開` 等）；改之前先查 `AGENTS.md`。
+- HKMA《香港麻雀總例》是最終番數依據；`自訂牌型` 標籤只出現在牌型一覽，結算與語音不出現。
+- 不使用 subagent；回覆使用者一律繁體中文。
+
+## 5. 檔案地圖（速查）
+
+| 檔案 | 用途 |
+| --- | --- |
+| `index.html` | 純 markup：canvas、HUD、大廳、modals、claim bars、計分、說明。無 inline CSS/JS。 |
+| `css/style.css` | 所有樣式與響應式規則；固定 HUD 高度。 |
+| `js/tiles.js` | Node-safe 牌 ID／名稱／圖片路徑／繪製 helper（34 常規 + 8 花）。 |
+| `js/rules.js` | Pure 規則引擎：`evaluateHand`、`findWaits`、`PATTERN_TABLE`、`FLOWER_PATTERN_TABLE`、`ABSORBS` 等。 |
+| `js/payout.js` | Pure 派彩／結算：`payoutMultiplier`、`winPayout`、`settleRound`（non-mutating）。 |
+| `js/abilities.js` | 角色能力 pure helper（被動／主動技能資料與計算）。 |
+| `js/game.js` | 瀏覽器編排：state machine、海底、畫面、輸入、AI、網路訊息、HUD、技能 UI。 |
+| `js/net.js` | PeerJS wrapper；`networkSafe()` 把非有限數轉 null（避免 Infinity 讓 PeerJS 打包丟錯誤）。 |
+| `js/audio.js` | CC0 背景音樂、音色、短打牌音效；`mf-sound` / `mf-volume` 讀寫。 |
+| `assets/characters/*.png` | 角色圖（含 `turtle.png` = 玄武）。 |
+| `assets/tiles/*.png` | 43 張牌面（不可改）。 |
+| `tests/*.test.mjs` | abilities / hkma-ui / custom-patterns / rules / payout / net 六套測試。 |
+| `tests/browser-ai-discard.test.html` | 瀏覽器回歸頁：強制 AI 出牌，檢查例外與河牌。 |
+| `README.md` / `CHANGELOG.md` / `CREDITS.md` / `AGENTS.md` / `HANDOFF.md` | 玩家文件、變更歷史、授權來源、完整規格、本交接文件。 |
+
+## 6. 待辦與注意事項
+
+- 真實兩台裝置的 PeerJS WebRTC smoke test 仍未做；目前以訊息層／瀏覽器模擬作為實務檢查。
+- 語音只接受明確的 `zh-HK`／粵語 voice；沒有就靜音，絕不 fallback 到普通話。
+- iPhone 靜音開關仍會靜音 `speechSynthesis`；切勿設定 `navigator.audioSession.type = 'playback'`。
+- 部署是 GitHub Pages from `main`；push 後用不同 cachebust 抓取
+  `index.html`、`js/game.js`、`js/payout.js`、`css/style.css` 確認線上為新程式碼。
+- 每次改 `css/style.css` 或 `js/game.js` 記得 bump `index.html` 的 pin；改 `audio.js` / `rules.js` /
+  `tiles.js` 記得 bump `js/game.js` 內對應 import 的 pin。
+
+## 7. 接手第一步建議
+
+1. 讀 `AGENTS.md` 與 `CHANGELOG.md` 最近幾條，確認目前行為與限制。
+2. 跑一次第 3 節的完整驗證，確認工作樹是綠的。
+3. 用 `?test=1&v=<新值>` 開瀏覽器確認玄武新造型與技能按鈕正常、無 console 錯誤、
+   320/375/768/1073/1366 px 無水平溢出。
+4. 有新需求時，照第 3 節的「版本號遞增」順序做，完成後 commit → merge → push → 線上驗證 →
+   更新 `CHANGELOG.md`／`AGENTS.md`（必要時更新本文件）。
