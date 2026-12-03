@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.170';
+} from './rules.js?v=1.4.171';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.170';
+} from './abilities.js?v=1.4.171';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -29,6 +29,8 @@ const ui = {
   abilityButtons: el('abilityButtons'), giraffeTargetPicker: el('giraffeTargetPicker'),
   giraffeTargetOptions: el('giraffeTargetOptions'), giraffeTargetCancel: el('giraffeTargetCancel'),
   peekPanel: el('peekPanel'), inkOverlay: el('inkOverlay'),
+  characterTip: el('characterTip'), characterTipName: el('characterTipName'),
+  characterTipKind: el('characterTipKind'), characterTipDesc: el('characterTipDesc'),
   tilesMeta: el('tilesMeta'), flowers: el('flowers'),
   claimBar: el('claimBar'), claimWho: el('claimWho'), claimTile: el('claimTile'),
   claimTimer: el('claimTimer'), claimActions: el('claimActions'),
@@ -87,7 +89,7 @@ const AVATAR_ICONS = ['🧍', '🧍‍♂️', '🧍‍♀️', '💃'];
 // Character art is fetched by URL, so a new PNG stays invisible to players who
 // already cached the old one unless the query string changes. Keep this in step
 // with the release pin in index.html whenever a character file is replaced.
-const CHARACTER_ASSET_VERSION = '1.4.170';
+const CHARACTER_ASSET_VERSION = '1.4.171';
 
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
@@ -851,6 +853,135 @@ function clearNotices() {
   game.toastTimer = null;
   if (ui.toast) ui.toast.classList.remove('show');
   setStatus('');
+}
+
+/* ------------------------------------------------------------------ *
+ * Waiting-room character balloon help (1.4.171)
+ *
+ * Hover / keyboard focus / tap on a character button shows a speech bubble
+ * with its name and skill. The bubble is a body-level fixed element because
+ * the room card clips overflow, and it ignores the pointer so it can never
+ * block the tap that selects the character.
+ * ------------------------------------------------------------------ */
+
+/** Character button the bubble currently describes, or null when hidden. */
+let characterTipButton = null;
+/** Timer that closes the bubble after a character is picked. */
+let characterTipTimer = null;
+const CHARACTER_TIP_GAP = 8;
+const CHARACTER_TIP_VIEWPORT_MARGIN = 4;
+const CHARACTER_TIP_PIN_MS = 4000;
+/** Keep the tail this far from the balloon's rounded corners. */
+const CHARACTER_TIP_TAIL_INSET = 18;
+
+function characterTipDef(button) {
+  return CHARACTERS.find((item) => item.id === button?.dataset?.character);
+}
+
+function hideCharacterTip() {
+  if (characterTipTimer) {
+    clearTimeout(characterTipTimer);
+    characterTipTimer = null;
+  }
+  if (ui.characterTip) {
+    ui.characterTip.classList.remove('show');
+    ui.characterTip.hidden = true;
+  }
+  if (characterTipButton) delete characterTipButton.dataset.tipPinned;
+  characterTipButton = null;
+}
+
+/** Place the bubble above `button` (below it when there is no headroom) and
+ *  slide its tail so it still points at the button when clamped to an edge. */
+function positionCharacterTip(button) {
+  const tip = ui.characterTip;
+  if (!tip || !button) return;
+  const rect = button.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  const gap = CHARACTER_TIP_GAP;
+  const below = tipRect.height > rect.top - gap - CHARACTER_TIP_VIEWPORT_MARGIN;
+  const left = Math.max(
+    CHARACTER_TIP_VIEWPORT_MARGIN,
+    Math.min(rect.left + rect.width / 2 - tipRect.width / 2,
+      window.innerWidth - tipRect.width - CHARACTER_TIP_VIEWPORT_MARGIN),
+  );
+  tip.classList.toggle('below', below);
+  tip.style.left = `${left}px`;
+  tip.style.top = `${below ? rect.bottom + gap : rect.top - tipRect.height - gap}px`;
+  // Tail offset from the balloon's own left edge; it stays inside the balloon.
+  const tail = Math.max(CHARACTER_TIP_TAIL_INSET, Math.min(
+    rect.left + rect.width / 2 - left,
+    tipRect.width - CHARACTER_TIP_TAIL_INSET,
+  ));
+  tip.style.setProperty('--tip-tail', `${tail}px`);
+}
+
+function showCharacterTip(button) {
+  const def = characterTipDef(button);
+  const tip = ui.characterTip;
+  if (!def || !tip) return;
+  if (characterTipTimer) {
+    clearTimeout(characterTipTimer);
+    characterTipTimer = null;
+  }
+  if (ui.characterTipName) ui.characterTipName.textContent = def.name;
+  if (ui.characterTipKind) {
+    ui.characterTipKind.textContent = def.ability.kind === 'active' ? '主動技能' : '被動能力';
+    ui.characterTipKind.classList.toggle('active', def.ability.kind === 'active');
+  }
+  if (ui.characterTipDesc) {
+    const cd = def.ability.cdSeconds ? `（CD ${def.ability.cdSeconds} 秒）` : '';
+    ui.characterTipDesc.textContent = `${def.ability.desc}${cd}`;
+  }
+  if (characterTipButton && characterTipButton !== button) delete characterTipButton.dataset.tipPinned;
+  characterTipButton = button;
+  tip.hidden = false;
+  tip.classList.add('show');
+  positionCharacterTip(button);
+}
+
+/** Keep the bubble open briefly after a pick so the tap has visible feedback. */
+function pinCharacterTip(button) {
+  showCharacterTip(button);
+  button.dataset.tipPinned = '';
+  characterTipTimer = setTimeout(hideCharacterTip, CHARACTER_TIP_PIN_MS);
+}
+
+function characterTipPointerOver(event) {
+  const button = event.target.closest?.('.character-choice');
+  if (!button || !ui.roomCharacters?.contains(button)) return;
+  if (event.pointerType === 'touch') return;
+  showCharacterTip(button);
+}
+
+function characterTipPointerOut(event) {
+  const button = event.target.closest?.('.character-choice');
+  if (!button) return;
+  // Moving between the image and the button itself is not a real leave.
+  const next = event.relatedTarget;
+  if (next instanceof Node && button.contains(next)) return;
+  if (characterTipButton === button && !button.dataset.tipPinned) hideCharacterTip();
+}
+
+function characterTipFocusIn(event) {
+  const button = event.target.closest?.('.character-choice');
+  if (button) showCharacterTip(button);
+}
+
+function characterTipFocusOut(event) {
+  const button = event.target.closest?.('.character-choice');
+  if (!button) return;
+  // Focus moved elsewhere inside the picker: the next focusin re-targets.
+  if (!event.relatedTarget || !ui.roomCharacters?.contains(event.relatedTarget)) hideCharacterTip();
+}
+
+function wireCharacterTipEvents() {
+  const picker = ui.roomCharacters;
+  if (!picker) return;
+  picker.addEventListener('pointerover', characterTipPointerOver);
+  picker.addEventListener('pointerout', characterTipPointerOut);
+  picker.addEventListener('focusin', characterTipFocusIn);
+  picker.addEventListener('focusout', characterTipFocusOut);
 }
 
 /* ------------------------------------------------------------------ *
@@ -3583,9 +3714,10 @@ function setPlayerCharacter(character) {
     broadcastOrSend({ t: 'name', seat: game.seat, name: game.playerName, character: def.id });
   }
   renderRoom();
-  // 等待室選角小提示：名字＋技能類型＋描述（1.4.170）。
-  const kindLabel = def.ability.kind === 'active' ? '主動技能' : '被動能力';
-  showToast(`${def.name}｜${kindLabel}：${def.ability.desc}`);
+  // 1.4.171: confirm the pick with the balloon right on the chosen character.
+  // The toast stays for room events (join/leave), not for picking a character.
+  const next = ui.roomCharacters?.querySelector(`[data-character="${def.id}"]`);
+  if (next) pinCharacterTip(next);
 }
 
 /** Guests adopt the name assigned by the host, or their own edited name once relayed. */
@@ -4275,6 +4407,10 @@ function renderRoom() {
     if (ui.customPatternsValue) ui.customPatternsValue.textContent = ui.customPatternsToggle.checked ? '開' : '關';
   }
   if (ui.roomCharacters) {
+    // 1.4.171: remember which balloon is open before renderRoom() rebuilds
+    // the buttons, then anchor it to the new button with the same character.
+    const tipCharacter = characterTipButton?.dataset?.character ?? null;
+    const tipPinned = characterTipButton?.dataset?.tipPinned !== undefined;
     ui.roomCharacters.innerHTML = '';
     CHARACTERS.forEach((def, index) => {
       const button = document.createElement('button');
@@ -4282,8 +4418,10 @@ function renderRoom() {
       button.className = `character-choice${def.id === game.playerCharacter ? ' selected' : ''}`;
       button.style.background = AVATAR_COLORS[index % AVATAR_COLORS.length];
       button.dataset.character = def.id;
-      button.title = def.name;
-      button.setAttribute('aria-label', def.name);
+      // 1.4.171: the balloon replaces the slow native `title` tooltip. Keep a
+      // full aria-label so assistive tech still gets name + skill.
+      button.setAttribute('aria-label',
+        `${def.name}，${def.ability.kind === 'active' ? '主動技能' : '被動能力'}：${def.ability.desc}`);
       const img = document.createElement('img');
       img.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
       img.alt = def.name;
@@ -4291,6 +4429,13 @@ function renderRoom() {
       button.addEventListener('click', () => setPlayerCharacter(def.id));
       ui.roomCharacters.appendChild(button);
     });
+    if (tipCharacter) {
+      const next = ui.roomCharacters.querySelector(`[data-character="${tipCharacter}"]`);
+      if (next) {
+        if (tipPinned) pinCharacterTip(next);
+        else showCharacterTip(next);
+      } else hideCharacterTip();
+    }
   }
   if (ui.roomPlayers) {
     ui.roomPlayers.innerHTML = '';
@@ -7707,6 +7852,7 @@ function handleEscape() {
 /** Title screen shown after assets load, before the first round is dealt. */
 function showMenu() {
   if (ui.abilityButtons) ui.abilityButtons.innerHTML = '';
+  hideCharacterTip();
   closeGiraffeTargetPicker();
   cancelFreezeSelection();
   if (ui.menuTiles) {
@@ -7967,6 +8113,18 @@ function wireInput() {
       if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
     });
   }
+  // 1.4.171: one delegated listener set survives renderRoom()'s rebuilds.
+  wireCharacterTipEvents();
+  document.addEventListener('pointerdown', (event) => {
+    if (ui.characterTip && !ui.characterTip.hidden
+      && !ui.roomCharacters?.contains(event.target)) hideCharacterTip();
+  }, true);
+  const syncCharacterTip = () => {
+    if (characterTipButton?.isConnected) positionCharacterTip(characterTipButton);
+    else hideCharacterTip();
+  };
+  window.addEventListener('resize', syncCharacterTip);
+  document.addEventListener('scroll', syncCharacterTip, true);
   ui.roomStart.addEventListener('click', startRoomGame);
   ui.roomLeave.addEventListener('click', leaveRoom);
   ui.roomCopy.addEventListener('click', copyRoomLink);
@@ -8145,13 +8303,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.170';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.171';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.170';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.171';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -8200,6 +8358,8 @@ if (new URLSearchParams(location.search).has('test')) {
     addClaimBox, tickClaimBoxes, hostTimeLeft, guestTimeLeft, syncRemoteTime, broadcastHostTime,
     updateRemoteFish, showToast, rejectJoin, clearJoinWatchdog, broadcastHookState,
     CHARACTERS, characterFor, setPlayerCharacter,
+    // 1.4.171: waiting-room balloon help
+    showCharacterTip, hideCharacterTip, positionCharacterTip, pinCharacterTip, wireCharacterTipEvents,
     EMOJIS, sendEmoji, showEmojiBubble, aiEmoji, maybeAiEmoji, maybeReplyToHumanEmoji, emitAiReactions,
     toggleEmojiPanel, closeEmojiPanel,
     fanInCantonese, speakCantonese, speakVoiceNow, speakRoundStart, speakAction, speakWin, speakDraw,

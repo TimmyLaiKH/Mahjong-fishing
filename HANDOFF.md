@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-03 · 版本 **1.4.170** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-03 · 版本 **1.4.171** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,11 +16,13 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.170**：玄武改用全新蛇龜纏繞造型；玩法說明新增「角色技能」分頁
-  （`renderHelpCharacters()` 填 `#helpCharacterList`：圖片＋名稱＋被動／主動徽章＋描述）；
-  鳳凰改名**朱雀**、神龍改名**青龍**（只改顯示名稱，id `phoenix` / `dragon` 與存檔不變）；
-  等待室選角時以 toast 顯示角色名稱與技能（`setPlayerCharacter`）。
-- 1.4.139–1.4.170 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+- 目前版本 **1.4.171**：玄武改用你提供的**真透明 PNG**（四角 alpha=0，不再有亮度去背造成的黑底方框）；
+  等待室選角加上對話氣球提示（`#characterTip`：名稱＋被動／主動徽章＋技能與 CD），
+  hover／鍵盤 focus 預覽，點選後釘住 4 秒；事件用委派綁在 `#roomCharacters`，
+  `renderRoom()` 重建按鈕後要重新錨定。
+- 1.4.170：玩法說明新增「角色技能」分頁（`renderHelpCharacters()` 填 `#helpCharacterList`：圖片＋名稱＋被動／主動徽章＋描述）；
+  鳳凰改名**朱雀**、神龍改名**青龍**（只改顯示名稱，id `phoenix` / `dragon` 與存檔不變）。
+- 1.4.139–1.4.171 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
   （魷魚潑墨、猴子偷錢、長頸鹿偷看、企鵝冰凍等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
 - 企鵝冰凍資料時態：牌物件欄位 `frozenUntil` / `frozenBy`；`frozenBy()` 只看 8 秒期限內的值，
   `canHookFish()` 只回傳 `by === null || by === seat`（另一位企鵝也不能鉤）；
@@ -30,6 +32,8 @@
   `abilityResult.fishId/frozenUntil` 與海底 snapshot 同步各裝置，`updateFish()` 跳過冰凍牌，
   `drawFrozenOverlay(f, rotation)` 用同一旋轉角的半透明冰殼、白框與向量霜花雪花標示。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
+- 1.4.171 驗證：`node --check js/game.js`、`tests/abilities.test.mjs` 12/0、`tests/hkma-ui.test.mjs` 10/0。
+  玄武透明底以 PNG IHDR/IDAT 解碼檢查四角 alpha=0，並以 CSS／DOM 靜態斷言檢查氣球提示。
 - 1.4.170 驗證：`node --check js/game.js`、`node --check js/abilities.js`、
   `tests/abilities.test.mjs` 12/0、`tests/hkma-ui.test.mjs` 10/0、
   `tests/browser-giraffe-peek.test.html` 40/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
@@ -88,11 +92,17 @@ git diff --check
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
   `"/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:8765/tests/browser-giraffe-peek.test.html"`。
+- `tests/browser-character-tip.test.html`（1.4.171）：選角氣球提示 21 項——容器在 body 層級、
+  12 個按鈕無原生 title、aria-label 含技能、hover/focus 顯示、被動／主動徽章與 CD、
+  尾巴對準按鈕、移開收起、觸控不誤顯示、點選後釘住 4 秒、回主選單收起。
+  同樣用 Windows Chrome headless，`--virtual-time-budget=4000` 即可。
 
 ### 素材替換流程（角色圖）
 
 1. 來源通常是 `/mnt/c/Users/timmy/Downloads/`，或使用者直接貼上的剪貼簿圖
    （`/mnt/c/Users/timmy/.workbuddy-ai/clipboard-images/`）。先用 Pillow 看 mode、size、alpha、角落像素。
+   若角落 alpha 已是 0（例如 1.4.171 的玄武來源），**直接用原圖**：裁切至內容、補小透明邊、縮到 720px、
+   `save(optimize=True)` 即可；不要再做亮度去背，否則會把透明底變成黑底。
 2. 若是黑底不透明圖，**不要**只做近黑 flood-fill 或把顏色除以 alpha：前者會在淺底留下灰白霧塊，
    後者會把暗部煙霧變成白色光斑。改用亮度去背：
    - `L = max(r,g,b)`；用 `ImageDraw.floodfill` 從外框對 `L <= 30` 的區域灌出背景，其餘為 `body`。
@@ -141,7 +151,7 @@ git diff --check
 
 - 真實兩台裝置的 PeerJS WebRTC smoke test 仍未做；目前以訊息層／瀏覽器模擬作為實務檢查。
   1.4.166–167 新增的 `peekAsk`／`peekReply`／`peekFeed`（房主向人類目標索取手牌與定期更新），
-  以及 1.4.170 的角色技能分頁／改名／選角提示，特別需要兩台裝置實測。
+  以及 1.4.170 的角色技能分頁／改名、1.4.171 的選角氣球提示，特別需要兩台裝置實測。
 - 語音只接受明確的 `zh-HK`／粵語 voice；沒有就靜音，絕不 fallback 到普通話。
 - iPhone 靜音開關仍會靜音 `speechSynthesis`；切勿設定 `navigator.audioSession.type = 'playback'`。
 - 部署是 GitHub Pages from `main`；push 後用不同 cachebust 抓取

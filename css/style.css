@@ -877,6 +877,74 @@ body { background-color: #fffaf0; background-image: repeating-linear-gradient(90
 .room-player-label { display: inline-flex; align-items: center; }
 .room-player-character { width: 26px; height: 26px; object-fit: contain; margin-right: 6px; }
 
+/* 1.4.171: waiting-room character balloon help. Hover / focus / tap on a
+   character explains its name and skill. Fixed at body level (z above the
+   room modal) because .modal-card clips overflow. */
+.character-choice:hover { background: rgba(255, 213, 79, 0.35); }
+.character-choice[data-tip-pinned] { border-color: #ffd54f; background: rgba(255, 213, 79, 0.45); }
+.character-tip {
+  position: fixed;
+  z-index: 90;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: min(86vw, 240px);
+  padding: 8px 12px 9px;
+  border: 2px solid #8c1d1d;
+  border-radius: 12px;
+  background: #fff8e1;
+  color: #2a1a0a;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.character-tip[hidden] { display: none; }
+.character-tip.show { opacity: 1; }
+.character-tip b { font-size: 15px; color: #8c1d1d; }
+.character-tip-kind {
+  display: inline-block;
+  align-self: flex-start;
+  margin: 1px 0 2px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  background: #2e7d32;
+  color: #fff;
+}
+.character-tip-kind.active { background: #8c1d1d; }
+.character-tip p { margin: 0; }
+/* Balloon tail, drawn with borders: a vermilion triangle with a cream inner
+   triangle inset by the border width, so the tail keeps the outline. */
+.character-tip::before,
+.character-tip::after {
+  content: "";
+  position: absolute;
+  left: var(--tip-tail, 50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  transform: translateX(-50%);
+}
+/* Default: balloon above the button, tail pointing down at it. */
+.character-tip::before { bottom: -12px; border-top: 12px solid #8c1d1d; }
+.character-tip::after { bottom: -8px; border-top: 10px solid #fff8e1; }
+/* Not enough headroom: balloon flips below the button with the tail on top.
+   Content order is unchanged; only the padding and tail move. */
+.character-tip.below { padding-bottom: 8px; }
+.character-tip.below::before { top: -12px; bottom: auto; border-top: none; border-bottom: 12px solid #8c1d1d; }
+.character-tip.below::after { top: -8px; bottom: auto; border-top: none; border-bottom: 10px solid #fff8e1; }
+/* Tail stays centred on the button even when the bubble is clamped to a
+   screen edge; JS sets --tip-tail from the button's measured centre. */
+.character-tip.below { padding-bottom: 8px; }
+
 /* Character ability UI: skill button and transient overlays. */
 .ability-buttons { display: flex; gap: 6px; justify-content: center; min-height: 30px; position: fixed; right: 8px; bottom: max(6px, env(safe-area-inset-bottom)); z-index: 66; pointer-events: none; width: max-content; }
 /* 1.4.166: bigger, thumb-friendly skill button. */

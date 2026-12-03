@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { sortPatternRows } from '../js/rules.js';
 import { drawTile } from '../js/tiles.js';
 
@@ -284,12 +285,98 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.170/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.170/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.171/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.171/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.170/);
-  assert.match(readme, /\?v=1\.4\.170/);
-  assert.match(changelog, /^## 1\.4\.170/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.171/);
+  assert.match(readme, /\?v=1\.4\.171/);
+  assert.match(changelog, /^## 1\.4\.171/m);
+
+  // 1.4.171: 玄武 uses the supplied RGBA art directly — the old luminance
+  // matte left no fully transparent pixel, so the sprite carried a dark box.
+  // Decode IHDR + IDAT with the five PNG row filters so the corner pixels can
+  // be checked without an image library (Node has zlib built in).
+  const turtlePng = readFileSync('assets/characters/turtle.png');
+  assert.equal(turtlePng.readUInt32BE(0), 0x89504e47, 'turtle.png must be a PNG');
+  let pngOffset = 8;
+  let turtleHeader = null;
+  const turtleIdat = [];
+  while (pngOffset < turtlePng.length) {
+    const length = turtlePng.readUInt32BE(pngOffset);
+    const type = turtlePng.toString('latin1', pngOffset + 4, pngOffset + 8);
+    if (type === 'IHDR') turtleHeader = turtlePng.subarray(pngOffset + 8, pngOffset + 8 + length);
+    if (type === 'IDAT') turtleIdat.push(turtlePng.subarray(pngOffset + 8, pngOffset + 8 + length));
+    pngOffset += 12 + length;
+  }
+  assert.ok(turtleHeader && turtleIdat.length, 'turtle.png must have IHDR and IDAT');
+  const turtleWidth = turtleHeader.readUInt32BE(0);
+  const turtleHeight = turtleHeader.readUInt32BE(4);
+  assert.equal(turtleHeader[8], 8, 'turtle.png must be 8-bit');
+  assert.equal(turtleHeader[9], 6, 'turtle.png must be RGBA (colour type 6), not RGB+black');
+  assert.equal(turtleHeader[12], 0, 'turtle.png must be non-interlaced');
+  const turtleRaw = inflateSync(Buffer.concat(turtleIdat));
+  const turtleStride = turtleWidth * 4;
+  const turtleRows = [];
+  for (let y = 0, at = 0; y < turtleHeight; y += 1) {
+    const filter = turtleRaw[at];
+    const row = Buffer.from(turtleRaw.subarray(at + 1, at + 1 + turtleStride));
+    const prior = turtleRows[y - 1];
+    for (let i = 0; i < turtleStride; i += 1) {
+      const a = i >= 4 ? row[i - 4] : 0;
+      const b = prior ? prior[i] : 0;
+      const c = i >= 4 && prior ? prior[i - 4] : 0;
+      if (filter === 1) row[i] = (row[i] + a) & 255;
+      else if (filter === 2) row[i] = (row[i] + b) & 255;
+      else if (filter === 3) row[i] = (row[i] + ((a + b) >> 1)) & 255;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        row[i] = (row[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      } else if (filter !== 0) {
+        assert.fail(`turtle.png row ${y} has unknown filter ${filter}`);
+      }
+    }
+    turtleRows.push(row);
+    at += turtleStride + 1;
+  }
+  const cornerAlphaAt = (x, y) => turtleRows[y][x * 4 + 3];
+  assert.deepEqual([[0, 0], [turtleWidth - 1, 0], [0, turtleHeight - 1], [turtleWidth - 1, turtleHeight - 1]]
+    .map(([x, y]) => cornerAlphaAt(x, y)), [0, 0, 0, 0],
+  'turtle.png corners must be fully transparent');
+  let turtleOpaque = 0;
+  for (const row of turtleRows) {
+    for (let x = 0; x < turtleWidth; x += 1) if (row[x * 4 + 3] === 255) turtleOpaque += 1;
+  }
+  assert.ok(turtleOpaque > turtleWidth * turtleHeight * 0.4, 'turtle.png must keep a solid creature body');
+  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.171'/);
+  // 1.4.171: waiting-room character picker explains itself with a speech
+  // bubble (name + passive/active badge + skill) instead of a native title.
+  assert.match(html, /id="characterTip"/);
+  assert.match(game, /function showCharacterTip\(/);
+  assert.match(game, /function hideCharacterTip\(/);
+  assert.match(game, /function positionCharacterTip\(/);
+  assert.match(game, /function pinCharacterTip\(/);
+  assert.match(game, /pinCharacterTip\(next\)/);
+  assert.match(game, /button\.dataset\.character = def\.id/);
+  const roomFn171 = game.slice(
+    game.indexOf('function renderRoom('),
+    game.indexOf('function copyRoomLink('),
+  );
+  assert.doesNotMatch(roomFn171, /button\.title = def\.name/);
+  const tipCss171 = readFileSync('css/style.css', 'utf8');
+  assert.match(tipCss171, /\.character-tip\.show \{ opacity: 1; \}/);
+  assert.match(tipCss171, /\.character-tip::before \{ bottom: -12px; border-top: 12px solid #8c1d1d; \}/);
+  assert.match(tipCss171, /\.character-tip::after \{ bottom: -8px; border-top: 10px solid #fff8e1; \}/);
+  assert.match(tipCss171, /\.character-tip\.below::before \{[^}]*border-bottom: 12px solid #8c1d1d/);
+  assert.match(tipCss171, /\.character-tip\.below::after \{[^}]*border-bottom: 10px solid #fff8e1/);
+  assert.match(tipCss171, /\.character-tip::before,\s*\.character-tip::after \{[^}]*left: var\(--tip-tail, 50%\)/);
+  assert.match(tipCss171, /\.character-choice:hover \{ background: rgba\(255, 213, 79, 0\.35\); \}/);
+  assert.match(tipCss171, /\.character-choice\[data-tip-pinned\] \{ border-color: #ffd54f/);
+  // Must sit above the room modal (z 30) and ignore the pointer so it never
+  // blocks the click that selects the character.
+  assert.match(tipCss171, /\.character-tip \{[^}]*z-index: 90;[^}]*pointer-events: none;/);
 
   // 1.4.150: ink splash PNGs replace the flat dim overlay.
   const inkCss150 = readFileSync('css/style.css', 'utf8');
@@ -485,8 +572,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.169/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.169/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.171/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.171/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -618,7 +705,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(roomBtnCss, /#roomEmojiBtn, #roomHelpBtn \{/);
   assert.match(game, /roomHelpBtn: el\('roomHelpBtn'\)/);
   assert.match(game, /ui\.roomHelpBtn\?\.addEventListener\('click'/);
-  assert.match(game, /switchHelpTab\('rules'\); openModal\('helpPanel'\)/);
+  assert.match(game, /switchHelpTab\('rules'\); renderHelpCharacters\(\); openModal\('helpPanel'\)/);
   assert.match(readFileSync('css/style.css', 'utf8'), /\.score-round-info \{[^}]*color: #555/);
   assert.match(html, /<h3>計分<\/h3>/);
   const css114 = readFileSync('css/style.css', 'utf8');
@@ -777,8 +864,8 @@ test('玩家版本與 cachebust 已更新', () => {
   }
   assert.match(game, /kind: 'fly'/);
   // 1.4.166: character art has its own cachebust, so replacing a PNG actually
-  // reaches players whose browser still holds the old file.
-  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.169'/);
+  // reaches players whose browser still holds the old file (pin asserted with
+  // the 1.4.171 turtle check above).
   assert.doesNotMatch(game, /assets\/characters\/[^\n]*\?v=1\.4\.140/);
   // 1.4.141: no ambient sky animals, and multiplayer start carries characters.
   assert.doesNotMatch(game, /function drawSkyFlyers\(/);

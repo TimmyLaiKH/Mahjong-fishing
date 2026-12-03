@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>選角氣球提示回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-character-tip-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+      };
+
+      try {
+        // 1. Open the multiplayer room so the character picker is rendered.
+        mf.game.mode = 'solo';
+        mf.openSoloRoom();
+        const tip = doc.getElementById('characterTip');
+        check('氣球容器在 body 層級', Boolean(tip) && tip.parentElement === doc.body);
+        check('氣球初始隱藏', tip.hidden);
+        const buttons = [...doc.querySelectorAll('#roomCharacters .character-choice')];
+        check('12 個角色按鈕', buttons.length === 12, `實際 ${buttons.length}`);
+        check('沒有原生 title', buttons.every((b) => !b.hasAttribute('title')));
+        check('aria-label 含技能', /主動技能|被動能力/.test(buttons[0].getAttribute('aria-label')),
+          buttons[0].getAttribute('aria-label'));
+
+        // 2. Hover a character with a mouse pointer.
+        const turtle = buttons.find((b) => b.dataset.character === 'turtle');
+        const active = buttons.find((b) => b.dataset.character === 'penguin-iceberg');
+        const pointerOver = (button, pointerType = 'mouse') => button.dispatchEvent(
+          new win.PointerEvent('pointerover', { bubbles: true, pointerType, relatedTarget: doc.body }),
+        );
+        pointerOver(turtle);
+        check('hover 顯示氣球', !tip.hidden && tip.classList.contains('show'));
+        check('氣球顯示角色名稱', doc.getElementById('characterTipName').textContent === '玄武',
+          doc.getElementById('characterTipName').textContent);
+        check('被動能力徽章', doc.getElementById('characterTipKind').textContent === '被動能力'
+          && !doc.getElementById('characterTipKind').classList.contains('active'));
+        check('技能描述正確', /輸錢/.test(doc.getElementById('characterTipDesc').textContent),
+          doc.getElementById('characterTipDesc').textContent);
+        const tipRect = tip.getBoundingClientRect();
+        const buttonRect = turtle.getBoundingClientRect();
+        check('氣球在畫面內', tipRect.left >= 0 && tipRect.right <= win.innerWidth
+          && tipRect.top >= 0 && tipRect.bottom <= win.innerHeight,
+          `left ${tipRect.left.toFixed(0)} top ${tipRect.top.toFixed(0)} right ${tipRect.right.toFixed(0)} bottom ${tipRect.bottom.toFixed(0)} / ${win.innerWidth}x${win.innerHeight}`);
+        check('尾巴對準按鈕中心', Math.abs(
+          tipRect.left + parseFloat(tip.style.getPropertyValue('--tip-tail'))
+          - (buttonRect.left + buttonRect.width / 2),
+        ) < 1.5, tip.style.getPropertyValue('--tip-tail'));
+
+        // 3. Move to an active-skill character: badge + cooldown update live.
+        pointerOver(active);
+        check('切換角色即時更新', doc.getElementById('characterTipName').textContent === '企鵝'
+          && doc.getElementById('characterTipKind').textContent === '主動技能'
+          && doc.getElementById('characterTipKind').classList.contains('active'));
+        check('主動技能顯示 CD', /CD 60 秒/.test(doc.getElementById('characterTipDesc').textContent),
+          doc.getElementById('characterTipDesc').textContent);
+
+        // 4. pointerout hides the unpinned bubble.
+        active.dispatchEvent(new win.PointerEvent('pointerout',
+          { bubbles: true, pointerType: 'mouse', relatedTarget: doc.body }));
+        check('移開滑鼠收起氣球', tip.hidden);
+
+        // 5. Keyboard focus shows it too.
+        turtle.dispatchEvent(new win.FocusEvent('focusin', { bubbles: true }));
+        check('鍵盤 focus 顯示氣球', !tip.hidden);
+        turtle.dispatchEvent(new win.FocusEvent('focusout', { bubbles: true, relatedTarget: doc.body }));
+        check('focusout 收起氣球', tip.hidden);
+
+        // 6. Touch pointerover is ignored (no phantom bubble before a tap).
+        pointerOver(turtle, 'touch');
+        check('觸控 pointerover 不誤顯示', tip.hidden);
+
+        // 7. Clicking a character selects it and pins the bubble briefly.
+        turtle.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+        check('點選後角色已更換', mf.game.playerCharacter === 'turtle');
+        check('點選後氣球留在角色上', !tip.hidden
+          && doc.getElementById('characterTipName').textContent === '玄武');
+        const picked = doc.querySelector('#roomCharacters [data-character="turtle"]');
+        check('選中角色有提醒樣式', picked.hasAttribute('data-tip-pinned') && picked.classList.contains('selected'));
+
+        // 8. Leaving the room closes the bubble.
+        mf.showMenu();
+        check('回主選單收起氣球', tip.hidden);
+      } catch (error) {
+        errors.push(String(error));
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>
