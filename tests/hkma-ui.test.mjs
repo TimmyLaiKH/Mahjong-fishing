@@ -284,12 +284,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.165/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.165/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.166/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.166/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.165/);
-  assert.match(readme, /\?v=1\.4\.165/);
-  assert.match(changelog, /^## 1\.4\.165/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.166/);
+  assert.match(readme, /\?v=1\.4\.166/);
+  assert.match(changelog, /^## 1\.4\.166/m);
 
   // 1.4.150: ink splash PNGs replace the flat dim overlay.
   const inkCss150 = readFileSync('css/style.css', 'utf8');
@@ -322,7 +322,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.doesNotMatch(game, /name: '魷魚'/);
   // 1.4.156: live money UI, skill button bottom-right, no multi restart, solo money snapshot, smaller ink.
   assert.match(game, /updateHUD\(\); \/\/ sync money UI after ability/);
-  assert.match(game, /技能: \$\{label\}/);
+  assert.match(game, /技能: \$\{abilityLabel\(/);
   assert.doesNotMatch(html, /id="creditsBtn"/);
   assert.match(game, /soloMoneySnapshot/);
   assert.match(game, /if \(game\.mode === 'multi'\) return false; \/\/ no multiplayer restart vote/);
@@ -385,9 +385,35 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf("else if (canonical === 'giraffe')"),
     game.indexOf('  state.cooldowns = startCooldown', game.indexOf("else if (canonical === 'giraffe')")),
   );
-  assert.match(giraffeFix, /game\.seat === giraffeTarget \? game : game\.aiStates/);
-  assert.match(giraffeFix, /net\.sendToPeer\(/);
+  assert.match(giraffeFix, /peekSnapshotFor\(giraffeTarget\)/);
+  assert.match(giraffeFix, /deliverPeek\(/);
+  assert.match(giraffeFix, /t: 'peekAsk'/);
   assert.doesNotMatch(game, /notice\.tiles = game\.pendingPeek/);
+
+  // 1.4.166: giraffe opens a modal target picker, the peek card shows hand +
+  // 副露 for five seconds only, and the peeked player is told who looked.
+  assert.match(html, /id="giraffeTargetOptions"/);
+  assert.match(html, /id="giraffeTargetCancel"/);
+  assert.match(game, /const PEEK_SECONDS = 5;/);
+  assert.match(game, /function closeGiraffeTargetPicker\(/);
+  assert.match(game, /until: nowSec\(\) \+ PEEK_SECONDS/);
+  assert.match(game, /function syncPeekTimer\(/);
+  assert.match(game, /秒後關閉/);
+  assert.match(game, /function peekMeldsFor\(/);
+  assert.match(game, /副露/);
+  assert.match(game, /function showPeekNotice\(/);
+  assert.match(game, /偷看了你的手牌/);
+  assert.match(game, /t: 'peekNotice'/);
+  assert.match(game, /t: 'peekReply'/);
+  assert.match(game, /function relayPeekReply\(/);
+  // A cooling skill stays tappable so the tap can explain the wait.
+  assert.match(game, /技能冷卻中：還有/);
+  assert.doesNotMatch(game, /btn\.disabled = frozen \|\| cooldownReady/);
+  const abilityCss166 = readFileSync('css/style.css', 'utf8');
+  assert.match(abilityCss166, /\.ability-btn \{[^}]*min-height: 44px/);
+  assert.match(abilityCss166, /\.ability-btn\.is-cooling/);
+  assert.match(abilityCss166, /\.skill-target-btn/);
+  assert.match(abilityCss166, /\.peek-panel \{[^}]*position: fixed/);
 
   // 1.4.147: squid ink must initialise as an object (strict mode throws on
   // property writes to a number), and the broadcast must carry the opponents'
@@ -419,8 +445,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.165/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.165/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.166/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.166/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -710,9 +736,9 @@ test('玩家版本與 cachebust 已更新', () => {
     assert.ok(game.includes(`id: '${id}'`), `missing character ${id}`);
   }
   assert.match(game, /kind: 'fly'/);
-  // 1.4.165: character art has its own cachebust, so replacing a PNG actually
+  // 1.4.166: character art has its own cachebust, so replacing a PNG actually
   // reaches players whose browser still holds the old file.
-  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.165'/);
+  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.166'/);
   assert.doesNotMatch(game, /assets\/characters\/[^\n]*\?v=1\.4\.140/);
   // 1.4.141: no ambient sky animals, and multiplayer start carries characters.
   assert.doesNotMatch(game, /function drawSkyFlyers\(/);

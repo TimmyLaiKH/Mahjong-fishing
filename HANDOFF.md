@@ -16,13 +16,14 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.165**：玄武換成翠綠水浪（蛇頸龜身）新造型，以亮度去背重製透明 PNG，
-  主體保持實色、外圍水霧依亮度漸淡；角色圖改由 `CHARACTER_ASSET_VERSION` 統一帶 cachebust。
-- 1.4.139–1.4.165 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+- 目前版本 **1.4.166**：玄武再提亮約 30%；長頸鹿技能重做（選目標彈窗、手牌＋副露卡片只顯示 5 秒、
+  被偷看者收到提示）；技能按鈕加大，冷卻中按下去會說明剩餘秒數。
+- 1.4.139–1.4.166 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
   （魷魚潑墨、猴子偷錢、長頸鹿偷看等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
-- 最近一輪完整驗證全綠：abilities 12/0、static 10/0、custom 8/0、rules 64/0、payout 12/0、net 2/0、
-  四次 `node --check`、`git diff --check`。
+- 1.4.166 驗證：`node --check js/game.js`、`tests/hkma-ui.test.mjs` 10/0、
+  `tests/browser-giraffe-peek.test.html` 17/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
+  先前一輪完整驗證全綠：abilities 12/0、static 10/0、custom 8/0、rules 64/0、payout 12/0、net 2/0。
 
 ## 3. 工作環境與流程
 
@@ -71,6 +72,13 @@ git diff --check
 注意：`npm test` 只跑 `tests/rules.test.mjs`，其餘 suites 必須手動執行。
 所有測試用極簡本地 harness + `process.exitCode`，沒有外部測試框架。
 
+雖然 1.4.166 只跑上述其中的 `hkma-ui`，另有兩個瀏覽器回歸頁可用（不必每次都跑）：
+
+- `tests/browser-ai-discard.test.html`：AI 強制出牌。
+- `tests/browser-giraffe-peek.test.html`：選目標彈窗、手牌＋副露卡片、5 秒關閉、被偷看提示、
+  冷卻提示、按鈕尺寸（17 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
+  `"/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:8765/tests/browser-giraffe-peek.test.html"`。
+
 ### 素材替換流程（角色圖）
 
 1. 來源通常是 `/mnt/c/Users/timmy/Downloads/`，或使用者直接貼上的剪貼簿圖
@@ -116,11 +124,13 @@ git diff --check
 | `assets/tiles/*.png` | 43 張牌面（不可改）。 |
 | `tests/*.test.mjs` | abilities / hkma-ui / custom-patterns / rules / payout / net 六套測試。 |
 | `tests/browser-ai-discard.test.html` | 瀏覽器回歸頁：強制 AI 出牌，檢查例外與河牌。 |
+| `tests/browser-giraffe-peek.test.html` | 瀏覽器回歸頁：長頸鹿選目標、偷看卡片、5 秒關閉、被偷看提示、冷卻提示。 |
 | `README.md` / `CHANGELOG.md` / `CREDITS.md` / `AGENTS.md` / `HANDOFF.md` | 玩家文件、變更歷史、授權來源、完整規格、本交接文件。 |
 
 ## 6. 待辦與注意事項
 
 - 真實兩台裝置的 PeerJS WebRTC smoke test 仍未做；目前以訊息層／瀏覽器模擬作為實務檢查。
+  1.4.166 新增的 `peekAsk`／`peekReply`（房主向人類目標索取手牌）特別需要兩台裝置實測。
 - 語音只接受明確的 `zh-HK`／粵語 voice；沒有就靜音，絕不 fallback 到普通話。
 - iPhone 靜音開關仍會靜音 `speechSynthesis`；切勿設定 `navigator.audioSession.type = 'playback'`。
 - 部署是 GitHub Pages from `main`；push 後用不同 cachebust 抓取

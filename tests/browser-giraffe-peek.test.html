@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>長頸鹿偷看回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+      };
+
+      try {
+        // 一桌四家：玩家是長頸鹿，其餘三位是 AI。
+        mf.game.seat = 0;
+        mf.game.mode = 'solo';
+        mf.game.players = [
+          { seat: 0, name: '幼羚', isBot: false, isEmpty: false, character: 'giraffe-boat' },
+          { seat: 1, name: '允行', isBot: true, isEmpty: false, character: 'dragon' },
+          { seat: 2, name: '一心', isBot: true, isEmpty: false, character: 'bee' },
+          { seat: 3, name: '念慈', isBot: true, isEmpty: false, character: 'pig-boat' },
+        ];
+
+        // 1. 按技能後彈出選目標視窗，列出三位對手。
+        mf.openGiraffeTargetPicker();
+        const modal = doc.getElementById('giraffeTargetPicker');
+        const options = modal.querySelectorAll('#giraffeTargetOptions button');
+        check('選目標彈窗會打開', modal.classList.contains('show') && !modal.hidden);
+        check('列出三位對手', options.length === 3, `實際 ${options.length}`);
+        const optionText = Array.from(options).map((b) => b.textContent).join(' / ');
+        check('選項顯示名字與角色', /長頸鹿|神龍|蜜蜂|小豬/.test(optionText), optionText);
+        mf.closeGiraffeTargetPicker();
+        check('取消後彈窗關閉', !modal.classList.contains('show') && modal.hidden);
+
+        // 2. 選人後顯示手牌與副露。
+        mf.game.seatMelds[1] = [{ type: 'pung', tiles: ['W1', 'W1', 'W1'], open: true }];
+        const hand = mf.handFrom(['W2', 'W3', 'W4', 'T5', 'T6', 'B7', 'B8', 'B9', 'E', 'S']);
+        const melds = mf.peekMeldsFor(1);
+        check('副露整理成可傳輸格式', melds.length === 1 && melds[0].tiles.length === 3
+          && melds[0].label === '碰', JSON.stringify(melds));
+        mf.deliverPeek(0, 1, { tiles: hand.map((t) => t.id), melds }, 'test-peek-1');
+        const panel = doc.getElementById('peekPanel');
+        const peek = mf.game.pendingPeek;
+        check('偷看卡片會顯示', !panel.hidden);
+        check('卡片有手牌', panel.querySelectorAll('.peek-tiles > *').length >= hand.length,
+          `牌數 ${panel.querySelectorAll('.peek-tiles > *').length}`);
+        check('卡片有副露標題', /副露/.test(panel.textContent));
+        check('卡片有碰的副露', panel.querySelectorAll('.peek-meld').length === 1);
+        check('顯示 5 秒期限', peek && peek.until - (Date.now() / 1000) > 3.5 && peek.until - (Date.now() / 1000) <= 5.1,
+          peek ? String(peek.until - Date.now() / 1000) : 'none');
+
+        // 3. 5 秒到就自動關閉。
+        peek.until = Date.now() / 1000 - 0.1;
+        mf.syncPeekTimer();
+        check('逾時後卡片自動關閉', panel.hidden && mf.game.pendingPeek === null);
+
+        // 4. 被偷看的人會收到提示。
+        mf.showPeekNotice(1);
+        const toast = doc.getElementById('toast');
+        check('被偷看者收到提示', /偷看了你的手牌/.test(toast.textContent), toast.textContent);
+
+        // 5. 冷卻中按技能要有說明，而不是靜靜沒反應。
+        mf.game.playerCharacter = 'giraffe-boat';
+        mf.game.match = { active: true, money: [128, 128, 128, 128] };
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.game.abilityState[0] = { cooldowns: { giraffe: Date.now() / 1000 + 42 }, phoenixRevived: false };
+        mf.updateHUD();
+        const btn = doc.querySelector('#abilityButtons .ability-btn');
+        check('技能按鈕存在且未 disabled', Boolean(btn) && !btn.disabled);
+        check('冷卻中按鈕有 is-cooling', Boolean(btn) && btn.classList.contains('is-cooling'));
+        // 關掉大廳等彈窗，模擬真正在牌桌上的情況（paused() 會擋住點擊）。
+        doc.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show'));
+        if (mf.paused()) {
+          lines.push(`SKIP 冷卻提示（paused：hidden=${doc.hidden}）`);
+        } else {
+          btn.click();
+          check('冷卻提示有剩餘秒數', /技能冷卻中：還有 \d+ 秒/.test(toast.textContent), toast.textContent);
+        }
+        check('冷卻中不會開偷看彈窗', !modal.classList.contains('show'));
+
+        const cssBtn = win.getComputedStyle(btn);
+        check('技能按鈕已加大', parseFloat(cssBtn.minHeight) >= 44 && parseFloat(cssBtn.fontSize) >= 15,
+          `min-height ${cssBtn.minHeight}, font ${cssBtn.fontSize}`);
+      } catch (error) {
+        errors.push(String(error));
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>
