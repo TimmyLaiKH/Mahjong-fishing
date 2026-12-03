@@ -89,6 +89,38 @@ test('applyAbilityMoney phoenix revives to $1', () => {
   assert.equal(r.revived[0], true);
 });
 
+test('applyAbilityMoney phoenix earns +20% only after reviving', () => {
+  const revived = applyAbilityMoney({
+    before: [10, 10, 10, 10], settledMoney: [20, 20, 20, 20],
+    characters: ['phoenix', 'phoenix', 'turtle', 'turtle'],
+    revived: [true, false, false, false],
+    earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.equal(revived.money[0], 22); // 10 + round(10 * 1.2)
+  assert.equal(revived.money[1], 20); // not revived yet: no bonus
+});
+
+test('applyAbilityMoney cat-boat does not amplify a loss', () => {
+  const r = applyAbilityMoney({
+    before: [20, 20, 20, 20], settledMoney: [10, 20, 20, 20],
+    characters: ['cat-boat', 'turtle', 'turtle', 'turtle'],
+    revived: [false, false, false, false],
+    earnPct: [0.5, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.equal(r.money[0], 10);
+});
+
+test('applyAbilityMoney phoenix revives again from a bigger loss', () => {
+  const r = applyAbilityMoney({
+    before: [8, 20, 20, 20], settledMoney: [-12, 20, 20, 20],
+    characters: ['phoenix', 'turtle', 'turtle', 'turtle'],
+    revived: [true, false, false, false],
+    earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.equal(r.money[0], 1);
+  assert.equal(r.revived[0], true);
+});
+
 test('applyAbilityMoney is deterministic for identical input', () => {
   const input = {
     before: [20, 20, 20, 20], settledMoney: [30, 10, 20, 20],

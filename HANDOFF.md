@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-03 · 版本 **1.4.172** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-03 · 版本 **1.4.173** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,9 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.172**：玩法說明「角色技能」一覽的主動技能補上「冷卻 N 秒」標籤；
+- 目前版本 **1.4.173**：新增全角色技能回歸測試（`browser-abilities-all.test.html` 23 項、
+  `abilities.test.mjs` 15 項）；移除 `mf-fantotal`／`mf-hookspeed` 兩個殘留 storage 鍵。
+- 1.4.172：玩法說明「角色技能」一覽的主動技能補上「冷卻 N 秒」標籤；
   每局時間不再存入瀏覽器（重新整理回到 05:00），聯機 backToRoom 仍用房間設定。
 - 1.4.171：玄武改用你提供的**真透明 PNG**（四角 alpha=0，不再有亮度去背造成的黑底方框）；
   等待室選角加上對話氣球提示（`#characterTip`：名稱＋被動／主動徽章＋技能與 CD），
@@ -34,6 +36,8 @@
   `abilityResult.fishId/frozenUntil` 與海底 snapshot 同步各裝置，`updateFish()` 跳過冰凍牌，
   `drawFrozenOverlay(f, rotation)` 用同一旋轉角的半透明冰殼、白框與向量霜花雪花標示。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
+- 1.4.173 驗證：`tests/hkma-ui.test.mjs` 10/0、`tests/abilities.test.mjs` 15/0、
+  `tests/browser-abilities-all.test.html` 23/0（12 個角色技能逐一實測）。
 - 1.4.172 驗證：`tests/hkma-ui.test.mjs` 10/0、`tests/abilities.test.mjs` 12/0、
   `tests/browser-character-tip.test.html` 28/0（含以預先寫入 `mf-gameseconds=600` 驗證重新載入回到 05:00、
   回到房間沿用 600 秒、技能一覽四個 CD 標籤）、`tests/browser-giraffe-peek.test.html` 40/0。
@@ -103,6 +107,11 @@ git diff --check
   1.4.172 另加：頁面載入前先寫 `mf-gameseconds=600`，確認重新載入仍為 05:00、
   `game.roomSettings` 改 600 後房間顯示 10:00（回到房間沿用）、技能一覽四個 CD 標籤。
   同樣用 Windows Chrome headless，`--virtual-time-budget=6000`。
+- `tests/browser-abilities-all.test.html`（1.4.173）：十二個角色技能逐一實測 23 項——
+  角色→技能 ID 對應、墨魚三名對手 5 秒墨跡與施術者免疫、長頸鹿 3 個目標與 13 張手牌、
+  猴子 1/20 偷錢、企鵝 8 秒冰凍與施術者限定、青龍封碰（含非青龍對照）、麻雀開局百搭牌、
+  蜜蜂／熊貓番數加成與不誤加，以及各主動技能 CD。
+  `--virtual-time-budget=7000`。
 
 ### 素材替換流程（角色圖）
 
@@ -125,9 +134,10 @@ git diff --check
 - 43 張牌面 PNG 不可改；`TILE_ASSET_VERSION` 與牌面繪製保持原樣。
 - HUD 高度固定，canvas / 海底幾何只能因 viewport resize 改變；status / toast / claim box /
   meld / flowers / hand / score UI 不得撐大 HUD。
-- localStorage 只允許 `mf-sound`、`mf-volume`、`mf-fantotal`、`mf-hookspeed`；
-  1.4.172 起 `mf-gameseconds` 不再讀寫——每局時間每次載入重設為 05:00，
-  聯機回到房間則沿用記憶體內的 `game.roomSettings.gameSeconds`。
+- localStorage 只允許 `mf-sound`、`mf-volume`；
+  1.4.172 起 `mf-gameseconds` 不再讀寫（每局時間每次載入重設 05:00，聯機回到房間沿用
+  `game.roomSettings.gameSeconds`）；1.4.173 移除 `mf-fantotal`／`mf-hookspeed`
+  （累計番數改為只在記憶體累加，鉤速固定 1.0×）。
   絕不新增金錢／番數上限／AI 強度／提示等鍵。
 - `FAN_CAP` 保持 `Infinity`；房間只傳 `fanCapTen` boolean，10 或無限由各裝置本地推導。
 - `js/rules.js` 必須保持 pure（只 import `tiles.js`，不碰 DOM／audio／timer／storage）。

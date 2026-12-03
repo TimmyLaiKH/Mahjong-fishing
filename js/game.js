@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.172';
+} from './rules.js?v=1.4.173';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.172';
+} from './abilities.js?v=1.4.173';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -277,7 +277,10 @@ const game = {
   toastTimer: null,
   // Cumulative fan stays local; match money is a per-game setting chosen by the
   // host (no new localStorage keys are introduced).
-  fanTotal: readNumber('mf-fantotal'),
+  // 1.4.173: cumulative fan is runtime-only. `mf-fantotal` and `mf-hookspeed`
+  // were leftovers from the old HUD that showed 番數／最佳 and a hook-speed
+  // slider; nothing displays them any more, so neither key is stored.
+  fanTotal: 0,
   matchSetup: {
     startingMoney: DEFAULT_STARTING_MONEY, winds: DEFAULT_WINDS, base: DEFAULT_BASE,
     minFan: DEFAULT_MIN_FAN, fanCapTen: DEFAULT_FAN_CAP_TEN, customPatterns: false,
@@ -369,12 +372,6 @@ let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
 
-function readNumber(key) {
-  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
-}
-function readNumberWithDefault(key, fallback) {
-  try { return Number(localStorage.getItem(key) ?? fallback) || fallback; } catch { return fallback; }
-}
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
 function readSoundSettings() {
@@ -3504,7 +3501,6 @@ function commitWin(result, { discarder = null, selfDraw = null } = {}) {
   if (game.mode === 'multi') {
     const fanTotal = game.fanTotal + result.totalFan;
     game.fanTotal = fanTotal;
-    save('mf-fantotal', fanTotal);
     clearClaim();
     clearSelfWin();
     announceWin({ t: 'win', seat: game.seat, result, fanTotal, ...meta });
@@ -3513,7 +3509,6 @@ function commitWin(result, { discarder = null, selfDraw = null } = {}) {
   }
   const log = recordRoundResult({ winner: game.seat, result, ...meta });
   game.fanTotal += result.totalFan;
-  save('mf-fantotal', game.fanTotal);
   clearClaim();
   clearSelfWin();
   game.claimPriorities.clear();
@@ -5241,7 +5236,6 @@ function finishMultiWin(seat, result, fanTotal, meta = {}) {
   });
   if (seat === game.seat) {
     game.fanTotal = fanTotal ?? game.fanTotal + (result?.totalFan ?? 0);
-    save('mf-fantotal', game.fanTotal);
   }
   clearClaim();
   clearSelfWin();
@@ -8308,13 +8302,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.172';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.173';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.172';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.173';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -8358,6 +8352,8 @@ if (new URLSearchParams(location.search).has('test')) {
     requestRestart, startRestartVote, voteRestart, cancelRestart,
     updateClaimTimer, maxHookLength, swingLimit, spawnFish,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
+    // Ability regression hooks: passive fan bonus and the ink overlay refresh.
+    applyPassiveBonus, syncInkOverlay,
     aiTick, createAiState, resetAiRod, publishDiscard, scheduleAiClaims, bestAiClaim,
     canDeclareClaim, canDeclareMeld, handReadyForClaim, claimFromBox, passClaimBox, handleClaim, aiClaimStillValid,
     addClaimBox, tickClaimBoxes, hostTimeLeft, guestTimeLeft, syncRemoteTime, broadcastHostTime,
