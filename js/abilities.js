@@ -22,7 +22,7 @@ export const ABILITY_DEFS = Object.freeze({
   bee: { id: 'bee', kind: 'passive', desc: '每 2 張花 +1 番' },
   monkey: { id: 'monkey', kind: 'active', cdSeconds: 180, desc: '隨機偷對手 1/20 資金' },
   phoenix: { id: 'phoenix', kind: 'passive', desc: '破產時以 $1 復活，之後收益 +20%' },
-  dragon: { id: 'dragon', kind: 'passive', desc: '別人不能碰上槓你的牌' },
+  dragon: { id: 'dragon', kind: 'passive', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' },
   turtle: { id: 'turtle', kind: 'passive', desc: '輸錢 -10~50%' },
   'panda-raft': { id: 'panda-raft', kind: 'passive', desc: '每 3 張索子 +1 番' },
   penguin: { id: 'penguin', kind: 'active', cdSeconds: 60, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' },

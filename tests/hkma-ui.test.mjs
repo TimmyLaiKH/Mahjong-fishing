@@ -285,12 +285,31 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.173/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.173/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.174/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.174/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.173/);
-  assert.match(readme, /\?v=1\.4\.173/);
-  assert.match(changelog, /^## 1\.4\.173/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.174/);
+  assert.match(readme, /\?v=1\.4\.174/);
+  assert.match(changelog, /^## 1\.4\.174/m);
+
+  // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
+  // seated (one roll per tile, never scaled by dragon count). Each 王牌 held by
+  // a dragon adds one fan; other characters gain nothing.
+  assert.match(game, /const KING_TILE_ODDS = 1 \/ 20;/);
+  assert.match(game, /function dragonSeated\(/);
+  assert.match(game, /function rollKingTile\(/);
+  assert.match(game, /function kingCountForSeat\(/);
+  assert.match(game, /if \(id !== 'WILD' && rollKingTile\(\)\) tile\.king = true;/);
+  assert.match(game, /king: rollKingTile\(\),/);
+  assert.match(game, /king: Boolean\(fish\.king\),/);
+  assert.match(game, /if \(abilityIdFor\(characterId\) === 'dragon' && kingCount > 0\) bonus \+= kingCount;/);
+  assert.match(game, /kings: \[\.\.\.removed\.map\(\(tile\) => Boolean\(tile\.king\)\), Boolean\(claimedKing\)\]/);
+  assert.match(game, /function addKingBadge\(/);
+  assert.match(game, /assets\/icons\/king-dragon\.png/);
+  const kingCss = readFileSync('css/style.css', 'utf8');
+  assert.match(kingCss, /\.tile-img \.king-badge \{/);
+  const abilities174 = readFileSync('js/abilities.js', 'utf8');
+  assert.match(abilities174, /dragon: \{ id: 'dragon', kind: 'passive', desc: '每張出現的牌 1\/20 機率成為王牌/);
 
   // 1.4.173: mf-fantotal and mf-hookspeed were leftovers — the cumulative fan
   // and hook-speed slider no longer exist in the UI, so neither key is stored.
@@ -460,7 +479,8 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function canDeclareMeld('),
     game.indexOf('function buildClaimActions('),
   );
-  assert.match(claimBlock3, /'dragon'/);
+  // 1.4.174: 青龍 no longer blocks claims; its passive is 點睛 instead.
+  assert.doesNotMatch(claimBlock3, /'dragon'/);
 
   // 1.4.146 Task 4: active abilities + host arbitration messages.
   assert.match(game, /t:'ability'/);
@@ -599,8 +619,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.173/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.173/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.174/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.174/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -958,7 +978,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.143: slower motion, character PNG icons in score/副露, one-row menu tiles.
   assert.match(game, /return 1 \+ ramp \* 0\.5;/);
   assert.match(game, /meld-row-icon-img/);
-  assert.match(game, /assets\/characters\/\$\{meldCharacter\.id\}\.png\?v=1\.4\.145/);
+  // 1.4.174: meld-row art now uses the shared character cachebust (was 1.4.145).
+  assert.match(game, /assets\/characters\/\$\{meldCharacter\.id\}\.png\?v=\$\{CHARACTER_ASSET_VERSION\}/);
   assert.match(game, /score-seat-icon/);
   const css143 = readFileSync('css/style.css', 'utf8');
   assert.match(css143, /\.menu-tiles \{[^}]*flex-wrap: nowrap/);

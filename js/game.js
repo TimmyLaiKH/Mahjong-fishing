@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.173';
+} from './rules.js?v=1.4.174';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.173';
+} from './abilities.js?v=1.4.174';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -96,7 +96,7 @@ const CHARACTER_ASSET_VERSION = '1.4.171';
 const CHARACTERS = [
   { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%' } },
   { id: 'bee', name: '蜜蜂', kind: 'fly' , ability: { kind: 'passive', id: 'bee', desc: '每 2 張花 +1 番' } },
-  { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '別人不能碰上槓你的牌' } },
+  { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' } },
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 60, desc: '偷看指定對手手牌' } },
   { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 180, desc: '隨機偷對手 1/20 資金' } },
   { id: 'panda-raft', name: '熊貓', kind: 'boat' , ability: { kind: 'passive', id: 'panda-raft', desc: '每 3 張索子 +1 番' } },
@@ -371,6 +371,8 @@ let catBoatImage = null;
 let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
+/** 1.4.174: 王牌 badge shown on every king tile. */
+let kingBadgeImage = null;
 
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
@@ -982,8 +984,36 @@ function wireCharacterTipEvents() {
  * Endless weighted pool and opening deals
  * ------------------------------------------------------------------ */
 
+/**
+ * 1.4.174 青龍「點睛」：場上只要有青龍，每張新出現的牌就有 1/20 機率成為王牌。
+ * The roll happens once per tile, so four dragons do not raise the odds.
+ */
+const KING_TILE_ODDS = 1 / 20;
+
+function dragonSeated() {
+  return game.players.some((player) => player && !player.isEmpty
+    && abilityIdFor(player.character) === 'dragon');
+}
+
+function rollKingTile() {
+  return dragonSeated() && Math.random() < KING_TILE_ODDS;
+}
+
 function newTile(id) {
-  return { id, uid: game.nextUid++ };
+  const tile = { id, uid: game.nextUid++ };
+  // The wildcard is a special tile, never a king.
+  if (id !== 'WILD' && rollKingTile()) tile.king = true;
+  return tile;
+}
+
+/** 王牌在青龍手中每張 +1 番；非青龍持有時完全沒有加成。 */
+function kingCountForSeat(seat, extra = 0) {
+  if (abilityIdFor(characterForSeat(seat)) !== 'dragon') return 0;
+  const hand = seat === game.seat ? game.hand : (game.aiStates?.[seat]?.hand ?? []);
+  const melds = seat === game.seat ? game.melds : (game.aiStates?.[seat]?.melds ?? []);
+  let count = hand.filter((tile) => tile.king).length + (extra ? 1 : 0);
+  for (const meld of melds) count += (meld.kings ?? []).filter(Boolean).length;
+  return count;
 }
 
 function randomTile() {
@@ -1540,8 +1570,10 @@ function waitsForHand(concealed, melds, context) {
   return out;
 }
 
-function applyPassiveBonus(result, characterId, flowerCount, souCount) {
-  const bonus = bonusFanFor(abilityIdFor(characterId), { flowerCount, souCount });
+function applyPassiveBonus(result, characterId, flowerCount, souCount, kingCount = 0) {
+  let bonus = bonusFanFor(abilityIdFor(characterId), { flowerCount, souCount });
+  // 1.4.174: each 王牌 held by a 青龍 adds one fan; nobody else benefits.
+  if (abilityIdFor(characterId) === 'dragon' && kingCount > 0) bonus += kingCount;
   if (bonus > 0) {
     result.bonusFan = bonus;
     result.totalFan = (result.totalFan ?? 0) + bonus;
@@ -1568,7 +1600,8 @@ function resolveDraw() {
     seatWind: game.seatWind,
   });
   const souCount = game.hand.filter((tile) => tile.id.startsWith('s')).length;
-  applyPassiveBonus(result, game.playerCharacter, game.flowers.length, souCount);
+  applyPassiveBonus(result, game.playerCharacter, game.flowers.length, souCount,
+    kingCountForSeat(game.seat));
   game.pendingResult = result;
   const kongTile = findKongTile();
   if (qualifyingWin(result)) {
@@ -1593,7 +1626,10 @@ function declareKong(kind, sourceKey = `${game.seat}:kong:${kind}:${game.nextUid
   });
   if (taken.length !== 4) return;
   speakAction('kong');
-  const meld = { tile: kind, type: 'kong', tiles: [kind, kind, kind, kind], sourceKey };
+  const meld = {
+    tile: kind, type: 'kong', tiles: [kind, kind, kind, kind],
+    kings: taken.map((tile) => Boolean(tile.king)), sourceKey,
+  };
   game.melds.push(meld);
   addSeatMeld(game.seat, meld);
   const lastDraw = game.lastDraw ? { ...game.lastDraw } : null;
@@ -1977,18 +2013,22 @@ function cancelKongBySource(sourceKey, kongSeat = null) {
 /** Winning off a discard is never 自摸, but a meld is needed to lose 門前清;
  *  地胡 is only added when a non-dealer claims the dealer's first discard. */
 function claimWinResultFor(seat, discardId, tiles = null,
-  { firstDiscard = false, discarderSeat = null, qianggang = false } = {}) {
+  { firstDiscard = false, discarderSeat = null, qianggang = false, king = false } = {}) {
   const dihuClaim = Boolean(firstDiscard)
     && discarderSeat === game.match?.dealerSeat
     && seat !== game.match?.dealerSeat;
   const context = seatWinContext(seat, { selfDraw: false, dihuClaim, qianggang });
   const concealed = tiles ? tiles.map((tile) => tile.id) : handIdsForSeat(seat);
-  return withFlowers(evaluateHand({
+  const result = withFlowers(evaluateHand({
     concealed: [...concealed, discardId],
     melds: meldsForSeat(seat),
     winningTile: discardId,
     context,
   }), flowersForSeat(seat), seatWindOf(seat), game.settings.fanCap, context);
+  // 1.4.174: the claimed tile is not in hand yet, so its 王牌 counts here.
+  const souCount = concealed.filter((id) => id.startsWith('s')).length;
+  return applyPassiveBonus(result, characterForSeat(seat),
+    (flowersForSeat(seat) ?? []).length, souCount, kingCountForSeat(seat, king ? 1 : 0));
 }
 
 function claimWinResult(discardId, tiles = null, options = {}) {
@@ -2069,8 +2109,7 @@ function canDeclareClaim() {
 function canDeclareMeld() {
   if (!canDeclareClaim() || game.grabPending || game.state === S.AWAIT_DISCARD) return false;
   if (game.hand.some((tile) => tile.id === 'WILD')) return false;
-  const sourceSeat = game.pendingClaim?.from ?? null;
-  if (sourceSeat !== null && characterAbility(abilityIdFor(characterForSeat(sourceSeat)))?.id === 'dragon') return false;
+  // 1.4.174: 青龍 no longer blocks claims — its passive is 點睛 (王牌).
   return game.melds.length < 4 && game.hand.length >= 4;
 }
 
@@ -2088,9 +2127,14 @@ function buildClaimActions(discardId, bot = game.pendingClaim?.bot, includePass 
   const hand = tiles.map((tile) => tile.id);
   const counts = countTiles(hand);
   const actions = [];
+  // 1.4.174: the claimed tile's 王牌 flag travels with the claim box / kong.
+  const claimedKing = Boolean(
+    (sourceKey && game.claimBoxes.find((box) => box.sourceKey === sourceKey)?.king)
+    || (sourceKey && game.pendingKongs.get(sourceKey)?.king),
+  );
   const win = claimWinResult(discardId, tiles, kong
-    ? { discarderSeat, qianggang: true }
-    : { firstDiscard, discarderSeat });
+    ? { discarderSeat, qianggang: true, king: claimedKing }
+    : { firstDiscard, discarderSeat, king: claimedKing });
   if (qualifyingWin(win) && (!kong || !concealed
     || win.patterns.some((pattern) => pattern.id === '十三么'))) {
     actions.push({
@@ -2126,7 +2170,7 @@ function buildClaimActions(discardId, bot = game.pendingClaim?.bot, includePass 
       label: `明槓 ${tileName(discardId)}`,
       type: 'kong', kinds,
       disabled: !canCall,
-      onClick: () => declareOpenMeld('kong', discardId, kinds, sourceKey, discarderSeat),
+      onClick: () => declareOpenMeld('kong', discardId, kinds, sourceKey, discarderSeat, claimedKing),
     });
   }
   if (callShape && (counts[discardId] ?? 0) >= 2) {
@@ -2135,7 +2179,7 @@ function buildClaimActions(discardId, bot = game.pendingClaim?.bot, includePass 
       label: `碰 ${tileName(discardId)}`,
       type: 'pung', kinds,
       disabled: !canCall,
-      onClick: () => declareOpenMeld('pung', discardId, kinds),
+      onClick: () => declareOpenMeld('pung', discardId, kinds, null, null, claimedKing),
     });
   }
   for (const combo of chowCombinations(discardId, hand)) {
@@ -2144,7 +2188,7 @@ function buildClaimActions(discardId, bot = game.pendingClaim?.bot, includePass 
       label: `上 ${combo.tiles.map(tileName).join('')}`,
       type: 'chow', kinds: combo.tiles,
       disabled: !canCall || !canChow,
-      onClick: () => declareOpenMeld('chow', discardId, combo.tiles),
+      onClick: () => declareOpenMeld('chow', discardId, combo.tiles, null, null, claimedKing),
     });
   }
   // The self-win bar offers 過 here; opponent claim boxes add their own pass
@@ -2429,7 +2473,8 @@ function finishAiReel(state) {
     seatWind: seatWindOf(seat),
   });
   const aiSou = state.hand.filter((tile) => tile.id.startsWith('s')).length;
-  applyPassiveBonus(result, characterForSeat(seat), state.flowers.length, aiSou);
+  applyPassiveBonus(result, characterForSeat(seat), state.flowers.length, aiSou,
+    kingCountForSeat(seat));
   if (qualifyingWin(result)) {
     commitAiWin(seat, result);
     return;
@@ -2525,6 +2570,8 @@ function publishDiscard(seat, tile, isBot) {
     seat,
     tileId: tile.id,
     uid: tile.uid,
+    // 1.4.174: 王牌 status must reach every device that can claim the tile.
+    king: Boolean(tile.king),
     name: seatName(seat),
     isBot: Boolean(isBot),
     wind,
@@ -2542,11 +2589,11 @@ function publishDiscard(seat, tile, isBot) {
   scheduleAiClaims(tile, seat, sourceKey, firstDiscard);
 }
 
-function bestAiClaim(seat, tileId, discarderSeat, firstDiscard = false) {
+function bestAiClaim(seat, tileId, discarderSeat, firstDiscard = false, king = false) {
   const state = game.aiStates[seat];
   if (!state || state.mustDiscard || state.caught || state.lastDraw || state.kongChain > 0) return null;
   if (state.hand.length !== Math.max(0, 13 - state.melds.length * 3)) return null;
-  const result = claimWinResultFor(seat, tileId, null, { firstDiscard, discarderSeat });
+  const result = claimWinResultFor(seat, tileId, null, { firstDiscard, discarderSeat, king });
   if (qualifyingWin(result)) {
     return {
       type: 'win',
@@ -2569,11 +2616,16 @@ function bestAiClaim(seat, tileId, discarderSeat, firstDiscard = false) {
 function scheduleAiClaims(tile, discarderSeat, sharedSourceKey = null, firstDiscard = false) {
   if (!Object.keys(game.aiStates).length || game.state === S.WIN || game.state === S.DRAW_GAME) return;
   const tileId = typeof tile === 'string' ? tile : tile.id;
+  const tileKing = typeof tile === 'string' ? false : Boolean(tile.king);
   const sourceKey = sharedSourceKey ?? `${discarderSeat}:${tile.uid ?? tileId}:${game.nextUid++}`;
   for (const seat of Object.keys(game.aiStates).map(Number)) {
     if (seat === discarderSeat) continue;
-    const claim = bestAiClaim(seat, tileId, discarderSeat, firstDiscard);
+    const claim = bestAiClaim(seat, tileId, discarderSeat, firstDiscard, tileKing);
     if (!claim) continue;
+    // 1.4.174: remember which of the AI's own tiles are 王牌 for the meld.
+    const handTiles = claim.kinds
+      ? (takeTilesFromList(game.aiStates[seat].hand, claim.kinds) ?? [])
+      : [];
     game.pendingAiClaims.push({
       ...claim,
       seat,
@@ -2582,6 +2634,8 @@ function scheduleAiClaims(tile, discarderSeat, sharedSourceKey = null, firstDisc
       claimId: `ai:${seat}:${sourceKey}`,
       discarderSeat,
       firstDiscard,
+      king: tileKing,
+      kings: handTiles.map((item) => Boolean(item.king)),
       time: AI_CLAIM_DELAY_MIN + Math.random() * AI_CLAIM_DELAY_RANGE,
     });
   }
@@ -2674,6 +2728,8 @@ function aiClaimTick(dt) {
       tileId: claim.tileId,
       type: claim.type,
       kinds: claim.kinds ?? null,
+      kings: claim.kings ?? null,
+      king: Boolean(claim.king),
       result: claim.result ?? null,
       fanTotal: claim.fanTotal ?? null,
       discarderSeat: claim.discarderSeat,
@@ -2694,6 +2750,8 @@ function applyAiMeldClaim(msg) {
     tile: msg.tileId,
     type: msg.type,
     tiles: [...removed.map((tile) => tile.id), msg.tileId],
+    // 1.4.174: 王牌 flags survive the AI's 碰／上／明槓.
+    kings: [...removed.map((tile) => Boolean(tile.king)), Boolean(msg.king)],
     open: true,
     sourceKey: msg.sourceKey ?? null,
     sourceSeat: msg.type === 'kong' ? (msg.discarderSeat ?? null) : null,
@@ -2834,7 +2892,7 @@ function aiTick(dt) {
 }
 
 function declareOpenMeld(type, discardId, handKinds,
-  sourceKey = game.pendingClaim?.sourceKey ?? null, sourceSeat = null) {
+  sourceKey = game.pendingClaim?.sourceKey ?? null, sourceSeat = null, claimedKing = false) {
   if (!canDeclareMeld()) return;
   cancelAiClaimsForTile(discardId);
   const removed = takeHandTiles(handKinds);
@@ -2844,6 +2902,8 @@ function declareOpenMeld(type, discardId, handKinds,
     tile: discardId,
     type,
     tiles: [...removed.map((tile) => tile.id), discardId],
+    // 1.4.174: 王牌 flags survive 碰／上／明槓.
+    kings: [...removed.map((tile) => Boolean(tile.king)), Boolean(claimedKing)],
     open: true,
     sourceKey: type === 'kong' ? sourceKey : null,
     sourceSeat: type === 'kong' ? sourceSeat : null,
@@ -4723,6 +4783,8 @@ function claimFromBox(box, action) {
   }
   box.awaiting = true;
   renderClaimBoxes();
+  // 1.4.174: the host cannot see our hand, so report which tiles are 王牌.
+  const handTiles = fresh.kinds ? (takeHandTiles(fresh.kinds) ?? []) : [];
   const msg = {
     t: 'claim',
     claimId: box.claimId,
@@ -4731,6 +4793,8 @@ function claimFromBox(box, action) {
     tileId: box.tileId,
     type: fresh.type,
     kinds: fresh.kinds ?? null,
+    kings: handTiles.map((tile) => Boolean(tile.king)),
+    king: Boolean(box.king),
     discarderSeat: box.seat,
   };
   // Wait for the host's first-press-wins ruling before touching our own hand.
@@ -4739,7 +4803,7 @@ function claimFromBox(box, action) {
 
 function declareOpenMeldMulti(type, discardId, kinds, sourceKey = null,
   { deadline = null, priorityGraceUntil = null, thirteenSeats = null,
-    sourceSeat = null } = {}) {
+    sourceSeat = null, king = false } = {}) {
   if (!canDeclareMeld() || !Array.isArray(kinds) || !kinds.length) return;
   const removed = takeHandTiles(kinds);
   if (!removed) return;
@@ -4748,6 +4812,8 @@ function declareOpenMeldMulti(type, discardId, kinds, sourceKey = null,
     tile: discardId,
     type,
     tiles: [...removed.map((tile) => tile.id), discardId],
+    // 1.4.174: 王牌 flags survive 碰／上／明槓.
+    kings: [...removed.map((tile) => Boolean(tile.king)), Boolean(king)],
     open: true,
     sourceKey: type === 'kong' ? sourceKey : null,
     sourceSeat: type === 'kong' ? sourceSeat : null,
@@ -4821,6 +4887,8 @@ function handleClaim(msg) {
     tile: tileId,
     type: msg.type,
     tiles: [...(msg.kinds ?? []), tileId],
+    // 1.4.174: the claimer reports which tiles were 王牌; the host cannot know.
+    kings: [...(msg.kings ?? []), Boolean(msg.king)],
     open: true,
     sourceKey,
   };
@@ -4833,6 +4901,7 @@ function handleClaim(msg) {
     type: msg.type,
     meld,
     kinds: msg.kinds ?? null,
+    king: Boolean(msg.king),
     result: msg.type === 'rob' ? compactWinResult(msg.result) : (msg.result ?? null),
     fanTotal: msg.fanTotal ?? null,
     discarderSeat: msg.discarderSeat ?? kong?.seat ?? box?.seat ?? null,
@@ -4877,6 +4946,7 @@ function applyClaimResult(msg) {
     declareOpenMeldMulti(msg.type, msg.tileId, msg.kinds ?? [], msg.sourceKey, {
       deadline: msg.deadline, priorityGraceUntil: msg.priorityGraceUntil,
       thirteenSeats: msg.thirteenSeats, sourceSeat: msg.discarderSeat ?? null,
+      king: Boolean(msg.king),
     });
     speakAction(msg.type);
   } else if (game.aiStates[msg.seat]) {
@@ -5862,7 +5932,9 @@ function renderClaimBoxes() {
     who.textContent = `${withAiTag(box.name, box.isBot)}（${TILE_INFO[box.wind]?.name ?? box.wind}）${verb}`;
     const tile = document.createElement('span');
     tile.className = 'claim-tile';
-    addTileTo(tile, box.tileId);
+    const claimTileEl = createTileElement(box.tileId, { images: game.images });
+    if (box.king) addKingBadge(claimTileEl);
+    tile.appendChild(claimTileEl);
     const timer = document.createElement('span');
     timer.className = 'claim-timer';
     timer.textContent = `${box.timeLeft.toFixed(1)} 秒`;
@@ -5936,7 +6008,8 @@ function renderMeldsPanel() {
     const meldCharacter = characterDef(player?.character);
     const iconImg = document.createElement('img');
     iconImg.className = 'meld-row-icon-img';
-    iconImg.src = `assets/characters/${meldCharacter.id}.png?v=1.4.145`;
+    // 1.4.174: was pinned to a stale 1.4.145, so meld-row art never refreshed.
+    iconImg.src = `assets/characters/${meldCharacter.id}.png?v=${CHARACTER_ASSET_VERSION}`;
     iconImg.alt = '';
     icon.appendChild(iconImg);
     const name = document.createElement('span');
@@ -5972,10 +6045,12 @@ function renderMeldsPanel() {
       set.className = 'kong-set';
       const concealed = isConcealedKong(meld);
       meld.tiles.forEach((id, index) => {
-        set.appendChild(createTileElement(id, {
+        const tileEl = createTileElement(id, {
           images: game.images,
           faceDown: concealed && (index === 0 || index === 3),
-        }));
+        });
+        if (meld.kings?.[index]) addKingBadge(tileEl);
+        set.appendChild(tileEl);
       });
       row.appendChild(set);
     }
@@ -6365,6 +6440,17 @@ function drawFish() {
       rotation,
     });
     if ((f.frozenUntil ?? 0) > nowSec()) drawFrozenOverlay(f, rotation);
+    // 1.4.174: the 王牌 badge stays upright so it reads while the tile spins.
+    if (f.king && kingBadgeImage?.complete && kingBadgeImage.naturalWidth) {
+      const size = Math.max(14, f.h * 0.36);
+      const bx = f.x * view.width + f.w * 0.30;
+      const by = f.y - f.h * 0.30;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 5;
+      ctx.drawImage(kingBadgeImage, bx - size / 2, by - size / 2, size, size);
+      ctx.restore();
+    }
   }
 }
 
@@ -6720,6 +6806,7 @@ function broadcastSeaSnapshot() {
     fish: game.fish.map((fish) => ({
       id: fish.id,
       tileId: fish.tileId,
+      king: Boolean(fish.king),
       // x is a fraction of the host sea, vx a fraction of REFERENCE_W per
       // second; both are device-independent. Never rescale them here.
       x: fish.x,
@@ -6750,6 +6837,7 @@ function applySea(msg) {
     return {
       id: fish.id,
       tileId: fish.tileId,
+      king: Boolean(fish.king),
       x: old ? old.x : x,
       y: old ? old.y : fish.y,
       vx: fish.vx,
@@ -6853,6 +6941,8 @@ function spawnFish(count) {
     game.fish.push({
       id: `f${++game.fishSeq}`,
       tileId: randomTileKind(),
+      // 1.4.174: each new sea tile rolls once for 王牌, regardless of dragon count.
+      king: rollKingTile(),
       x: direction > 0 ? -TILE_W / view.width : 1 + TILE_W / view.width,
       y: minY + Math.random() * (maxY - minY),
       // Use a fixed reference width, never the host's current canvas width.
@@ -7496,7 +7586,9 @@ function renderHand() {
     }
     if (i === game.selectedDiscard && game.state === S.AWAIT_DISCARD) button.classList.add('selected');
     button.disabled = game.state !== S.AWAIT_DISCARD;
-    button.appendChild(createTileElement(tile.id, { images: game.images }));
+    const tileEl = createTileElement(tile.id, { images: game.images });
+    if (tile.king) addKingBadge(tileEl);
+    button.appendChild(tileEl);
     button.addEventListener('click', () => {
       if (touch && game.touchArmedUid !== tile.uid) {
         selectDiscard(i);
@@ -7540,10 +7632,12 @@ function renderMelds() {
     const set = document.createElement('div');
     set.className = 'kong-set';
     meld.tiles.forEach((id, index) => {
-      set.appendChild(createTileElement(id, {
+      const tileEl = createTileElement(id, {
         images: game.images,
         faceDown: concealed && (index === 0 || index === 3),
-      }));
+      });
+      if (meld.kings?.[index]) addKingBadge(tileEl);
+      set.appendChild(tileEl);
     });
     ui.exposedKongs.appendChild(set);
   }
@@ -7623,6 +7717,19 @@ function analyzeDiscards() {
 
 function addTileTo(target, id, className = '', faceDown = false) {
   target.appendChild(createTileElement(id, { images: game.images, className, faceDown }));
+}
+
+/** 1.4.174: stamp a 王牌 tile with the dragon badge (top-right corner). */
+const KING_BADGE_VERSION = '1.4.174';
+function addKingBadge(element) {
+  if (!element) return element;
+  const badge = document.createElement('img');
+  badge.className = 'king-badge';
+  badge.src = `assets/icons/king-dragon.png?v=${KING_BADGE_VERSION}`;
+  badge.alt = '王牌';
+  badge.draggable = false;
+  element.appendChild(badge);
+  return element;
 }
 
 function appendHintText(text) {
@@ -8302,13 +8409,19 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.173';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.174';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.173';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.174';
+    }),
+    new Promise((resolve) => {
+      kingBadgeImage = new Image();
+      kingBadgeImage.onload = () => resolve();
+      kingBadgeImage.onerror = () => resolve();
+      kingBadgeImage.src = 'assets/icons/king-dragon.png?v=1.4.174';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -8352,8 +8465,8 @@ if (new URLSearchParams(location.search).has('test')) {
     requestRestart, startRestartVote, voteRestart, cancelRestart,
     updateClaimTimer, maxHookLength, swingLimit, spawnFish,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
-    // Ability regression hooks: passive fan bonus and the ink overlay refresh.
-    applyPassiveBonus, syncInkOverlay,
+    // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
+    applyPassiveBonus, syncInkOverlay, newTile, rollKingTile, kingCountForSeat, addKingBadge,
     aiTick, createAiState, resetAiRod, publishDiscard, scheduleAiClaims, bestAiClaim,
     canDeclareClaim, canDeclareMeld, handReadyForClaim, claimFromBox, passClaimBox, handleClaim, aiClaimStillValid,
     addClaimBox, tickClaimBoxes, hostTimeLeft, guestTimeLeft, syncRemoteTime, broadcastHostTime,

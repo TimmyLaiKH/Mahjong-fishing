@@ -148,8 +148,7 @@
         check('企鵝：只有施術者能鉤', mf.canHookFish(frozen, 0) === true && mf.canHookFish(frozen, 1) === false);
         check('企鵝：冷卻 60 秒', mf.game.abilityState[0].cooldowns.penguin - nowSec() > 59);
 
-        // 5. 青龍：別人不能碰上槓牠打出的牌。
-        // Seat 1 must NOT be a dragon, otherwise both claims are blocked.
+        // 5. 青龍：1.4.174 起被動改為「點睛」王牌，不再封碰。
         mf.game.players[1].character = 'bee';
         mf.game.players[2].character = 'dragon';
         mf.game.playerCharacter = 'turtle';
@@ -160,10 +159,9 @@
         mf.game.lastDraw = null;
         mf.game.kongChain = 0;
         mf.game.state = mf.S.AWAIT_CAST;
-        mf.game.pendingClaim = { from: 2, tile: { id: 'm1' } };
-        check('青龍：不能碰青龍打出的牌', mf.canDeclareMeld() === false);
-        mf.game.pendingClaim = { from: 1, tile: { id: 'm1' } };
-        check('青龍：可以碰其他家打出的牌', mf.canDeclareMeld() === true);
+        check('青龍：被動是點睛（王牌）', /王牌/.test(
+          mf.CHARACTERS.find((c) => c.id === 'dragon')?.ability.desc ?? ''));
+        check('青龍：打出的牌可以碰（不再封碰）', mf.canDeclareMeld() === true);
 
         // 6. 麻雀：開局多一張百搭牌。
         mf.game.players[0].character = 'sparrow';

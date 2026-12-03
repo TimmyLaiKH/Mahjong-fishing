@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-03 · 版本 **1.4.173** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-04 · 版本 **1.4.174** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,10 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.173**：新增全角色技能回歸測試（`browser-abilities-all.test.html` 23 項、
+- 目前版本 **1.4.174**：青龍被動改為「點睛」——場上有青龍時，每張新出現的牌（開局與海底）
+  各擲一次 1/20 成為王牌；青龍持有時每張 +1 番，非青龍無效；碰／上／槓／胡保留標記；
+  牌角顯示 `assets/icons/king-dragon.png`。多隻青龍不疊加機率。舊「不能碰上槓」已移除。
+- 1.4.173：新增全角色技能回歸測試（`browser-abilities-all.test.html` 23 項、
   `abilities.test.mjs` 15 項）；移除 `mf-fantotal`／`mf-hookspeed` 兩個殘留 storage 鍵。
 - 1.4.172：玩法說明「角色技能」一覽的主動技能補上「冷卻 N 秒」標籤；
   每局時間不再存入瀏覽器（重新整理回到 05:00），聯機 backToRoom 仍用房間設定。
@@ -36,6 +39,9 @@
   `abilityResult.fishId/frozenUntil` 與海底 snapshot 同步各裝置，`updateFish()` 跳過冰凍牌，
   `drawFrozenOverlay(f, rotation)` 用同一旋轉角的半透明冰殼、白框與向量霜花雪花標示。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
+- 1.4.174 驗證：`tests/hkma-ui.test.mjs` 10/0、`tests/abilities.test.mjs` 15/0、
+  `tests/browser-king-tiles.test.html` 16/0（機率邊界 0.049/0.05、無青龍為 0、四青龍不疊加、
+  新牌與海底標記、百搭牌排除、+1 番、手牌徽章、打出標記、舊封碰已移除）。
 - 1.4.173 驗證：`tests/hkma-ui.test.mjs` 10/0、`tests/abilities.test.mjs` 15/0、
   `tests/browser-abilities-all.test.html` 23/0（12 個角色技能逐一實測）。
 - 1.4.172 驗證：`tests/hkma-ui.test.mjs` 10/0、`tests/abilities.test.mjs` 12/0、
@@ -111,6 +117,10 @@ git diff --check
   角色→技能 ID 對應、墨魚三名對手 5 秒墨跡與施術者免疫、長頸鹿 3 個目標與 13 張手牌、
   猴子 1/20 偷錢、企鵝 8 秒冰凍與施術者限定、青龍封碰（含非青龍對照）、麻雀開局百搭牌、
   蜜蜂／熊貓番數加成與不誤加，以及各主動技能 CD。
+  `--virtual-time-budget=7000`。
+- `tests/browser-king-tiles.test.html`（1.4.174）：青龍點睛 16 項——1/20 邊界（0.049 中、0.05 不中）、
+  無青龍機率為 0、四隻青龍不提高機率、開局牌與海底牌帶 `king`、百搭牌例外、每張王牌 +1 番、
+  非青龍無加成、手牌與副露計數、手牌徽章、打出訊息帶標記、舊封碰已移除。
   `--virtual-time-budget=7000`。
 
 ### 素材替換流程（角色圖）

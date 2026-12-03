@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>青龍點睛王牌回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-king-tiles-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+      };
+      const realRandom = win.Math.random;
+      const withRandom = (value, fn) => {
+        win.Math.random = () => value;
+        try { return fn(); } finally { win.Math.random = realRandom; }
+      };
+      const seat = (s, character) => ({
+        seat: s, name: `P${s}`, isBot: s !== 0, isEmpty: false, character,
+      });
+
+      try {
+        mf.game.seat = 0;
+        mf.game.mode = 'solo';
+        mf.game.aiStates = {};
+        mf.game.fish = [];
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.game.match = {
+          active: true, money: [128, 128, 128, 128], winds: 1, base: 1,
+          minFan: 0, fanCap: Infinity, handNumber: 0, dealerSeat: 0,
+          repeatCount: 0, history: [], over: false,
+        };
+        mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'dragon'), seat(3, 'pig-boat')];
+
+        // 1. A seated dragon turns on the 1/20 roll; the boundary is exclusive.
+        check('有青龍時 0.049 會出王牌', withRandom(0.049, () => mf.rollKingTile()) === true);
+        check('有青龍時 0.05 不會出王牌', withRandom(0.05, () => mf.rollKingTile()) === false);
+        check('沒有青龍時永遠不出王牌',
+          withRandom(0, () => {
+            mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'pig-boat'), seat(3, 'cat-boat')];
+            const result = mf.rollKingTile();
+            mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'dragon'), seat(3, 'pig-boat')];
+            return result;
+          }) === false);
+        // Four dragons must not change the threshold (still one roll per tile).
+        check('四隻青龍不提高機率',
+          withRandom(0.049, () => {
+            mf.game.players = [seat(0, 'dragon'), seat(1, 'dragon'), seat(2, 'dragon'), seat(3, 'dragon')];
+            const low = mf.rollKingTile();
+            mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'dragon'), seat(3, 'pig-boat')];
+            return low;
+          }) === true
+          && withRandom(0.05, () => {
+            mf.game.players = [seat(0, 'dragon'), seat(1, 'dragon'), seat(2, 'dragon'), seat(3, 'dragon')];
+            const high = mf.rollKingTile();
+            mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'dragon'), seat(3, 'pig-boat')];
+            return high;
+          }) === false);
+
+        // 2. New tiles carry the flag; the wildcard never does.
+        check('新牌會帶王牌標記', withRandom(0, () => mf.newTile('m1').king) === true);
+        check('百搭牌不會是王牌', withRandom(0, () => mf.newTile('WILD').king) === undefined);
+        check('沒有青龍時新牌不是王牌', withRandom(0, () => {
+          mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'pig-boat'), seat(3, 'cat-boat')];
+          const tile = mf.newTile('m1');
+          mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'dragon'), seat(3, 'pig-boat')];
+          return tile.king;
+        }) === undefined);
+
+        // 3. Sea spawns carry the flag too.
+        mf.game.fish = [];
+        withRandom(0, () => mf.spawnFish(1));
+        check('海底新牌會帶王牌標記', mf.game.fish[0]?.king === true,
+          JSON.stringify(mf.game.fish[0]?.king));
+
+        // 4. Fan: each 王牌 +1 fan for a dragon, nothing for anyone else.
+        const dragonFan = mf.applyPassiveBonus({ totalFan: 2 }, 'dragon', 0, 0, 3);
+        check('青龍 3 張王牌 +3 番', dragonFan.bonusFan === 3 && dragonFan.totalFan === 5,
+          `${dragonFan.bonusFan}／${dragonFan.totalFan}`);
+        const turtleFan = mf.applyPassiveBonus({ totalFan: 2 }, 'turtle', 0, 0, 3);
+        check('非青龍拿到王牌沒有加成',
+          turtleFan.bonusFan === undefined && turtleFan.totalFan === 2);
+        const dragonZero = mf.applyPassiveBonus({ totalFan: 2 }, 'dragon', 0, 0, 0);
+        check('青龍沒有王牌時沒有額外番', dragonZero.totalFan === 2);
+
+        // 5. King count includes concealed tiles and melds.
+        mf.game.playerCharacter = 'dragon';
+        mf.game.players[0].character = 'dragon';
+        mf.game.hand = [
+          { id: 'm1', uid: 1, king: true },
+          { id: 'm2', uid: 2 },
+          { id: 'm3', uid: 3, king: true },
+        ];
+        mf.game.melds = [{ type: 'pung', tiles: ['p1', 'p1', 'p1'], kings: [false, true, false] }];
+        check('王牌計數含手牌與副露', mf.kingCountForSeat(0) === 3, String(mf.kingCountForSeat(0)));
+        check('胡牌的那張王牌也計入', mf.kingCountForSeat(0, 1) === 4, String(mf.kingCountForSeat(0, 1)));
+
+        // 6. The hand shows the dragon badge on king tiles only.
+        mf.game.state = mf.S.AWAIT_DISCARD;
+        mf.game.discardInfo = new Map();
+        mf.renderHand();
+        check('手牌王牌有青龍徽章', doc.querySelectorAll('#hand .king-badge').length === 2,
+          String(doc.querySelectorAll('#hand .king-badge').length));
+
+        // 7. Discarding a king tile advertises it to the claim boxes.
+        mf.game.claimBoxes = [];
+        mf.game.match.dealerSeat = 1;
+        mf.publishDiscard(0, { id: 'm1', uid: 1, king: true }, false);
+        check('打出的王牌在提示框有標記', mf.game.claimBoxes[0]?.king === true,
+          JSON.stringify(mf.game.claimBoxes[0]?.king));
+
+        // 8. The old "cannot pung/kong a dragon's discard" rule is gone.
+        mf.game.hand = mf.handFrom(['m1', 'm1', 'm2', 'm3', 'm4', 'p1', 'p2', 'p3', 's1', 's2', 's3', 'E', 'S']);
+        mf.game.melds = [];
+        mf.game.mustDiscard = false;
+        mf.game.grabPending = false;
+        mf.game.lastDraw = null;
+        mf.game.kongChain = 0;
+        mf.game.state = mf.S.AWAIT_CAST;
+        check('青龍打出的牌現在可以碰', mf.canDeclareMeld() === true);
+      } catch (error) {
+        errors.push(String(error));
+      } finally {
+        win.Math.random = realRandom;
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>
