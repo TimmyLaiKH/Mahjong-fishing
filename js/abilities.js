@@ -25,7 +25,7 @@ export const ABILITY_DEFS = Object.freeze({
   dragon: { id: 'dragon', kind: 'passive', desc: '別人不能碰上槓你的牌' },
   turtle: { id: 'turtle', kind: 'passive', desc: '輸錢 -10~50%' },
   'panda-raft': { id: 'panda-raft', kind: 'passive', desc: '每 3 張索子 +1 番' },
-  penguin: { id: 'penguin', kind: 'active', cdSeconds: 60, desc: '冰凍一張牌 5 秒，只有企鵝能鉤' },
+  penguin: { id: 'penguin', kind: 'active', cdSeconds: 60, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' },
   pig: { id: 'pig', kind: 'passive', desc: '每局結束資金 +5% 利息' },
 });
 

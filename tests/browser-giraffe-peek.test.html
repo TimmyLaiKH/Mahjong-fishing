@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-4" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-5" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -142,7 +142,7 @@
         mf.showMenu();
         check('回主選單後技能按鈕消失', !doc.querySelector('#abilityButtons .ability-btn'));
 
-        // 8. 企鵝：按技能進選牌模式，選的牌停 5 秒且只有企鵝能鉤。
+        // 8. 企鵝：按技能進選牌模式，選的牌停 8 秒且只有施術企鵝能鉤。
         mf.game.playerCharacter = 'penguin-iceberg';
         mf.game.players[0].character = 'penguin-iceberg';
         mf.game.match = { active: true, money: [128, 128, 128, 128] };
@@ -163,17 +163,33 @@
         const applied = mf.requestAbility('penguin', 'fz1');
         check('冰凍請求成立', Boolean(applied));
         check('選牌模式已結束', mf.game.freezeSelection === false);
-        check('牌被冰凍 5 秒', mf.frozenBy(frozenFish) === 0
-          && frozenFish.frozenUntil - Date.now() / 1000 > 4
-          && frozenFish.frozenUntil - Date.now() / 1000 <= 5.1);
-        check('企鵝自己能鉤冰凍牌', mf.canHookFish(frozenFish, 0) === true);
-        check('非企鵝不能鉤冰凍牌', mf.canHookFish(frozenFish, 1) === false);
+        check('牌被冰凍 8 秒', mf.frozenBy(frozenFish) === 0
+          && frozenFish.frozenUntil - Date.now() / 1000 > 7
+          && frozenFish.frozenUntil - Date.now() / 1000 <= 8.1);
+        check('施術企鵝能鉤冰凍牌', mf.canHookFish(frozenFish, 0) === true);
+        // 另一位企鵝也不能鉤別人冰凍的牌。
+        mf.game.players[1].character = 'penguin-iceberg';
+        check('另一位企鵝不能鉤別人冰凍的牌', mf.canHookFish(frozenFish, 1) === false);
+        check('非企鵝不能鉤冰凍牌', mf.canHookFish(frozenFish, 2) === false);
         check('冰凍後 CD 為 1 分鐘', mf.game.abilityState[0].cooldowns.penguin - Date.now() / 1000 > 58);
         const xBefore = frozenFish.x;
         mf.updateFish(0.5);
         check('冰凍牌停止移動', frozenFish.x === xBefore);
-        try { mf.drawFrozenOverlay(frozenFish); check('冰凍特效繪製沒有例外', true); }
-        catch (e) { check('冰凍特效繪製沒有例外', false, String(e)); }
+        // 鉤子碰到別人冰凍的牌要立即收回，而不是穿過去。
+        mf.game.seat = 1;
+        mf.game.lastDraw = null;
+        mf.game.pendingCatch = null;
+        mf.game.frozenRetraction = null;
+        mf.game.state = mf.S.CASTING;
+        const hook = mf.hookPosition();
+        frozenFish.x = hook.hookX / mf.view.width;
+        frozenFish.y = hook.hookY;
+        mf.checkCatch();
+        check('碰到別人冰凍的牌立即收竿', mf.game.state === mf.S.REELING);
+        check('冰凍碰碰撞只提示一次', mf.game.frozenRetraction !== null);
+        mf.game.seat = 0;
+        try { mf.drawFrozenOverlay(frozenFish, 1.2); check('冰凍特效跟隨旋轉且沒有例外', true); }
+        catch (e) { check('冰凍特效跟隨旋轉且沒有例外', false, String(e)); }
         frozenFish.frozenUntil = 0;
         check('冰凍消失後所有人都能鉤', mf.canHookFish(frozenFish, 1) === true);
       } catch (error) {
