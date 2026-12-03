@@ -593,6 +593,18 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
   color: #fff;
 }
 .help-character-kind.active { background: #8c1d1d; }
+/* 1.4.172: active-skill cooldown shown next to the skill badge. */
+.help-character-cd {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid #e0c8a0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #fff3e0;
+  color: #8c1d1d;
+}
 .help-character-info p { margin: 2px 0 0; font-size: 14px; color: #5a4632; }
 .modal-card p { margin: 0.5em 0; }
 .modal-card a { color: #8c1d1d; }

@@ -15,7 +15,7 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 
 ## Current state and handoff (2026-12-03)
 
-- Current version: **1.4.171**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.172**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
 - Giraffe peek (1.4.166/167): skill opens a compact modal target picker (icons + 門風) that does NOT pause the sea; the result card is docked at the top, shows hand + 副露, follows hand changes during the five seconds, and closes itself. The peeked seat gets a `peekNotice` toast. Human opponents' hands live only on their own device, so the host asks for them with `peekAsk` / `peekReply` / `peekFeed`.
 - Penguin freeze (1.4.169): the caster picks a sea tile; `fish.frozenUntil` / `fish.frozenBy` hold the tile still for `FREEZE_SECONDS = 8`, and `canHookFish()` allows **only the caster**, never another penguin. A hook that touches someone else's frozen tile switches to REELING immediately via `retractFromFrozenFish()` / `retractAiFromFrozenFish()`; `handleCatchRequest()` still rejects authoritatively and `catchRejected.reason = 'frozen'` retracts guests. Deadlines travel with `abilityResult` and sea snapshots; `drawFrozenOverlay(f, rotation)` paints the ice shell at the tile's own orientation. Cooldown is 60 seconds in `js/abilities.js`.
@@ -574,14 +574,16 @@ T1–T13. Keep the seeded simulation meaningful: no exceptions, `wins > 0`, and 
 Only these keys may be read or written:
 
 ```
-mf-sound  mf-volume  mf-fantotal  mf-hookspeed  mf-gameseconds
+mf-sound  mf-volume  mf-fantotal  mf-hookspeed
 ```
 
 They cover the two sound switches (in one `mf-sound` value), master and music volumes (in one
-`mf-volume` value), accumulated fan, hook speed and round length.
-Match setup, money, dealer continuity and payout history live in runtime state only — never add
-a localStorage key for them. Do not reintroduce `mf-strength`, `mf-fancap`, `mf-assist`,
-`mf-hints` or any point-related key.
+`mf-volume` value), accumulated fan and hook speed.
+Round length (每局時間) is **not** stored since 1.4.172: a fresh page always starts at 05:00,
+while a multiplayer room keeps its chosen length in runtime `game.roomSettings` across
+`backToRoom`. Match setup, money, dealer continuity and payout history also live in runtime
+state only — never add a localStorage key for them. Do not reintroduce `mf-strength`,
+`mf-fancap`, `mf-assist`, `mf-hints` or any point-related key.
 
 ## Verification checklist
 

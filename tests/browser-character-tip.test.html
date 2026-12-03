@@ -11,7 +11,10 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-character-tip-1" title="遊戲"></iframe>
+  <!-- 1.4.172: seed a stale stored duration before the game iframe boots. A
+       fresh load must ignore it and start at 05:00. -->
+  <script>localStorage.setItem('mf-gameseconds', '600');</script>
+  <iframe id="game" src="../index.html?test=1&v=browser-character-tip-2" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -36,9 +39,25 @@
       };
 
       try {
+        // 0. 1.4.172: a stale mf-gameseconds=600 must not survive a reload.
+        check('重新整理後每局時間回到 05:00', mf.game.settings.gameSeconds === 300,
+          String(mf.game.settings.gameSeconds));
+
         // 1. Open the multiplayer room so the character picker is rendered.
         mf.game.mode = 'solo';
         mf.openSoloRoom();
+        const durationInput = doc.getElementById('roomGameDuration');
+        check('房間每局時間顯示 05:00', durationInput.value === '300'
+          && doc.getElementById('roomGameDurationValue').textContent === '05:00',
+          `${durationInput.value} / ${doc.getElementById('roomGameDurationValue').textContent}`);
+        // In-memory room settings still work (used by backToRoom after a match).
+        mf.game.roomSettings.gameSeconds = 600;
+        mf.renderRoom();
+        check('回到房間沿用當局設定', durationInput.value === '600'
+          && doc.getElementById('roomGameDurationValue').textContent === '10:00',
+          `${durationInput.value} / ${doc.getElementById('roomGameDurationValue').textContent}`);
+        mf.game.roomSettings.gameSeconds = 300;
+        mf.renderRoom();
         const tip = doc.getElementById('characterTip');
         check('氣球容器在 body 層級', Boolean(tip) && tip.parentElement === doc.body);
         check('氣球初始隱藏', tip.hidden);
@@ -106,6 +125,23 @@
         // 8. Leaving the room closes the bubble.
         mf.showMenu();
         check('回主選單收起氣球', tip.hidden);
+
+        // 9. 1.4.172: 角色技能一覽 lists cooldowns for active skills only.
+        mf.renderHelpCharacters();
+        const help = doc.getElementById('helpCharacterList');
+        const cdBadges = [...help.querySelectorAll('.help-character-cd')];
+        check('技能一覽有四個主動技能 CD', cdBadges.length === 4,
+          `實際 ${cdBadges.length}: ${cdBadges.map((b) => b.textContent).join(', ')}`);
+        check('CD 標籤內容正確', cdBadges.some((b) => b.textContent === '冷卻 60 秒')
+          && cdBadges.some((b) => b.textContent === '冷卻 180 秒'),
+          cdBadges.map((b) => b.textContent).join(', '));
+        const penguinRow = [...help.querySelectorAll('.help-character-row')]
+          .find((row) => row.querySelector('strong')?.textContent === '企鵝');
+        check('企鵝顯示冷卻 60 秒',
+          penguinRow?.querySelector('.help-character-cd')?.textContent === '冷卻 60 秒');
+        const turtleRow = [...help.querySelectorAll('.help-character-row')]
+          .find((row) => row.querySelector('strong')?.textContent === '玄武');
+        check('被動角色沒有 CD 標籤', !turtleRow?.querySelector('.help-character-cd'));
       } catch (error) {
         errors.push(String(error));
       }

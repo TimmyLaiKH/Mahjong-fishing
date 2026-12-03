@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.171';
+} from './rules.js?v=1.4.172';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.171';
+} from './abilities.js?v=1.4.172';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -287,7 +287,10 @@ const game = {
     ...readSoundSettings(),
     ...readVolumeSettings(),
     fanCap: fanCapFromSetup({ fanCapTen: DEFAULT_FAN_CAP_TEN }),
-    gameSeconds: readGameSeconds(),
+    // 1.4.172: 每局時間 always starts at 05:00 on a fresh page load. A
+    // multiplayer room keeps its chosen length in game.roomSettings while the
+    // page stays open (including backToRoom after a match).
+    gameSeconds: GAME_SECONDS,
   },
   hookSpeed: HOOK_SPEED_FIXED,
   aimPreviewLen: 0,         // eased drawn aim length, avoids hook teleport on discard
@@ -413,12 +416,6 @@ function clampGameSeconds(value) {
   const seconds = Number(value);
   if (!Number.isFinite(seconds)) return GAME_SECONDS;
   return Math.min(MAX_GAME_SECONDS, Math.max(MIN_GAME_SECONDS, Math.round(seconds)));
-}
-function readGameSeconds() {
-  try {
-    const raw = localStorage.getItem('mf-gameseconds');
-    return raw === null ? GAME_SECONDS : clampGameSeconds(raw);
-  } catch { return GAME_SECONDS; }
 }
 function formatClock(seconds) {
   const total = Math.max(0, Math.ceil(seconds));
@@ -4505,7 +4502,7 @@ function updateRoomSettings() {
     gameSeconds: Number(ui.roomGameDuration.value),
     ...setup,
   };
-  save('mf-gameseconds', game.roomSettings.gameSeconds);
+  // 1.4.172: deliberately not stored — a reload must reset 每局時間 to 05:00.
   applyMatchSetup(setup);
   if (game.mode === 'multi') net.broadcast({ t: 'settings', settings: game.roomSettings });
   renderRoom();
@@ -4555,7 +4552,7 @@ function startRoomGame() {
     gameSeconds: Number(ui.roomGameDuration.value),
     ...setup,
   };
-  save('mf-gameseconds', game.roomSettings.gameSeconds);
+  // 1.4.172: deliberately not stored; each page load starts at 05:00.
   game.hookSpeed = game.roomSettings.hookSpeed;
   game.settings.gameSeconds = game.roomSettings.gameSeconds;
   resetMatch(setup, game.match?.dealerSeat ?? null);
@@ -7791,7 +7788,8 @@ function switchHelpTab(name) {
   if (card) card.scrollTop = 0;
 }
 
-/** Fill the 角色技能 help tab once: image, name, passive/active skill desc. */
+/** Fill the 角色技能 help tab once: image, name, passive/active skill desc.
+ *  Active skills also show their cooldown so players can compare them. */
 function renderHelpCharacters() {
   const list = el('helpCharacterList');
   if (!list || list.childElementCount) return;
@@ -7811,6 +7809,13 @@ function renderHelpCharacters() {
     badge.className = `help-character-kind${def.ability.kind === 'active' ? ' active' : ''}`;
     badge.textContent = def.ability.kind === 'active' ? '主動技能' : '被動能力';
     info.append(name, badge);
+    // 1.4.172: active skills must show their cooldown in the 角色技能 overview.
+    if (def.ability.kind === 'active' && def.ability.cdSeconds) {
+      const cd = document.createElement('span');
+      cd.className = 'help-character-cd';
+      cd.textContent = `冷卻 ${def.ability.cdSeconds} 秒`;
+      info.appendChild(cd);
+    }
     const desc = document.createElement('p');
     desc.textContent = def.ability.desc;
     info.appendChild(desc);
@@ -8303,13 +8308,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.171';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.172';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.171';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.172';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -8352,7 +8357,7 @@ if (new URLSearchParams(location.search).has('test')) {
     roundInfoText, getHudRoundInfo: () => hudRoundInfo, moneyText, renderStandings,
     requestRestart, startRestartVote, voteRestart, cancelRestart,
     updateClaimTimer, maxHookLength, swingLimit, spawnFish,
-    renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook,
+    renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
     aiTick, createAiState, resetAiRod, publishDiscard, scheduleAiClaims, bestAiClaim,
     canDeclareClaim, canDeclareMeld, handReadyForClaim, claimFromBox, passClaimBox, handleClaim, aiClaimStillValid,
     addClaimBox, tickClaimBoxes, hostTimeLeft, guestTimeLeft, syncRemoteTime, broadcastHostTime,

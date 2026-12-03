@@ -285,12 +285,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.171/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.171/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.172/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.172/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.171/);
-  assert.match(readme, /\?v=1\.4\.171/);
-  assert.match(changelog, /^## 1\.4\.171/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.172/);
+  assert.match(readme, /\?v=1\.4\.172/);
+  assert.match(changelog, /^## 1\.4\.172/m);
 
   // 1.4.171: 玄武 uses the supplied RGBA art directly — the old luminance
   // matte left no fully transparent pixel, so the sprite carried a dark box.
@@ -377,6 +377,26 @@ test('玩家版本與 cachebust 已更新', () => {
   // Must sit above the room modal (z 30) and ignore the pointer so it never
   // blocks the click that selects the character.
   assert.match(tipCss171, /\.character-tip \{[^}]*z-index: 90;[^}]*pointer-events: none;/);
+
+  // 1.4.172: the 角色技能 help page must spell out each active skill's CD.
+  const helpFn172 = game.slice(
+    game.indexOf('function renderHelpCharacters('),
+    game.indexOf('function openSettingsPanel('),
+  );
+  assert.match(helpFn172, /help-character-cd/);
+  assert.match(helpFn172, /冷卻 \$\{def\.ability\.cdSeconds\} 秒/);
+  assert.match(helpFn172, /def\.ability\.kind === 'active'/);
+  const helpCss172 = readFileSync('css/style.css', 'utf8');
+  assert.match(helpCss172, /\.help-character-cd \{[^}]*color: #8c1d1d/);
+
+  // 1.4.172: 每局時間 is a per-page setting, not a stored preference. A fresh
+  // load always starts at 05:00; 聯機 backToRoom keeps it in roomSettings only.
+  assert.doesNotMatch(game, /function readGameSeconds\(/);
+  assert.doesNotMatch(game, /save\('mf-gameseconds'/);
+  assert.match(game, /fanCapTen: DEFAULT_FAN_CAP_TEN \}\)/);
+  assert.match(game, /gameSeconds: GAME_SECONDS,/);
+  assert.match(game, /game\.roomSettings = \{ \.\.\.game\.roomSettings, \.\.\.game\.matchSetup \}/);
+  assert.match(game, /t: 'backToRoom', settings: game\.roomSettings/);
 
   // 1.4.150: ink splash PNGs replace the flat dim overlay.
   const inkCss150 = readFileSync('css/style.css', 'utf8');
@@ -572,8 +592,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.171/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.171/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.172/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.172/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
