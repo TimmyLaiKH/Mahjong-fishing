@@ -13,11 +13,12 @@ The play link must stay at the top of `README.md`. All player-facing text is **T
 Chinese**. Keep changes small, explicit and testable; this repository has grown through careful
 incremental fixes, each recorded in `CHANGELOG.md`.
 
-## Current state and handoff (2026-12-02)
+## Current state and handoff (2026-12-03)
 
-- Current version: **1.4.167**, merged and pushed directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.168**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
 - Giraffe peek (1.4.166/167): skill opens a compact modal target picker (icons + 門風) that does NOT pause the sea; the result card is docked at the top, shows hand + 副露, follows hand changes during the five seconds, and closes itself. The peeked seat gets a `peekNotice` toast. Human opponents' hands live only on their own device, so the host asks for them with `peekAsk` / `peekReply` / `peekFeed`.
+- Penguin freeze (1.4.168): the caster picks a sea tile; `fish.frozenUntil` / `fish.frozenBy` hold the tile still for `FREEZE_SECONDS = 5`, `canHookFish()` lets only a penguin hook it, and `handleCatchRequest()` rejects other seats authoritatively. Deadlines travel with `abilityResult` and sea snapshots; `drawFrozenOverlay()` paints a translucent ice shell plus vector frost/snowflake. Cooldown is 60 seconds in `js/abilities.js`.
 - Always re-read `game.abilityState[game.seat].cooldowns` inside click handlers: `startCooldown()` replaces the object, so captured references go stale (this was the guest-side "cooling giraffe still opens the picker" bug).
 - Working tree: `/home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table` (branch `hkma-fan-table`); main checkout: `/home/timmy/Mahjong-fishing`. Commit on the branch, merge to `main` locally, then push `main` directly (no PR).
 - Recent work: character art and skill buttons (玄武 / 企鵝 / 龍 / 招財貓 etc.) are complete; the 43 tile PNGs, fixed HUD/canvas geometry, the five allowed localStorage keys and `FAN_CAP = Infinity` are unchanged.

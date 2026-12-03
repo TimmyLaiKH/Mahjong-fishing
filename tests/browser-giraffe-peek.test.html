@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-2" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-4" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -141,6 +141,41 @@
         // 7. 離開牌局回主選單後，技能按鈕要消失。
         mf.showMenu();
         check('回主選單後技能按鈕消失', !doc.querySelector('#abilityButtons .ability-btn'));
+
+        // 8. 企鵝：按技能進選牌模式，選的牌停 5 秒且只有企鵝能鉤。
+        mf.game.playerCharacter = 'penguin-iceberg';
+        mf.game.players[0].character = 'penguin-iceberg';
+        mf.game.match = { active: true, money: [128, 128, 128, 128] };
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.game.abilityState[0] = { cooldowns: { penguin: 0 }, phoenixRevived: false };
+        mf.game.seenAbilityActions = new Set();
+        const frozenFish = {
+          id: 'fz1', tileId: 'W1', x: 0.35, y: 500, vx: 0.02, vy: 0,
+          w: 40, h: 60, rotation: 0, phase: 0, age: 0,
+        };
+        mf.game.fish = [frozenFish];
+        mf.updateHUD();
+        const penguinBtn = doc.querySelector('#abilityButtons .ability-btn');
+        doc.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show'));
+        penguinBtn.click();
+        check('企鵝按技能進入選牌模式', mf.game.freezeSelection === true);
+        check('選牌模式顯示提示', /點擊海底的一張牌/.test(doc.getElementById('status').textContent));
+        const applied = mf.requestAbility('penguin', 'fz1');
+        check('冰凍請求成立', Boolean(applied));
+        check('選牌模式已結束', mf.game.freezeSelection === false);
+        check('牌被冰凍 5 秒', mf.frozenBy(frozenFish) === 0
+          && frozenFish.frozenUntil - Date.now() / 1000 > 4
+          && frozenFish.frozenUntil - Date.now() / 1000 <= 5.1);
+        check('企鵝自己能鉤冰凍牌', mf.canHookFish(frozenFish, 0) === true);
+        check('非企鵝不能鉤冰凍牌', mf.canHookFish(frozenFish, 1) === false);
+        check('冰凍後 CD 為 1 分鐘', mf.game.abilityState[0].cooldowns.penguin - Date.now() / 1000 > 58);
+        const xBefore = frozenFish.x;
+        mf.updateFish(0.5);
+        check('冰凍牌停止移動', frozenFish.x === xBefore);
+        try { mf.drawFrozenOverlay(frozenFish); check('冰凍特效繪製沒有例外', true); }
+        catch (e) { check('冰凍特效繪製沒有例外', false, String(e)); }
+        frozenFish.frozenUntil = 0;
+        check('冰凍消失後所有人都能鉤', mf.canHookFish(frozenFish, 1) === true);
       } catch (error) {
         errors.push(String(error));
       }

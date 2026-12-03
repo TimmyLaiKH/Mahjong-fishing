@@ -24,7 +24,7 @@ test('ABILITY_DEFS has all 12 characters with correct kinds', () => {
   for (const id of ids) assert.ok(ABILITY_DEFS[id], `missing ${id}`);
   assert.equal(ABILITY_DEFS.monkey.cdSeconds, 180);
   assert.equal(ABILITY_DEFS.squid.cdSeconds, 60);
-  assert.equal(ABILITY_DEFS.penguin.cdSeconds, 120);
+  assert.equal(ABILITY_DEFS.penguin.cdSeconds, 60);
   assert.equal(ABILITY_DEFS.giraffe.cdSeconds, 60);
 });
 

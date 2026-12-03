@@ -891,25 +891,25 @@ body { background-color: #fffaf0; background-image: repeating-linear-gradient(90
 .skill-target-btn:hover { background: #fff3e0; }
 .skill-target-cancel { width: 100%; padding: 7px; background: #eee; border-color: #999; color: #333; }
 
-/* 1.4.167: peek result sits at the TOP of the screen and stays compact, so it
-   never covers the sea or the player's hand. */
+/* 1.4.168: peek result is docked on TOP of the HUD (not below it) and a little
+   larger, while still leaving the sea and the player's hand unobstructed. */
 .peek-panel {
-  position: fixed; z-index: 68; left: 50%; top: calc(var(--hud-height, 120px) + 6px);
+  position: fixed; z-index: 68; left: 50%; top: max(4px, env(safe-area-inset-top));
   transform: translateX(-50%);
-  width: min(92vw, 390px); max-height: 30vh; overflow-y: auto;
+  width: min(94vw, 470px); max-height: 34vh; overflow-y: auto;
   background: rgba(255, 250, 240, 0.98); border: 2px solid #8c1d1d;
-  border-radius: 10px; padding: 7px 10px;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  border-radius: 10px; padding: 9px 12px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
   color: #1a1a1a;
 }
-.peek-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: #8c1d1d; }
-.peek-timer { font-size: 11px; font-weight: 600; color: #555; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.peek-section { margin-top: 4px; font-size: 11px; font-weight: 700; color: #555; }
-.peek-tiles { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 2px; }
-.peek-tiles .tile-img img { height: 26px; width: auto; }
-.peek-tiles .tile-img.fallback { font-size: 26px; }
-.peek-meld { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
-.peek-meld-label { font-size: 11px; color: #8c1d1d; font-weight: 700; min-width: 24px; }
+.peek-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; color: #8c1d1d; }
+.peek-timer { font-size: 12px; font-weight: 600; color: #555; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.peek-section { margin-top: 6px; font-size: 12px; font-weight: 700; color: #555; }
+.peek-tiles { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; }
+.peek-tiles .tile-img img { height: 32px; width: auto; }
+.peek-tiles .tile-img.fallback { font-size: 32px; }
+.peek-meld { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.peek-meld-label { font-size: 12px; color: #8c1d1d; font-weight: 700; min-width: 26px; }
 #inkOverlay, #ink-overlay { position: absolute; inset: 0; z-index: 64; background: transparent; pointer-events: none; overflow: hidden; }
 .ink-splash { position: absolute; pointer-events: none; opacity: 1; transform: rotate(var(--ink-rotate, 0deg)); animation: ink-spread 0.5s ease-out both; }
 @keyframes ink-spread { from { transform: rotate(var(--ink-rotate, 0deg)) scale(0.85); } to { transform: rotate(var(--ink-rotate, 0deg)) scale(1); } }

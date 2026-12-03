@@ -284,12 +284,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.167/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.167/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.168/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.168/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.167/);
-  assert.match(readme, /\?v=1\.4\.167/);
-  assert.match(changelog, /^## 1\.4\.167/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.168/);
+  assert.match(readme, /\?v=1\.4\.168/);
+  assert.match(changelog, /^## 1\.4\.168/m);
 
   // 1.4.150: ink splash PNGs replace the flat dim overlay.
   const inkCss150 = readFileSync('css/style.css', 'utf8');
@@ -354,7 +354,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /actionId/);
   assert.match(game, /isFrozen\(/);
   assert.match(game, /inkUntil\[/);
-  assert.match(game, /frozenUntil\[/);
+  assert.match(game, /fish\.frozenUntil =/);
   assert.match(game, /giraffeTarget/);
   const abilityHandler = game.slice(
     game.indexOf("net.on('abilityResult'"),
@@ -429,8 +429,24 @@ test('玩家版本與 cachebust 已更新', () => {
   const abilityCss167 = readFileSync('css/style.css', 'utf8');
   assert.match(abilityCss167, /@keyframes skill-bob/);
   assert.match(abilityCss167, /\.ability-btn:not\(\.is-cooling\) \{[^}]*animation: skill-bob/);
-  assert.match(abilityCss167, /\.peek-panel \{[^}]*top: calc\(var\(--hud-height/);
-  assert.match(abilityCss167, /\.peek-tiles \.tile-img img \{[^}]*height: 26px/);
+  assert.match(abilityCss167, /\.peek-panel \{[^}]*top: max\(4px/);
+  assert.match(abilityCss167, /\.peek-tiles \.tile-img img \{[^}]*height: 32px/);
+
+  // 1.4.168: penguin freezes one sea tile for five seconds; only penguins hook it.
+  assert.match(game, /const FREEZE_SECONDS = 5;/);
+  assert.match(game, /function isPenguinSeat\(/);
+  assert.match(game, /function frozenBy\(/);
+  assert.match(game, /function canHookFish\(/);
+  assert.match(game, /function openPenguinFreezeMode\(/);
+  assert.match(game, /function pickFreezeFishAt\(/);
+  assert.match(game, /function drawFrozenOverlay\(/);
+  assert.match(game, /frozenUntil = nowSec\(\) \+ FREEZE_SECONDS;/);
+  assert.match(game, /if \(!canHookFish\(fish, game\.seat\)\) continue/);
+  assert.match(game, /if \(!canHookFish\(fish, state\.seat\)\) continue/);
+  assert.match(game, /frozenUntil: fish\.frozenUntil \?\? 0/);
+  assert.match(game, /only penguins hook it|只有企鵝能鉤/);
+  const abilities168 = readFileSync('js/abilities.js', 'utf8');
+  assert.match(abilities168, /penguin: \{ id: 'penguin', kind: 'active', cdSeconds: 60/);
 
   // 1.4.147: squid ink must initialise as an object (strict mode throws on
   // property writes to a number), and the broadcast must carry the opponents'
@@ -462,8 +478,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.167/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.167/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.168/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.168/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -755,7 +771,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /kind: 'fly'/);
   // 1.4.166: character art has its own cachebust, so replacing a PNG actually
   // reaches players whose browser still holds the old file.
-  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.167'/);
+  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.168'/);
   assert.doesNotMatch(game, /assets\/characters\/[^\n]*\?v=1\.4\.140/);
   // 1.4.141: no ambient sky animals, and multiplayer start carries characters.
   assert.doesNotMatch(game, /function drawSkyFlyers\(/);

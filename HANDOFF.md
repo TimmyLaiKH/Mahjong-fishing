@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-02 · 版本 **1.4.164** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-03 · 版本 **1.4.168** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,14 +16,18 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.167**：修正賓客冷卻判斷（不能再開偷看視窗）、偷看卡片即時反映手牌／副露變化、
-  選目標視窗不再暫停海底、離開牌局移除技能按鈕、技能可用時跳動、偷看卡片移到上方並縮小、
-  選目標加入角色圖示與門風。
-- 1.4.139–1.4.167 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
-  （魷魚潑墨、猴子偷錢、長頸鹿偷看等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
+- 目前版本 **1.4.168**：企鵝改為冰凍一張海底牌 5 秒（只有企鵝能鉤，CD 1 分鐘，附冰霜動畫）；
+  偷看卡片改到 HUD 上方並稍微放大；玄武降低外圍綠色光暈，輪廓更清楚。
+- 1.4.139–1.4.168 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+  （魷魚潑墨、猴子偷錢、長頸鹿偷看、企鵝冰凍等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
+- 企鵝冰凍資料時態：牌物件欄位 `frozenUntil` / `frozenBy`；`frozenBy()` 只看 5 秒期限內的值，
+  `canHookFish()` 讓原冰凍者（企鵝）鉤牌，host 在 `handleCatchRequest()` 再擋一次非企鵝的請求；
+  `abilityResult.fishId/frozenUntil` 與海底 snapshot 同步各裝置，`updateFish()` 跳過冰凍牌，
+  `drawFrozenOverlay()` 用半透明冰殼、白框與向量霜花雪花標示。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
-- 1.4.167 驗證：`node --check js/game.js`、`tests/hkma-ui.test.mjs` 10/0、
-  `tests/browser-giraffe-peek.test.html` 26/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
+- 1.4.168 驗證：`node --check js/game.js`、`node --check js/abilities.js`、
+  `tests/abilities.test.mjs` 12/0、`tests/hkma-ui.test.mjs` 10/0、
+  `tests/browser-giraffe-peek.test.html` 37/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
 
 ## 3. 工作環境與流程
 
@@ -76,7 +80,8 @@ git diff --check
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
-  5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕（26 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
+  5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
+  5 秒停住／只有企鵝能鉤／60 秒 CD／冰霜繪製（37 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
   `"/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:8765/tests/browser-giraffe-peek.test.html"`。
 
 ### 素材替換流程（角色圖）
@@ -130,7 +135,8 @@ git diff --check
 ## 6. 待辦與注意事項
 
 - 真實兩台裝置的 PeerJS WebRTC smoke test 仍未做；目前以訊息層／瀏覽器模擬作為實務檢查。
-  1.4.166–167 新增的 `peekAsk`／`peekReply`／`peekFeed`（房主向人類目標索取手牌與定期更新）特別需要兩台裝置實測。
+  1.4.166–167 新增的 `peekAsk`／`peekReply`／`peekFeed`（房主向人類目標索取手牌與定期更新），
+  以及 1.4.168 的企鵝冰凍同步／非企鵝鉤牌拒絕，特別需要兩台裝置實測。
 - 語音只接受明確的 `zh-HK`／粵語 voice；沒有就靜音，絕不 fallback 到普通話。
 - iPhone 靜音開關仍會靜音 `speechSynthesis`；切勿設定 `navigator.audioSession.type = 'playback'`。
 - 部署是 GitHub Pages from `main`；push 後用不同 cachebust 抓取

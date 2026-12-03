@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.167';
+} from './rules.js?v=1.4.168';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.167';
+} from './abilities.js?v=1.4.168';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -87,7 +87,7 @@ const AVATAR_ICONS = ['🧍', '🧍‍♂️', '🧍‍♀️', '💃'];
 // Character art is fetched by URL, so a new PNG stays invisible to players who
 // already cached the old one unless the query string changes. Keep this in step
 // with the release pin in index.html whenever a character file is replaced.
-const CHARACTER_ASSET_VERSION = '1.4.167';
+const CHARACTER_ASSET_VERSION = '1.4.168';
 
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
@@ -98,7 +98,7 @@ const CHARACTERS = [
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 60, desc: '偷看指定對手手牌' } },
   { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 180, desc: '隨機偷對手 1/20 資金' } },
   { id: 'panda-raft', name: '熊貓', kind: 'boat' , ability: { kind: 'passive', id: 'panda-raft', desc: '每 3 張索子 +1 番' } },
-  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 120, desc: '冰凍對手 3 秒' } },
+  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 60, desc: '冰凍一張牌 5 秒' } },
   { id: 'phoenix', name: '鳳凰', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時 $1 復活，之後收益 +20%' } },
   { id: 'pig-boat', name: '小豬', kind: 'boat' , ability: { kind: 'passive', id: 'pig', desc: '每局結束資金 +5% 利息' } },
   { id: 'sparrow', name: '麻雀', kind: 'fly' , ability: { kind: 'passive', id: 'sparrow', desc: '開局多一張百搭牌' } },
@@ -307,7 +307,8 @@ const game = {
   pendingPeek: null,        // { seat, target, tiles, melds, until } — giraffe result
   peekKey: null,            // signature of the rendered peek card
   inkUntil: {},
-  frozenUntil: {}, // per-seat ability deadlines (seconds, host-synced clock)
+  frozenUntil: {}, // per-seat deadlines retained for legacy notices
+  freezeSelection: false, // penguin skill waiting for a sea tile tap
   // Multiplayer (PeerJS room). Devices keep private hands; the host owns the
   // shared fish sea and arbitrates catches/claims.
   mode: 'solo',             // 'solo' | 'multi'
@@ -1012,6 +1013,7 @@ function resetAbilityState() {
   game.seenAbilityActions = new Set();
   game.pendingPeek = null;
   game.peekKey = null;
+  cancelFreezeSelection();
   closeGiraffeTargetPicker();
   game.inkUntil = {};
   game.frozenUntil = {};
@@ -1258,7 +1260,17 @@ function handleCatchRequest(msg, rejectIfMissing = false) {
     }
     return false;
   }
-  const [fish] = game.fish.splice(index, 1);
+  const fish = game.fish[index];
+  // Authoritative freeze ruling: a non-penguin cannot take a frozen tile even
+  // if its own device thought the freeze had already expired.
+  if (!canHookFish(fish, msg.seat)) {
+    if (net.isHost) {
+      const player = game.players.find((item) => item?.seat === msg.seat);
+      if (player?.playerId) net.sendToPeer(player.playerId, { t: 'catchRejected', fishId: msg.fishId });
+    }
+    return false;
+  }
+  game.fish.splice(index, 1);
   const result = { t: 'fishCaught', fishId: fish.id, seat: msg.seat, tileId: fish.tileId };
   if (game.mode === 'multi') net.broadcast(result);
   applyFishCaught(result, fish);
@@ -1306,6 +1318,7 @@ function checkCatch() {
   const hookNormX = hookX / view.width;
   const catchWidth = 16 / view.width;
   for (const fish of game.fish) {
+    if (!canHookFish(fish, game.seat)) continue;
     if (Math.abs(fish.x - hookNormX) <= fish.w / 2 / view.width + catchWidth
       && Math.abs(fish.y - hookY) <= fish.h / 2 + 16) {
       requestCatch(fish);
@@ -2221,6 +2234,7 @@ function aiCheckCatch(state) {
   const hookNormX = hookX / view.width;
   const catchWidth = 16 / view.width;
   for (const fish of game.fish) {
+    if (!canHookFish(fish, state.seat)) continue;
     if (Math.abs(fish.x - hookNormX) <= fish.w / 2 / view.width + catchWidth
       && Math.abs(fish.y - hookY) <= fish.h / 2 + 16) {
       handleCatchRequest({ fishId: fish.id, seat: state.seat });
@@ -3640,6 +3654,24 @@ function abilityStateFor(seat) {
 
 /** 長頸鹿偷看的可視時間；到時面板自動關閉，不會一直掛在畫面上。 */
 const PEEK_SECONDS = 5;
+/** 企鵝冰凍：牌停 5 秒，期間只有企鵝能鉤。 */
+const FREEZE_SECONDS = 5;
+
+function isPenguinSeat(seat) {
+  const player = game.players.find((item) => item?.seat === seat);
+  return abilityIdFor(player?.character) === 'penguin';
+}
+
+/** 回傳冰凍該牌的座位；沒被冰凍則回 null。 */
+function frozenBy(fish) {
+  return (fish?.frozenUntil ?? 0) > nowSec() ? (fish.frozenBy ?? null) : null;
+}
+
+/** 被冰凍的牌只有企鵝能鉤，其他座位連房主裁定都拿不到。 */
+function canHookFish(fish, seat) {
+  const by = frozenBy(fish);
+  return by === null || isPenguinSeat(seat);
+}
 
 /** 某座位的副露，整理成可傳輸的精簡格式（label 由本機算好，避免跨裝置版本差異）。 */
 function peekMeldsFor(seat) {
@@ -3784,12 +3816,22 @@ function resolveAbility({ seat, id, target = null, actionId = null }) {
   let monkeyVictim = null;
   let monkeyAmount = 0;
   let noticeBankrupt = null;
+  let frozenFishId = null;
+  let frozenUntil = 0;
   if (canonical === 'squid') {
     const until = nowSec() + 5;
     for (const other of opponents) game.inkUntil[other] = until;
   } else if (canonical === 'penguin') {
-    const until = nowSec() + 3;
-    for (const other of opponents) game.frozenUntil[other] = until;
+    // Freeze one tile in place; the caster (or AI host) picks it when no id
+    // arrives. Every device derives the same deadline from the notice.
+    const fish = game.fish.find((item) => item.id === target)
+      ?? game.fish[Math.floor(Math.random() * game.fish.length)];
+    if (fish) {
+      frozenUntil = nowSec() + FREEZE_SECONDS;
+      fish.frozenUntil = frozenUntil;
+      fish.frozenBy = seat;
+      frozenFishId = fish.id;
+    }
   } else if (canonical === 'monkey') {
     monkeyVictim = opponents.includes(target) ? target : opponents[Math.floor(Math.random() * opponents.length)];
     monkeyAmount = Math.max(1, Math.floor((game.match?.money?.[monkeyVictim] ?? 0) / 20));
@@ -3822,15 +3864,24 @@ function resolveAbility({ seat, id, target = null, actionId = null }) {
   }
 
   state.cooldowns = startCooldown(state.cooldowns, canonical, nowSec());
+  if (canonical === 'penguin') {
+    cancelFreezeSelection();
+    if (game.state === S.AWAIT_CAST) setStatus('拋竿釣起你需要的牌吧！(點擊屏幕)');
+  }
   const notice = {t:'abilityResult', seat, id: canonical, actionId, target: giraffeTarget };
   if (canonical === 'squid') notice.inkUntil = opponents.map((s) => game.inkUntil[s]);
+  if (canonical === 'penguin') { notice.fishId = frozenFishId; notice.frozenUntil = frozenUntil; }
   if (canonical === 'monkey') { notice.victim = monkeyVictim; notice.amount = monkeyAmount; if (noticeBankrupt) notice.bankrupt = noticeBankrupt; }
   broadcastOrSend(notice);
   if (game.mode === 'multi' && net.isHost && canonical === 'monkey') {
     net.broadcast({ t: 'match', match: cloneMatch(game.match) });
   }
   if (canonical === 'squid') showInkToast(seat);
-  if (canonical === 'penguin') showToast('企鵝冰凍：對手 3 秒不能行動');
+  if (canonical === 'penguin') {
+    showToast(frozenFishId
+      ? '已冰凍一張牌 5 秒，期間只有企鵝能鉤'
+      : '海底暫時沒有牌可以冰凍');
+  }
   if (canonical === 'monkey') showStealToast(seat, monkeyVictim, monkeyAmount);
   return true;
 }
@@ -3846,8 +3897,18 @@ function applyAbilityResult(msg) {
     showStealToast(msg.seat, msg.victim, msg.amount ?? 0);
     if (msg.bankrupt) showStealBankruptEnd(msg.seat, msg.victim, msg.amount ?? 0);
     updateHUD(); // sync money UI after ability
-  } else if (id === 'penguin') {
-    abilitySeats(msg.seat).forEach((s) => { game.frozenUntil[s] = nowSec() + 3; });
+  } else if (id === 'penguin' && msg.fishId) {
+    const fish = game.fish.find((item) => item.id === msg.fishId);
+    if (fish) {
+      fish.frozenUntil = msg.frozenUntil ?? nowSec() + FREEZE_SECONDS;
+      fish.frozenBy = msg.seat;
+    }
+    if (msg.seat !== game.seat) {
+      const caster = game.players.find((player) => player?.seat === msg.seat);
+      showToast(`${scoreSeatName(msg.seat)}(${characterDef(caster?.character).name})冰凍了一張牌 5 秒`);
+    } else {
+      showToast('已冰凍一張牌 5 秒，期間只有企鵝能鉤');
+    }
   } else if (id === 'giraffe' && msg.seat === game.seat) {
     // Tiles are relayed only to the requester (privacy exception accepted).
     game.pendingPeek = {
@@ -6057,6 +6118,58 @@ function fishFaceDown(f) {
     && f.age < MEMORY_FLIP_DELAY + MEMORY_FLIP_DURATION;
 }
 
+/** 冰凍牌的視覺：半透明冰殼＋向量冰晶，讓玩家一眼看出不能鉤。 */
+function drawFrozenOverlay(f) {
+  const t = performance.now() / 1000;
+  const pulse = 0.55 + 0.25 * Math.sin(t * 4 + f.phase);
+  const w = f.w + 12;
+  const h = f.h + 12;
+  ctx.save();
+  ctx.translate(f.x * view.width, f.y);
+  ctx.fillStyle = `rgba(126, 211, 255, ${0.22 + 0.14 * pulse})`;
+  ctx.strokeStyle = `rgba(232, 251, 255, ${0.82 + 0.18 * pulse})`;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, 10);
+  else ctx.rect(-w / 2, -h / 2, w, h);
+  ctx.fill();
+  ctx.stroke();
+
+  // Vector frost shards: no emoji dependency, so every browser sees the ice.
+  ctx.strokeStyle = `rgba(240, 253, 255, ${0.72 + 0.24 * pulse})`;
+  ctx.lineWidth = 1.5;
+  const corners = [
+    [-w / 2 + 5, -h / 2 + 5, 1, 1],
+    [w / 2 - 5, -h / 2 + 5, -1, 1],
+    [-w / 2 + 5, h / 2 - 5, 1, -1],
+    [w / 2 - 5, h / 2 - 5, -1, -1],
+  ];
+  for (const [x, y, sx, sy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + sy * 7);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + sx * 7, y);
+    ctx.moveTo(x + sx * 2, y + sy * 2);
+    ctx.lineTo(x + sx * 9, y + sy * 9);
+    ctx.stroke();
+  }
+
+  // A small vector snowflake above the tile makes the state unmistakable.
+  const cx = -f.w / 2 + 7;
+  const cy = -f.h / 2 + 7;
+  const r = 5 + pulse * 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i += 1) {
+    const angle = (Math.PI / 3) * i + t * 0.35;
+    const dx = Math.cos(angle) * r;
+    const dy = Math.sin(angle) * r;
+    ctx.moveTo(cx - dx, cy - dy);
+    ctx.lineTo(cx + dx, cy + dy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawFish() {
   const t = performance.now() / 1000;
   for (const f of game.fish) {
@@ -6070,6 +6183,7 @@ function drawFish() {
       // extra life. Never mirror the face, even for fish swimming left.
       rotation: f.rotation + Math.sin(t * 2.4 + f.phase) * 0.07,
     });
+    if ((f.frozenUntil ?? 0) > nowSec()) drawFrozenOverlay(f);
   }
 }
 
@@ -6435,6 +6549,8 @@ function broadcastSeaSnapshot() {
       phase: fish.phase,
       age: fish.age,
       memoryFlip: fish.memoryFlip,
+      frozenUntil: fish.frozenUntil ?? 0,
+      frozenBy: fish.frozenBy ?? null,
     })),
   });
 }
@@ -6463,6 +6579,8 @@ function applySea(msg) {
       phase: fish.phase,
       age: fish.age,
       memoryFlip: fish.memoryFlip,
+      frozenUntil: fish.frozenUntil ?? 0,
+      frozenBy: fish.frozenBy ?? null,
       targetX: x,
       targetY: fish.y,
       targetAt: Date.now(),
@@ -6476,6 +6594,12 @@ function updateRemoteFish(dt) {
   const minY = WATER_TOP + TILE_H / 2 + 16;
   const maxY = WATER_BOTTOM - TILE_H / 2 - 6;
   for (const fish of game.fish) {
+    // A frozen tile is Motionless on the host, so guests must not extrapolate
+    // it from stale velocity either.
+    if ((fish.frozenUntil ?? 0) > nowSec()) {
+      fish.age += dt;
+      continue;
+    }
     // Cap extrapolation so a long host outage never drifts fish absurdly far
     // before the next authoritative snapshot corrects them.
     const elapsed = Math.min(30, Math.max(0, (Date.now() - (fish.targetAt ?? Date.now())) / 1000));
@@ -6571,6 +6695,7 @@ function updateFish(dt) {
   const maxY = WATER_BOTTOM - TILE_H / 2 - 6;
   game.fish = game.fish.filter((fish) => {
     fish.age += dt;
+    if ((fish.frozenUntil ?? 0) > nowSec()) return true; // ice holds it in place
     fish.x += fish.vx * dt;
     fish.y += fish.vy * dt;
     if (fish.y < minY || fish.y > maxY) {
@@ -6710,6 +6835,7 @@ function renderAbilityButtons() {
   ui.abilityButtons.innerHTML = '';
   if (game.state === S.LOADING || !game.match?.active) {
     closeGiraffeTargetPicker();
+    cancelFreezeSelection();
     return;
   }
   const myId = abilityIdFor(game.playerCharacter);
@@ -6747,6 +6873,10 @@ function renderAbilityButtons() {
       openGiraffeTargetPicker();
       return;
     }
+    if (myId === 'penguin') {
+      openPenguinFreezeMode();
+      return;
+    }
     // Non-giraffe actives have no user-picked target: let the host choose a
     // random opponent each time (e.g. monkey steals from a different seat).
     requestAbility(myId, null);
@@ -6772,6 +6902,43 @@ function updateAbilityCountdown() {
   btn.textContent = `技能: ${abilityLabel(myId)}${cooling && remain ? ` ${remain}s` : ''}`;
   btn.classList.toggle('is-cooling', cooling || frozen);
   btn.setAttribute('aria-disabled', cooling || frozen ? 'true' : 'false');
+}
+
+/** 企鵝技能：進去選牌模式，點海底一張牌把它冰凍 5 秒。 */
+function openPenguinFreezeMode() {
+  const cd = game.abilityState?.[game.seat]?.cooldowns ?? {};
+  if (isFrozen(game.seat) || cooldownReady(cd, 'penguin', nowSec()) === false) {
+    showToast(`技能冷卻中：還有 ${Math.max(1, Math.ceil((cd.penguin ?? 0) - nowSec()))} 秒`);
+    return;
+  }
+  if (!game.fish.length) {
+    showToast('海底暫時沒有牌可以冰凍');
+    return;
+  }
+  game.freezeSelection = true;
+  canvas.style.cursor = 'crosshair';
+  setStatus('點擊海底的一張牌，冰凍 5 秒（只有企鵝能鉤）');
+  showToast('點擊海底的一張牌來冰凍');
+}
+
+function cancelFreezeSelection() {
+  if (!game.freezeSelection) return;
+  game.freezeSelection = false;
+  canvas.style.cursor = '';
+}
+
+/** 把畫面座標換算成海底座標，回傳附近最近的一張牌。 */
+function pickFreezeFishAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width * view.width;
+  const y = (clientY - rect.top) / rect.height * WORLD_H;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const fish of game.fish) {
+    const distance = Math.hypot(fish.x * view.width - x, fish.y - y);
+    if (distance < bestDistance) { bestDistance = distance; best = fish; }
+  }
+  return bestDistance <= TILE_W * 1.4 ? best : null;
 }
 
 /** 長頸鹿選目標：開一個真正的彈窗列出三位對手，選好才送出偷看請求。 */
@@ -7468,6 +7635,7 @@ function handleEscape() {
 function showMenu() {
   if (ui.abilityButtons) ui.abilityButtons.innerHTML = '';
   closeGiraffeTargetPicker();
+  cancelFreezeSelection();
   if (ui.menuTiles) {
     ui.menuTiles.innerHTML = '';
     // A legal 十三么 hand: every orphan once, plus one duplicate as the pair.
@@ -7695,6 +7863,17 @@ function wireInput() {
   });
   canvas.addEventListener('pointerdown', (event) => {
     event.preventDefault();
+    if (game.freezeSelection) {
+      const fish = pickFreezeFishAt(event.clientX, event.clientY);
+      if (fish) {
+        const fishId = fish.id;
+        cancelFreezeSelection();
+        requestAbility('penguin', fishId);
+      } else {
+        showToast('請點擊海底的牌');
+      }
+      return;
+    }
     startCast();
   });
   ui.menuStart.addEventListener('click', openSoloRoom);
@@ -7892,13 +8071,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.167';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.168';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.167';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.168';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -7971,6 +8150,9 @@ if (new URLSearchParams(location.search).has('test')) {
     openGiraffeTargetPicker, closeGiraffeTargetPicker, renderAbilityOverlays,
     deliverPeek, syncPeekTimer, showPeekNotice, peekMeldsFor, peekSnapshotFor,
     applyPeekFeed, refreshPeekFeed,
+    // 1.4.168: penguin tile freeze
+    openPenguinFreezeMode, cancelFreezeSelection, pickFreezeFishAt, canHookFish, frozenBy,
+    FREEZE_SECONDS, drawFrozenOverlay, requestAbility, resolveAbility, updateFish,
   };
 }
 
