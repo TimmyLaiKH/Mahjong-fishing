@@ -284,12 +284,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.169/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.169/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.170/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.170/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.169/);
-  assert.match(readme, /\?v=1\.4\.169/);
-  assert.match(changelog, /^## 1\.4\.169/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.170/);
+  assert.match(readme, /\?v=1\.4\.170/);
+  assert.match(changelog, /^## 1\.4\.170/m);
 
   // 1.4.150: ink splash PNGs replace the flat dim overlay.
   const inkCss150 = readFileSync('css/style.css', 'utf8');
@@ -432,7 +432,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(abilityCss167, /\.peek-panel \{[^}]*top: max\(4px/);
   assert.match(abilityCss167, /\.peek-tiles \.tile-img img \{[^}]*height: 32px/);
 
-  // 1.4.169: penguin freezes one sea tile for eight seconds; only the caster hooks it.
+  // 1.4.170: penguin freezes one sea tile for eight seconds; only the caster hooks it.
   assert.match(game, /const FREEZE_SECONDS = 8;/);
   assert.match(game, /function isPenguinSeat\(/);
   assert.match(game, /function frozenBy\(/);

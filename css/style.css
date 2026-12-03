@@ -568,6 +568,32 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 .help-tab:hover { background: #fff3e0; }
 .help-tab.active { background: #8c1d1d; color: #fff; }
 .help-tab-panel[hidden] { display: none; }
+/* 角色技能分頁：圖片＋名稱＋被動／主動徽章＋描述。 */
+.help-character-list { display: grid; gap: 10px; margin-top: 8px; }
+.help-character-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid #e0c8a0;
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.help-character-img { width: 56px; height: 56px; object-fit: contain; flex: none; }
+.help-character-info { flex: 1; min-width: 0; }
+.help-character-info strong { font-size: 16px; color: #3a2a18; }
+.help-character-kind {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #2e7d32;
+  color: #fff;
+}
+.help-character-kind.active { background: #8c1d1d; }
+.help-character-info p { margin: 2px 0 0; font-size: 14px; color: #5a4632; }
 .modal-card p { margin: 0.5em 0; }
 .modal-card a { color: #8c1d1d; }
 .modal-card a:hover { color: #c62828; }

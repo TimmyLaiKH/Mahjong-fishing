@@ -55,7 +55,7 @@
         check('選目標彈窗會打開', modal.classList.contains('show') && !modal.hidden);
         check('列出三位對手', options.length === 3, `實際 ${options.length}`);
         const optionText = Array.from(options).map((b) => b.textContent).join(' / ');
-        check('選項顯示名字與角色', /長頸鹿|神龍|蜜蜂|小豬/.test(optionText), optionText);
+        check('選項顯示名字與角色', /長頸鹿|青龍|朱雀|神龍|鳳凰|蜜蜂|小豬/.test(optionText), optionText);
         check('選項有角色圖示', modal.querySelectorAll('.skill-target-icon').length === 3);
         check('選項有門風', /[東南西北]/.test(optionText), optionText);
         check('選目標時海底繼續移動', !mf.simulationPaused());

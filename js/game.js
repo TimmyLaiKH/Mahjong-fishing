@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.169';
+} from './rules.js?v=1.4.170';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.169';
+} from './abilities.js?v=1.4.170';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -87,19 +87,19 @@ const AVATAR_ICONS = ['🧍', '🧍‍♂️', '🧍‍♀️', '💃'];
 // Character art is fetched by URL, so a new PNG stays invisible to players who
 // already cached the old one unless the query string changes. Keep this in step
 // with the release pin in index.html whenever a character file is replaced.
-const CHARACTER_ASSET_VERSION = '1.4.169';
+const CHARACTER_ASSET_VERSION = '1.4.170';
 
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
 const CHARACTERS = [
   { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%' } },
   { id: 'bee', name: '蜜蜂', kind: 'fly' , ability: { kind: 'passive', id: 'bee', desc: '每 2 張花 +1 番' } },
-  { id: 'dragon', name: '神龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '別人不能碰上槓你的牌' } },
+  { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '別人不能碰上槓你的牌' } },
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 60, desc: '偷看指定對手手牌' } },
   { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 180, desc: '隨機偷對手 1/20 資金' } },
   { id: 'panda-raft', name: '熊貓', kind: 'boat' , ability: { kind: 'passive', id: 'panda-raft', desc: '每 3 張索子 +1 番' } },
   { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 60, desc: '冰凍一張牌 8 秒' } },
-  { id: 'phoenix', name: '鳳凰', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時 $1 復活，之後收益 +20%' } },
+  { id: 'phoenix', name: '朱雀', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時 $1 復活，之後收益 +20%' } },
   { id: 'pig-boat', name: '小豬', kind: 'boat' , ability: { kind: 'passive', id: 'pig', desc: '每局結束資金 +5% 利息' } },
   { id: 'sparrow', name: '麻雀', kind: 'fly' , ability: { kind: 'passive', id: 'sparrow', desc: '開局多一張百搭牌' } },
   { id: 'squid', name: '墨魚', kind: 'boat' , ability: { kind: 'active', id: 'squid', cdSeconds: 60, desc: '潑墨遮擋對手視野 5 秒' } },
@@ -3583,6 +3583,9 @@ function setPlayerCharacter(character) {
     broadcastOrSend({ t: 'name', seat: game.seat, name: game.playerName, character: def.id });
   }
   renderRoom();
+  // 等待室選角小提示：名字＋技能類型＋描述（1.4.170）。
+  const kindLabel = def.ability.kind === 'active' ? '主動技能' : '被動能力';
+  showToast(`${def.name}｜${kindLabel}：${def.ability.desc}`);
 }
 
 /** Guests adopt the name assigned by the host, or their own edited name once relayed. */
@@ -7643,6 +7646,34 @@ function switchHelpTab(name) {
   if (card) card.scrollTop = 0;
 }
 
+/** Fill the 角色技能 help tab once: image, name, passive/active skill desc. */
+function renderHelpCharacters() {
+  const list = el('helpCharacterList');
+  if (!list || list.childElementCount) return;
+  CHARACTERS.forEach((def) => {
+    const row = document.createElement('div');
+    row.className = 'help-character-row';
+    const img = document.createElement('img');
+    img.className = 'help-character-img';
+    img.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
+    img.alt = def.name;
+    img.loading = 'lazy';
+    const info = document.createElement('div');
+    info.className = 'help-character-info';
+    const name = document.createElement('strong');
+    name.textContent = def.name;
+    const badge = document.createElement('span');
+    badge.className = `help-character-kind${def.ability.kind === 'active' ? ' active' : ''}`;
+    badge.textContent = def.ability.kind === 'active' ? '主動技能' : '被動能力';
+    info.append(name, badge);
+    const desc = document.createElement('p');
+    desc.textContent = def.ability.desc;
+    info.appendChild(desc);
+    row.append(img, info);
+    list.appendChild(row);
+  });
+}
+
 /** Settings opened from the menu must not offer the mid-hand restart action. */
 function openSettingsPanel() {
   const restart = el('restartBtn');
@@ -7961,11 +7992,11 @@ function wireInput() {
     });
   }
   ui.roomGameDurationText.addEventListener('change', commitRoomDurationText);
-  el('menuHelp').addEventListener('click', () => { switchHelpTab('rules'); openModal('helpPanel'); });
+  el('menuHelp').addEventListener('click', () => { switchHelpTab('rules'); renderHelpCharacters(); openModal('helpPanel'); });
   el('menuSettings').addEventListener('click', () => openSettingsPanel());
   el('menuCredits').addEventListener('click', () => openModal('creditsPanel'));
   el('restartBtn').addEventListener('click', () => { closeTopModal(); requestRestart(); });
-  el('helpBtn').addEventListener('click', () => { switchHelpTab('rules'); openModal('helpPanel'); });
+  el('helpBtn').addEventListener('click', () => { switchHelpTab('rules'); renderHelpCharacters(); openModal('helpPanel'); });
   for (const button of el('helpPanel').querySelectorAll('[data-help-tab]')) {
     button.addEventListener('click', () => switchHelpTab(button.dataset.helpTab));
   }
@@ -7980,6 +8011,7 @@ function wireInput() {
   ui.roomEmojiBtn?.addEventListener('click', () => toggleEmojiPanel(ui.roomEmojiBtn));
   ui.roomHelpBtn?.addEventListener('click', () => {
     switchHelpTab('rules');
+    renderHelpCharacters();
     openModal('helpPanel');
   });
   document.addEventListener('click', (event) => {
@@ -8113,13 +8145,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.169';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.170';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.169';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.170';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -8192,7 +8224,7 @@ if (new URLSearchParams(location.search).has('test')) {
     openGiraffeTargetPicker, closeGiraffeTargetPicker, renderAbilityOverlays,
     deliverPeek, syncPeekTimer, showPeekNotice, peekMeldsFor, peekSnapshotFor,
     applyPeekFeed, refreshPeekFeed,
-    // 1.4.169: penguin tile freeze
+    // 1.4.170: penguin tile freeze
     openPenguinFreezeMode, cancelFreezeSelection, pickFreezeFishAt, canHookFish, frozenBy,
     FREEZE_SECONDS, drawFrozenOverlay, requestAbility, resolveAbility, updateFish,
   };

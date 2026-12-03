@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=1.4.169" />
+<link rel="stylesheet" href="css/style.css?v=1.4.170" />
 </head>
 <body>
 <canvas id="game" aria-label="釣魚遊戲畫面"></canvas>
@@ -236,6 +236,7 @@
       <button class="help-tab active" type="button" role="tab" aria-selected="true" aria-controls="helpTabRules" data-help-tab="rules">玩法說明</button>
       <button class="help-tab" type="button" role="tab" aria-selected="false" aria-controls="helpTabPatterns" data-help-tab="patterns">牌型一覽</button>
       <button class="help-tab" type="button" role="tab" aria-selected="false" aria-controls="helpTabPayout" data-help-tab="payout">派彩計算表</button>
+      <button class="help-tab" type="button" role="tab" aria-selected="false" aria-controls="helpTabCharacters" data-help-tab="characters">角色技能</button>
     </div>
     <div id="helpTabRules" class="help-tab-panel" role="tabpanel">
       <ol class="help-list">
@@ -290,6 +291,11 @@
         </table>
       </div>
       <p class="hint-text">B 為房主開局前設定的金額倍數，預設 1、範圍 1–100；每局起始資金預設 20。表中金額為 B = 1 的倍數，實際支付按公式四捨五入至整數：番 ≤ 4 時 V = 2^番 × B，番 ≥ 5 時每兩番加倍、單數番先乘 1.5。出銃由出銃者支付 V；自摸由其餘三家各付 V／2，胡牌者共得 1.5 × V，自摸至少計 1 番。流局不派彩；選擇無限番時，10 番以上依同一公式繼續計算。連莊不推進圈數。</p>
+    </div>
+    <div id="helpTabCharacters" class="help-tab-panel" role="tabpanel" hidden aria-hidden="true">
+      <h3 tabindex="-1">角色技能一覽</h3>
+      <p class="hint-text">十二位角色各有被動能力或主動技能；主動技能有冷卻時間，按技能按鈕發動，冷卻中按鈕會顯示剩餘秒數。</p>
+      <div id="helpCharacterList" class="help-character-list"></div>
     </div>
   </div>
 </section>
@@ -368,6 +374,6 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='js/vendor/peerjs.min.js'"></script>
-<script type="module" src="js/game.js?v=1.4.169"></script>
+<script type="module" src="js/game.js?v=1.4.170"></script>
 </body>
 </html>

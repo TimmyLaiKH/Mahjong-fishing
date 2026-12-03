@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-03 · 版本 **1.4.169** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-03 · 版本 **1.4.170** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,9 +16,11 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.169**：企鵝冰凍改為 8 秒且**只有施術企鵝能鉤**；其他玩家（包含另一位企鵝）
-  碰到冰凍牌時鉤子立即收回；冰霜效果跟隨牌面旋轉；玄武上半部本體外的懸浮綠色粒子移除。
-- 1.4.139–1.4.169 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+- 目前版本 **1.4.170**：玄武改用全新蛇龜纏繞造型；玩法說明新增「角色技能」分頁
+  （`renderHelpCharacters()` 填 `#helpCharacterList`：圖片＋名稱＋被動／主動徽章＋描述）；
+  鳳凰改名**朱雀**、神龍改名**青龍**（只改顯示名稱，id `phoenix` / `dragon` 與存檔不變）；
+  等待室選角時以 toast 顯示角色名稱與技能（`setPlayerCharacter`）。
+- 1.4.139–1.4.170 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
   （魷魚潑墨、猴子偷錢、長頸鹿偷看、企鵝冰凍等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
 - 企鵝冰凍資料時態：牌物件欄位 `frozenUntil` / `frozenBy`；`frozenBy()` 只看 8 秒期限內的值，
   `canHookFish()` 只回傳 `by === null || by === seat`（另一位企鵝也不能鉤）；
@@ -28,7 +30,7 @@
   `abilityResult.fishId/frozenUntil` 與海底 snapshot 同步各裝置，`updateFish()` 跳過冰凍牌，
   `drawFrozenOverlay(f, rotation)` 用同一旋轉角的半透明冰殼、白框與向量霜花雪花標示。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
-- 1.4.169 驗證：`node --check js/game.js`、`node --check js/abilities.js`、
+- 1.4.170 驗證：`node --check js/game.js`、`node --check js/abilities.js`、
   `tests/abilities.test.mjs` 12/0、`tests/hkma-ui.test.mjs` 10/0、
   `tests/browser-giraffe-peek.test.html` 40/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
 
@@ -139,7 +141,7 @@ git diff --check
 
 - 真實兩台裝置的 PeerJS WebRTC smoke test 仍未做；目前以訊息層／瀏覽器模擬作為實務檢查。
   1.4.166–167 新增的 `peekAsk`／`peekReply`／`peekFeed`（房主向人類目標索取手牌與定期更新），
-  以及 1.4.169 的企鵝冰凍同步／施術者限定鉤牌／碰撞即收竿，特別需要兩台裝置實測。
+  以及 1.4.170 的角色技能分頁／改名／選角提示，特別需要兩台裝置實測。
 - 語音只接受明確的 `zh-HK`／粵語 voice；沒有就靜音，絕不 fallback 到普通話。
 - iPhone 靜音開關仍會靜音 `speechSynthesis`；切勿設定 `navigator.audioSession.type = 'playback'`。
 - 部署是 GitHub Pages from `main`；push 後用不同 cachebust 抓取
