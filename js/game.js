@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.166';
+} from './rules.js?v=1.4.167';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.166';
+} from './abilities.js?v=1.4.167';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -87,7 +87,7 @@ const AVATAR_ICONS = ['🧍', '🧍‍♂️', '🧍‍♀️', '💃'];
 // Character art is fetched by URL, so a new PNG stays invisible to players who
 // already cached the old one unless the query string changes. Keep this in step
 // with the release pin in index.html whenever a character file is replaced.
-const CHARACTER_ASSET_VERSION = '1.4.166';
+const CHARACTER_ASSET_VERSION = '1.4.167';
 
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
@@ -627,7 +627,7 @@ const modalOpen = () => [...document.querySelectorAll('.modal.show')]
 // These in-game panels are informational only: opening 設定, 玩法說明, 計分 or a
 // 重來這局 vote must not freeze the shared sea on any device. They still block
 // direct canvas/keypad input through paused() below.
-const MOVING_MODALS = new Set(['helpPanel', 'settingsPanel', 'scorePanel']);
+const MOVING_MODALS = new Set(['helpPanel', 'settingsPanel', 'scorePanel', 'giraffeTargetPicker']);
 const keepsSeaMoving = (modal) => MOVING_MODALS.has(modal.id)
   || (modal === ui.overlay && modal.querySelector('h2')?.textContent === '重新開始投票');
 const simulationPaused = () => document.hidden || [...document.querySelectorAll('.modal.show')]
@@ -3660,12 +3660,14 @@ function peekSnapshotFor(seat) {
   return { tiles: hand.map((tile) => tile.id), melds: peekMeldsFor(seat) };
 }
 
-/** 把偷看結果交給施術者，並通知被偷看的人。 */
-function deliverPeek(requesterSeat, target, payload, actionId) {
+/** 把偷看結果交給施術者；refresh 只更新內容，不延長 5 秒期限。 */
+function deliverPeek(requesterSeat, target, payload, actionId, notify = true) {
   const tiles = payload?.tiles ?? [];
   const melds = payload?.melds ?? [];
   if (requesterSeat === game.seat) {
-    game.pendingPeek = { seat: requesterSeat, target, tiles, melds, until: nowSec() + PEEK_SECONDS };
+    const until = game.pendingPeek?.until ?? nowSec() + PEEK_SECONDS;
+    game.pendingPeek = { seat: requesterSeat, target, tiles, melds, until, actionId };
+    game.peekKey = null;
     renderAbilityOverlays();
   } else if (game.mode === 'multi' && net.isHost) {
     const requester = game.players.find((player) => player?.seat === requesterSeat);
@@ -3675,7 +3677,18 @@ function deliverPeek(requesterSeat, target, payload, actionId) {
       });
     }
   }
-  notifyPeeked(target, requesterSeat);
+  if (notify) notifyPeeked(target, requesterSeat);
+}
+
+/** 5 秒內手牌／副露有變化時更新卡片內容，期限不變。 */
+function applyPeekFeed(msg) {
+  if (!msg || msg.seat !== game.seat) return;
+  const peek = game.pendingPeek;
+  if (!peek || peek.target !== msg.target || (peek.until ?? 0) <= nowSec()) return;
+  peek.tiles = msg.tiles ?? [];
+  peek.melds = msg.melds ?? [];
+  game.peekKey = null;
+  renderPeekPanel();
 }
 
 /** 被偷看的人會看到是誰偷看的（跨裝置只傳座位，名稱由各裝置自行組出）。 */
@@ -3698,8 +3711,45 @@ function showPeekNotice(requesterSeat) {
 
 /** 房主收到被偷看者回傳的手牌後，轉交給施術的長頸鹿。 */
 function relayPeekReply(msg) {
-  if (!msg || !Number.isInteger(msg.by) || !Number.isInteger(msg.target)) return;
-  deliverPeek(msg.by, msg.target, { tiles: msg.tiles ?? [], melds: msg.melds ?? [] }, msg.actionId);
+  if (!net.isHost || !msg || !Number.isInteger(msg.by) || !Number.isInteger(msg.target)) return;
+  const payload = { tiles: msg.tiles ?? [], melds: msg.melds ?? [] };
+  if (msg.by === game.seat) {
+    if (msg.refresh) applyPeekFeed({ seat: msg.by, target: msg.target, ...payload });
+    else deliverPeek(msg.by, msg.target, payload, msg.actionId, false);
+  } else {
+    const requester = game.players.find((player) => player?.seat === msg.by);
+    if (requester?.playerId) {
+      net.sendToPeer(requester.playerId, msg.refresh
+        ? { t: 'peekFeed', seat: msg.by, target: msg.target, ...payload }
+        : { t: 'abilityResult', seat: msg.by, id: 'giraffe', actionId: msg.actionId,
+          target: msg.target, ...payload });
+    }
+  }
+  if (!msg.refresh) notifyPeeked(msg.target, msg.by);
+}
+
+/** 偷看期限內定期抓對方最新手牌；本機看得到的直接讀，看得到的請房主轉問。 */
+function refreshPeekFeed() {
+  const peek = game.pendingPeek;
+  if (!peek || peek.seat !== game.seat || (peek.until ?? 0) <= nowSec()) return;
+  const now = nowSec();
+  if ((game.peekNextAsk ?? 0) > now) return;
+  game.peekNextAsk = now + 0.5;
+  const snapshot = peekSnapshotFor(peek.target);
+  if (snapshot) {
+    applyPeekFeed({ seat: peek.seat, target: peek.target, ...snapshot });
+    return;
+  }
+  if (game.mode !== 'multi') return;
+  const ask = {
+    t: 'peekAsk', by: peek.seat, target: peek.target, actionId: peek.actionId, refresh: true,
+  };
+  if (net.isHost) {
+    const victim = game.players.find((player) => player?.seat === peek.target);
+    if (victim?.playerId) net.sendToPeer(victim.playerId, ask);
+  } else {
+    net.sendToHost(ask);
+  }
 }
 
 /** Host validates and applies an active ability, then broadcasts the result.
@@ -5361,11 +5411,18 @@ function wireNetEvents() {
   net.on('abilityResult', (msg) => applyAbilityResult(msg));
   // 1.4.166: giraffe peeks a human target by asking that device for its hand.
   net.on('peekAsk', (msg) => {
-    if (!msg || msg.target !== game.seat) return;
+    if (!msg) return;
+    if (net.isHost && msg.target !== game.seat) {
+      // Guests can only talk to the host; forward the ask to the target seat.
+      const victim = game.players.find((player) => player?.seat === msg.target);
+      if (victim?.playerId) net.sendToPeer(victim.playerId, msg);
+      return;
+    }
+    if (msg.target !== game.seat) return;
     const snapshot = peekSnapshotFor(game.seat);
     const reply = {
       t: 'peekReply', by: msg.by, target: msg.target, actionId: msg.actionId,
-      tiles: snapshot?.tiles ?? [], melds: snapshot?.melds ?? [],
+      refresh: Boolean(msg.refresh), tiles: snapshot?.tiles ?? [], melds: snapshot?.melds ?? [],
     };
     if (net.isHost) relayPeekReply(reply);
     else net.sendToHost(reply);
@@ -5373,6 +5430,7 @@ function wireNetEvents() {
   net.on('peekReply', (msg) => {
     if (net.isHost) relayPeekReply(msg);
   });
+  net.on('peekFeed', (msg) => applyPeekFeed(msg));
   net.on('peekNotice', (msg) => {
     if (msg?.target === game.seat) showPeekNotice(msg.by);
   });
@@ -6673,12 +6731,15 @@ function renderAbilityButtons() {
   btn.title = def.desc ?? '';
   btn.addEventListener('click', () => {
     if (paused()) return;
-    if (frozen) {
+    if (isFrozen(game.seat)) {
       showToast('你被冰凍，暫時不能使用技能');
       return;
     }
-    const left = Math.ceil((cd[myId] ?? 0) - nowSec());
-    if (cooldownReady(cd, myId, nowSec()) === false) {
+    // Always read the live cooldown object: startCooldown REPLACES it, so a
+    // reference captured when the button was rendered goes stale on guests.
+    const liveCd = game.abilityState?.[game.seat]?.cooldowns ?? {};
+    const left = Math.ceil((liveCd[myId] ?? 0) - nowSec());
+    if (cooldownReady(liveCd, myId, nowSec()) === false) {
       showToast(`技能冷卻中：還有 ${Math.max(1, left)} 秒`);
       return;
     }
@@ -6698,6 +6759,11 @@ function renderAbilityButtons() {
 function updateAbilityCountdown() {
   const btn = ui.abilityButtons?.querySelector('.ability-btn');
   if (!btn) return;
+  if (game.state === S.LOADING || !game.match?.active) {
+    ui.abilityButtons.innerHTML = '';
+    closeGiraffeTargetPicker();
+    return;
+  }
   const myId = btn.dataset.ability;
   const cd = game.abilityState?.[game.seat]?.cooldowns ?? {};
   const remain = Math.max(0, Math.ceil((cd[myId] ?? 0) - nowSec()));
@@ -6711,13 +6777,33 @@ function updateAbilityCountdown() {
 /** 長頸鹿選目標：開一個真正的彈窗列出三位對手，選好才送出偷看請求。 */
 function openGiraffeTargetPicker() {
   if (!ui.giraffeTargetPicker || !ui.giraffeTargetOptions) return;
+  // Guests can hold a stale cooldown reference in the button's click closure;
+  // re-check here so a cooling skill can never open the picker.
+  const cd = game.abilityState?.[game.seat]?.cooldowns ?? {};
+  if (isFrozen(game.seat) || cooldownReady(cd, 'giraffe', nowSec()) === false) {
+    showToast(`技能冷卻中：還有 ${Math.max(1, Math.ceil((cd.giraffe ?? 0) - nowSec()))} 秒`);
+    return;
+  }
   ui.giraffeTargetOptions.innerHTML = '';
   for (const seat of abilitySeats(game.seat)) {
     const player = game.players.find((p) => p?.seat === seat);
+    const def = characterDef(player?.character);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'skill-target-btn';
-    btn.textContent = `${playerDisplayName(player)}（${characterDef(player?.character).name}）`;
+    const icon = document.createElement('img');
+    icon.className = 'skill-target-icon';
+    icon.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
+    icon.alt = '';
+    const text = document.createElement('span');
+    text.className = 'skill-target-text';
+    const wind = TILE_INFO[seatWindOf(seat)]?.name ?? '';
+    text.textContent = `${playerDisplayName(player)}（${def.name}）`;
+    const windTag = document.createElement('span');
+    windTag.className = 'skill-target-wind';
+    windTag.textContent = wind;
+    text.appendChild(windTag);
+    btn.append(icon, text);
     btn.addEventListener('click', () => {
       closeGiraffeTargetPicker();
       requestAbility('giraffe', seat);
@@ -6843,12 +6929,15 @@ function syncPeekTimer() {
     return;
   }
   const left = Math.max(0, Math.ceil((peek.until ?? 0) - nowSec()));
-  const timer = ui.peekPanel.querySelector('[data-peek-timer]');
-  if (timer) timer.textContent = `${left} 秒後關閉`;
   if (left <= 0) {
     game.pendingPeek = null;
+    game.peekNextAsk = 0;
     hidePeekPanel();
+    return;
   }
+  const timer = ui.peekPanel.querySelector('[data-peek-timer]');
+  if (timer) timer.textContent = `${left} 秒後關閉`;
+  refreshPeekFeed();
 }
 
 function hidePeekPanel() {
@@ -7377,6 +7466,8 @@ function handleEscape() {
 
 /** Title screen shown after assets load, before the first round is dealt. */
 function showMenu() {
+  if (ui.abilityButtons) ui.abilityButtons.innerHTML = '';
+  closeGiraffeTargetPicker();
   if (ui.menuTiles) {
     ui.menuTiles.innerHTML = '';
     // A legal 十三么 hand: every orphan once, plus one duplicate as the pair.
@@ -7801,13 +7892,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.166';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.167';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.166';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.167';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };
@@ -7879,6 +7970,7 @@ if (new URLSearchParams(location.search).has('test')) {
     // 1.4.166: giraffe peek plumbing, used by tests/browser-giraffe-peek.test.html
     openGiraffeTargetPicker, closeGiraffeTargetPicker, renderAbilityOverlays,
     deliverPeek, syncPeekTimer, showPeekNotice, peekMeldsFor, peekSnapshotFor,
+    applyPeekFeed, refreshPeekFeed,
   };
 }
 

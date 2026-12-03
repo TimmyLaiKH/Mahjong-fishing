@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-1" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-giraffe-peek-2" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -47,6 +47,8 @@
         ];
 
         // 1. 按技能後彈出選目標視窗，列出三位對手。
+        // 關掉大廳，模擬真正牌桌（否則大廳 modal 本身就會暫停海底）。
+        doc.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show'));
         mf.openGiraffeTargetPicker();
         const modal = doc.getElementById('giraffeTargetPicker');
         const options = modal.querySelectorAll('#giraffeTargetOptions button');
@@ -54,6 +56,9 @@
         check('列出三位對手', options.length === 3, `實際 ${options.length}`);
         const optionText = Array.from(options).map((b) => b.textContent).join(' / ');
         check('選項顯示名字與角色', /長頸鹿|神龍|蜜蜂|小豬/.test(optionText), optionText);
+        check('選項有角色圖示', modal.querySelectorAll('.skill-target-icon').length === 3);
+        check('選項有門風', /[東南西北]/.test(optionText), optionText);
+        check('選目標時海底繼續移動', !mf.simulationPaused());
         mf.closeGiraffeTargetPicker();
         check('取消後彈窗關閉', !modal.classList.contains('show') && modal.hidden);
 
@@ -73,9 +78,25 @@
         check('卡片有碰的副露', panel.querySelectorAll('.peek-meld').length === 1);
         check('顯示 5 秒期限', peek && peek.until - (Date.now() / 1000) > 3.5 && peek.until - (Date.now() / 1000) <= 5.1,
           peek ? String(peek.until - Date.now() / 1000) : 'none');
+        check('偷看卡片在畫面上方', win.getComputedStyle(panel).top !== '50%');
+
+        // 2b. 期限內對方出牌／抓牌後，卡片內容要跟著變，期限不變。
+        mf.game.aiStates[1] = { hand: mf.handFrom(['W2', 'W3', 'W4', 'T5', 'T6', 'B7', 'B8', 'B9', 'E', 'S']) };
+        mf.deliverPeek(0, 1, mf.peekSnapshotFor(1), 'test-peek-2');
+        const untilBefore = mf.game.pendingPeek.until;
+        const countBefore = panel.querySelectorAll('.peek-tiles > *').length;
+        mf.game.aiStates[1].hand.shift(); // 打出一張
+        mf.game.aiStates[1].hand.push({ id: 'C1', uid: 9999 }); // 補一張
+        mf.game.peekNextAsk = 0;
+        mf.refreshPeekFeed();
+        const countAfter = panel.querySelectorAll('.peek-tiles > *').length;
+        check('期限內手牌變化會反映', countAfter === countBefore
+          && Boolean(panel.querySelector('[data-tile="C1"]')),
+          `${countBefore} → ${countAfter}, 有新牌 ${Boolean(panel.querySelector('[data-tile="C1"]'))}`);
+        check('更新手牌後期限不變', mf.game.pendingPeek.until === untilBefore);
 
         // 3. 5 秒到就自動關閉。
-        peek.until = Date.now() / 1000 - 0.1;
+        mf.game.pendingPeek.until = Date.now() / 1000 - 0.1;
         mf.syncPeekTimer();
         check('逾時後卡片自動關閉', panel.hidden && mf.game.pendingPeek === null);
 
@@ -106,6 +127,20 @@
         const cssBtn = win.getComputedStyle(btn);
         check('技能按鈕已加大', parseFloat(cssBtn.minHeight) >= 44 && parseFloat(cssBtn.fontSize) >= 15,
           `min-height ${cssBtn.minHeight}, font ${cssBtn.fontSize}`);
+        check('技能可用時會跳動', /skill-bob/.test(cssBtn.animationName)
+          || [...doc.styleSheets].some((sheet) => {
+            try { return [...sheet.cssRules].some((rule) => rule.cssText?.includes('skill-bob')); }
+            catch { return false; }
+          }));
+
+        // 6. 冷卻中直接開選目標視窗也要被擋（賓客按鈕 closure 可能拿到舊 cooldown）。
+        mf.game.abilityState[0].cooldowns = { giraffe: Date.now() / 1000 + 30 };
+        mf.openGiraffeTargetPicker();
+        check('冷卻中直接開彈窗會被擋', !modal.classList.contains('show'));
+
+        // 7. 離開牌局回主選單後，技能按鈕要消失。
+        mf.showMenu();
+        check('回主選單後技能按鈕消失', !doc.querySelector('#abilityButtons .ability-btn'));
       } catch (error) {
         errors.push(String(error));
       }

@@ -16,14 +16,14 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.166**：玄武再提亮約 30%；長頸鹿技能重做（選目標彈窗、手牌＋副露卡片只顯示 5 秒、
-  被偷看者收到提示）；技能按鈕加大，冷卻中按下去會說明剩餘秒數。
-- 1.4.139–1.4.166 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+- 目前版本 **1.4.167**：修正賓客冷卻判斷（不能再開偷看視窗）、偷看卡片即時反映手牌／副露變化、
+  選目標視窗不再暫停海底、離開牌局移除技能按鈕、技能可用時跳動、偷看卡片移到上方並縮小、
+  選目標加入角色圖示與門風。
+- 1.4.139–1.4.167 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
   （魷魚潑墨、猴子偷錢、長頸鹿偷看等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
-- 1.4.166 驗證：`node --check js/game.js`、`tests/hkma-ui.test.mjs` 10/0、
-  `tests/browser-giraffe-peek.test.html` 17/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
-  先前一輪完整驗證全綠：abilities 12/0、static 10/0、custom 8/0、rules 64/0、payout 12/0、net 2/0。
+- 1.4.167 驗證：`node --check js/game.js`、`tests/hkma-ui.test.mjs` 10/0、
+  `tests/browser-giraffe-peek.test.html` 26/0（WSL 缺 libnspr4，改用 Windows Chrome headless 執行）。
 
 ## 3. 工作環境與流程
 
@@ -75,8 +75,8 @@ git diff --check
 雖然 1.4.166 只跑上述其中的 `hkma-ui`，另有兩個瀏覽器回歸頁可用（不必每次都跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-giraffe-peek.test.html`：選目標彈窗、手牌＋副露卡片、5 秒關閉、被偷看提示、
-  冷卻提示、按鈕尺寸（17 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
+- `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
+  5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕（26 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
   `"/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --no-sandbox --virtual-time-budget=6000 --dump-dom "http://127.0.0.1:8765/tests/browser-giraffe-peek.test.html"`。
 
 ### 素材替換流程（角色圖）
@@ -130,7 +130,7 @@ git diff --check
 ## 6. 待辦與注意事項
 
 - 真實兩台裝置的 PeerJS WebRTC smoke test 仍未做；目前以訊息層／瀏覽器模擬作為實務檢查。
-  1.4.166 新增的 `peekAsk`／`peekReply`（房主向人類目標索取手牌）特別需要兩台裝置實測。
+  1.4.166–167 新增的 `peekAsk`／`peekReply`／`peekFeed`（房主向人類目標索取手牌與定期更新）特別需要兩台裝置實測。
 - 語音只接受明確的 `zh-HK`／粵語 voice；沒有就靜音，絕不 fallback 到普通話。
 - iPhone 靜音開關仍會靜音 `speechSynthesis`；切勿設定 `navigator.audioSession.type = 'playback'`。
 - 部署是 GitHub Pages from `main`；push 後用不同 cachebust 抓取

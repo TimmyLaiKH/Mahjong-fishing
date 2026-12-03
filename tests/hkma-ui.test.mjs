@@ -284,12 +284,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.166/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.166/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.167/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.167/);
   assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.166/);
-  assert.match(readme, /\?v=1\.4\.166/);
-  assert.match(changelog, /^## 1\.4\.166/m);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.167/);
+  assert.match(readme, /\?v=1\.4\.167/);
+  assert.match(changelog, /^## 1\.4\.167/m);
 
   // 1.4.150: ink splash PNGs replace the flat dim overlay.
   const inkCss150 = readFileSync('css/style.css', 'utf8');
@@ -415,6 +415,23 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(abilityCss166, /\.skill-target-btn/);
   assert.match(abilityCss166, /\.peek-panel \{[^}]*position: fixed/);
 
+  // 1.4.167: guests re-read live cooldowns; the picker keeps the sea moving;
+  // the peek card follows hand changes and is docked at the top of the screen.
+  assert.match(game, /const liveCd = game\.abilityState\?\.\[game\.seat\]\?\.cooldowns/);
+  assert.match(game, /MOVING_MODALS = new Set\(\[[^\]]*'giraffeTargetPicker'/);
+  assert.match(game, /function refreshPeekFeed\(/);
+  assert.match(game, /function applyPeekFeed\(/);
+  assert.match(game, /t: 'peekFeed'/);
+  assert.match(game, /refresh: Boolean\(msg\.refresh\)/);
+  assert.match(game, /skill-target-icon/);
+  assert.match(game, /skill-target-wind/);
+  assert.match(game, /seatWindOf\(seat\)/);
+  const abilityCss167 = readFileSync('css/style.css', 'utf8');
+  assert.match(abilityCss167, /@keyframes skill-bob/);
+  assert.match(abilityCss167, /\.ability-btn:not\(\.is-cooling\) \{[^}]*animation: skill-bob/);
+  assert.match(abilityCss167, /\.peek-panel \{[^}]*top: calc\(var\(--hud-height/);
+  assert.match(abilityCss167, /\.peek-tiles \.tile-img img \{[^}]*height: 26px/);
+
   // 1.4.147: squid ink must initialise as an object (strict mode throws on
   // property writes to a number), and the broadcast must carry the opponents'
   // ink deadlines rather than checking the requester's own (never-set) value.
@@ -445,8 +462,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.166/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.166/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.167/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.167/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -738,7 +755,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /kind: 'fly'/);
   // 1.4.166: character art has its own cachebust, so replacing a PNG actually
   // reaches players whose browser still holds the old file.
-  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.166'/);
+  assert.match(game, /const CHARACTER_ASSET_VERSION = '1\.4\.167'/);
   assert.doesNotMatch(game, /assets\/characters\/[^\n]*\?v=1\.4\.140/);
   // 1.4.141: no ambient sky animals, and multiplayer start carries characters.
   assert.doesNotMatch(game, /function drawSkyFlyers\(/);
