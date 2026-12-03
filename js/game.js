@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.164';
+} from './rules.js?v=1.4.165';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.164';
+} from './abilities.js?v=1.4.165';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -83,6 +83,11 @@ const AVATAR_COLORS = ['#a9e5ff', '#ffd27f', '#c8a9ff', '#ff9b9b'];
 // Full-body icons: neutral player, male 允行, female 一心, female 念慈.
 const AVATAR_ICONS = ['🧍', '🧍‍♂️', '🧍‍♀️', '💃'];
 
+// Character art is fetched by URL, so a new PNG stays invisible to players who
+// already cached the old one unless the query string changes. Keep this in step
+// with the release pin in index.html whenever a character file is replaced.
+const CHARACTER_ASSET_VERSION = '1.4.165';
+
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
 const CHARACTERS = [
@@ -110,7 +115,7 @@ function characterFor(id) {
   const def = characterDef(id);
   if (!characterImages[def.id]) {
     const img = new Image();
-    img.src = `assets/characters/${def.id}.png?v=1.4.140`;
+    img.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
     characterImages[def.id] = img;
   }
   return characterImages[def.id];
@@ -4060,7 +4065,7 @@ function renderRoom() {
       button.title = def.name;
       button.setAttribute('aria-label', def.name);
       const img = document.createElement('img');
-      img.src = `assets/characters/${def.id}.png?v=1.4.140`;
+      img.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
       img.alt = def.name;
       button.appendChild(img);
       button.addEventListener('click', () => setPlayerCharacter(def.id));
@@ -4079,7 +4084,7 @@ function renderRoom() {
       if (!player.isEmpty) {
         const pic = document.createElement('img');
         pic.className = 'room-player-character';
-        pic.src = `assets/characters/${characterDef(player.character).id}.png?v=1.4.140`;
+        pic.src = `assets/characters/${characterDef(player.character).id}.png?v=${CHARACTER_ASSET_VERSION}`;
         pic.alt = characterDef(player.character).name;
         label.append(pic);
       }
@@ -7583,13 +7588,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.164';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.165';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.164';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.165';
     }),
   ]);
   game.images = { ...loaded.images, WILD: wildcardImage };

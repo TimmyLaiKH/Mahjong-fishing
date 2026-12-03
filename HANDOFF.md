@@ -16,9 +16,9 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.164**：玄武造型改用 Downloads 中最新的 `xuanwu_black_final_v10.png`，
-  去黑底、裁切透明 PNG 後覆蓋 `assets/characters/turtle.png`；同時更新 `AGENTS.md` 與新增本文件。
-- 1.4.139–1.4.164 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
+- 目前版本 **1.4.165**：玄武換成翠綠水浪（蛇頸龜身）新造型，以亮度去背重製透明 PNG，
+  主體保持實色、外圍水霧依亮度漸淡；角色圖改由 `CHARACTER_ASSET_VERSION` 統一帶 cachebust。
+- 1.4.139–1.4.165 已完成：角色被動能力／主動技能、技能按鈕 UI、host 仲裁技能效果
   （魷魚潑墨、猴子偷錢、長頸鹿偷看等）、角色與圖示素材更新（玄武／企鵝／龍／招財貓／麻雀百搭牌）。
 - 43 張牌面 PNG、HUD/canvas 幾何、Storage 鍵與 `FAN_CAP = Infinity` 全部維持原狀。
 - 最近一輪完整驗證全綠：abilities 12/0、static 10/0、custom 8/0、rules 64/0、payout 12/0、net 2/0、
@@ -73,10 +73,17 @@ git diff --check
 
 ### 素材替換流程（角色圖）
 
-1. 來源通常在 `/mnt/c/Users/timmy/Downloads/`。先用 Pillow 看 mode、size、alpha、角落像素。
-2. 若是黑底不透明圖：從四邊對 `max(r,g,b) <= 12` 的近黑像素做 flood-fill 設為透明，
-   再 `im.getbbox()` 裁切，存成 RGBA 覆蓋 `assets/characters/<id>.png`。
-3. 絕對不要動 `assets/tiles/` 那 43 張 120×181 牌面 PNG。
+1. 來源通常是 `/mnt/c/Users/timmy/Downloads/`，或使用者直接貼上的剪貼簿圖
+   （`/mnt/c/Users/timmy/.workbuddy-ai/clipboard-images/`）。先用 Pillow 看 mode、size、alpha、角落像素。
+2. 若是黑底不透明圖，**不要**只做近黑 flood-fill 或把顏色除以 alpha：前者會在淺底留下灰白霧塊，
+   後者會把暗部煙霧變成白色光斑。改用亮度去背：
+   - `L = max(r,g,b)`；用 `ImageDraw.floodfill` 從外框對 `L <= 30` 的區域灌出背景，其餘為 `body`。
+   - `alpha = smoothstep(L, 22, 110)`，再把 `body` 內全部設為 255，`alpha < 6` 歸零。
+   - 對 alpha 做 `GaussianBlur(0.6)` 柔邊，`getbbox()` 裁切，縮到寬 720px 後 `save(optimize=True)`。
+   - 存成 RGBA 覆蓋 `assets/characters/<id>.png`。
+3. 換完圖記得把 `js/game.js` 的 `CHARACTER_ASSET_VERSION` 改成當前版本，否則玩家的瀏覽器快取
+   會繼續用舊圖。
+4. 絕對不要動 `assets/tiles/` 那 43 張 120×181 牌面 PNG。
 
 ## 4. 不可違反的限制
 
