@@ -15,7 +15,7 @@ export const WILDCARD_ID = 'WILD';
 
 /** id -> ability definition. CD values in seconds (host-authoritative). */
 export const ABILITY_DEFS = Object.freeze({
-  'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 ×2' },
+  'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 +20~100%' },
   squid: { id: 'squid', kind: 'active', cdSeconds: 40, desc: '潑墨遮擋所有對手視野 5 秒' },
   giraffe: { id: 'giraffe', kind: 'active', cdSeconds: 20, desc: '偷看指定對手手牌' },
   sparrow: { id: 'sparrow', kind: 'passive', desc: '開局多一張百搭牌' },
@@ -58,10 +58,11 @@ export function startCooldown(cooldowns, id, now) {
  * function never generates randomness, so repeated calls with identical input
  * are identical — a hard requirement for multiplayer settlement idempotency.
  * `doublePending[seat]` is the 朱雀 flag for "next win payout ×2" after a revive.
- * `catStreak[seat]` is true when this win is 招財貓's 2nd+ consecutive win.
+ * `catStreak[seat]` is true when this win is 招財貓's 2nd+ consecutive win, and
+ * `catStreakPct[seat]` is the host-rolled 0.20..1.00 bonus for that streak.
  */
 export function applyAbilityMoney({
-  before, settledMoney, characters, revived, doublePending, catStreak, earnPct, losePct,
+  before, settledMoney, characters, revived, doublePending, catStreak, catStreakPct, earnPct, losePct,
 }) {
   const money = [];
   const changes = [];
@@ -73,8 +74,8 @@ export function applyAbilityMoney({
     const id = characters?.[seat];
     if (delta > 0 && id === 'cat-boat') {
       delta = Math.round(delta * (1 + (earnPct?.[seat] ?? 0)));
-      // 連勝 from the second win onwards doubles the already boosted payout.
-      if (catStreak?.[seat]) delta = Math.round(delta * 2);
+      // 連勝 from the second win onwards adds a random 20~100% bonus.
+      if (catStreak?.[seat]) delta = Math.round(delta * (1 + (catStreakPct?.[seat] ?? 0)));
     }
     // 朱雀 spend the revive reward on the first winning round only.
     if (delta > 0 && id === 'phoenix' && nextDoublePending[seat]) {

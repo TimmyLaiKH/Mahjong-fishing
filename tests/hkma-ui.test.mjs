@@ -285,12 +285,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.178/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.178/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.178/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.178/);
-  assert.match(readme, /\?v=1\.4\.178/);
-  assert.match(changelog, /^## 1\.4\.178/m);
+  assert.match(html, /css\/style\.css\?v=1\.4\.179/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.179/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.179/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.179/);
+  assert.match(readme, /\?v=1\.4\.179/);
+  assert.match(changelog, /^## 1\.4\.179/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
   // seated (one roll per tile, never scaled by dragon count). Each 王牌 held by
@@ -446,12 +446,17 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /name: '墨魚'/);
   assert.match(game, /function showInkToast\(/);
   // 1.4.155: one full-sea ink PNG; per-device steal toasts; AI angry emoji.
-  assert.match(game, /img\.style\.width = '68%'/);
-  assert.match(game, /img\.style\.height = '60%'/);
+  assert.match(game, /img\.style\.width = '116%'/);
+  assert.match(game, /img\.style\.height = '116%'/);
   assert.doesNotMatch(game, /const spots = \[/);
   // 1.4.178: ink pulses repeatedly, and the caster sees it on inked ghosts.
   assert.match(inkCss150, /@keyframes ink-pulse/);
   assert.match(inkCss150, /animation: ink-pulse 1\.2s ease-in-out infinite/);
+  // 1.4.179: the victim's ink PNG nearly covers the whole viewport.
+  assert.match(game, /img\.style\.left = '-8%'/);
+  assert.match(game, /img\.style\.top = '-8%'/);
+  assert.match(game, /img\.style\.width = '116%'/);
+  assert.match(game, /img\.style\.height = '116%'/);
   assert.match(game, /function isInkedGhostForSquid\(seat\)/);
   assert.match(game, /drawInkOnGhost\(baseX, handleY, cw, ch\)/);
   assert.match(game, /function showStealToast\(/);
@@ -469,7 +474,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.doesNotMatch(html, /id="creditsBtn"/);
   assert.match(game, /soloMoneySnapshot/);
   assert.match(game, /if \(game\.mode === 'multi'\) return false; \/\/ no multiplayer restart vote/);
-  assert.match(game, /style\.width = '68%'/);
+  assert.match(game, /style\.width = '116%'/);
   const inkCss156 = readFileSync('css/style.css', 'utf8');
   assert.match(inkCss156, /\.ability-buttons[^}]*bottom/);
 
@@ -604,9 +609,13 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /phoenixDoublePending = Boolean\(applied\.doublePending\?\.\[seat\]\)/);
   assert.match(abilities169, /delta = Math\.round\(delta \* 2\)/);
 
-  // 1.4.178: 招財貓 連勝 doubling and 玄武 one-off starting gold.
+  // 1.4.178/179: 招財貓 連勝 random bonus and 玄武 one-off starting gold.
   assert.match(abilities169, /catStreak\?\.\[seat\]/);
+  assert.match(abilities169, /catStreakPct\?\.\[seat\] \?\? 0/);
+  assert.match(abilities169, /連勝 2 場以上收益 \+20~100%/);
   assert.match(game, /winStreak\.map\(\(count\) => count >= 2\)/);
+  assert.match(game, /const catStreakPct = 0\.20 \+ Math\.random\(\) \* 0\.80;/);
+  assert.match(game, /catStreakPct,/);
   assert.match(game, /startingGoldApplied/);
   assert.match(game, /money\[player\.seat\] = Math\.round\(game\.match\.money\[player\.seat\] \* 1\.2\)/);
 
@@ -640,8 +649,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.178/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.178/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.179/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.179/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);

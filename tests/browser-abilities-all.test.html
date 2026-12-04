@@ -198,6 +198,22 @@
         });
         check('玄武：輸錢減免仍在', turtleLoss.money[0] === 90, String(turtleLoss.money[0]));
 
+        // 6c. 招財貓：連勝第 2 場起額外 +20~100%，不再是固定 ×2。
+        const catDesc = mf.CHARACTERS.find((c) => c.id === 'cat-boat').ability.desc;
+        check('招財貓：連勝說明為 +20~100%', catDesc.includes('+20~100%'), catDesc);
+        const catBase = {
+          before: [20, 20, 20, 20], settledMoney: [30, 20, 20, 20],
+          characters: ['cat-boat', 'turtle', 'turtle', 'turtle'],
+          revived: [false, false, false, false],
+          earnPct: [0.5, 0, 0, 0], losePct: [0, 0, 0, 0],
+          catStreak: [true, false, false, false],
+        };
+        const catLow = mf.applyAbilityMoney({ ...catBase, catStreakPct: [0.2, 0, 0, 0] });
+        const catHigh = mf.applyAbilityMoney({ ...catBase, catStreakPct: [1, 0, 0, 0] });
+        check('招財貓：連勝加成落在 +20%~+100%',
+          catLow.money[0] === 38 && catHigh.money[0] === 50,
+          String(catLow.money[0]) + '/' + String(catHigh.money[0]));
+
         // 7. 蜜蜂／熊貓：花與索子的番數加成，其他角色不受影響。
         const bee = mf.applyPassiveBonus({ totalFan: 3 }, 'bee', 6, 0);
         check('蜜蜂：6 張花 +3 番', bee.bonusFan === 3 && bee.totalFan === 6,

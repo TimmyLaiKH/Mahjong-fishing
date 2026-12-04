@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-05 · 版本 **1.4.178** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-05 · 版本 **1.4.179** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,9 +16,10 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.178**：潑墨圖在 5 秒內反覆放大縮小（CSS `ink-pulse` 1.2 秒）；
+- 目前版本 **1.4.179**：敵方畫面的潑墨 PNG 放大到 **116% 寬高**、left/top -8%，幾乎覆蓋全螢幕，仍保留 1.2 秒脈動。招財貓連勝第 2 場起由固定 ×2 改為**額外 +20~100%** 隨機收益加成（`catStreakPct` 由 host 擲出並寫入 log）；原本 +10~50% 被動不變。技能說明同步更新。所有修改與回覆語言偏好已寫入 `AGENTS.md`：一律繁體中文回覆，且所有檔案改動只在 WSL `/home/timmy/Mahjong-fishing` 進行。驗證：`abilities` 16/0、`custom-patterns` 10/0、`hkma-ui` 10/0、`browser-abilities-all` 28/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 28/0。
+- 1.4.178：潑墨圖在 5 秒內反覆放大縮小（CSS `ink-pulse` 1.2 秒）；
   墨魚自己畫面會在被潑墨的對手透明幽靈上疊潑墨圖（`isInkedGhostForSquid()`），
-  對手仍是全螢幕 `#inkOverlay`。招財貓保留 +10~50% 胡牌收益，連勝第 2 場起收益 ×2
+  對手仍是全螢幕 `#inkOverlay`。招財貓保留 +10~50% 胡牌收益，連勝第 2 場起收益 ×2（1.4.179 起改為 +20~100%）
   （`game.winStreak`）；玄武保留輸錢 -10~50%，並額外開局資金 +20%（`startingGoldApplied`
   防止每局重複加）。技能說明同步更新；墨魚 CD 改 **40 秒**。
   驗證：`abilities` 16/0、`custom-patterns` 10/0、`hkma-ui` 10/0、`browser-abilities-all` 26/0、

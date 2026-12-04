@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.178';
+} from './tiles.js?v=1.4.179';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.178';
+} from './rules.js?v=1.4.179';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.174';
+} from './abilities.js?v=1.4.179';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -94,7 +94,7 @@ const CHARACTER_ASSET_VERSION = '1.4.171';
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
 const CHARACTERS = [
-  { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 ×2' } },
+  { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 +20~100%' } },
   { id: 'bee', name: '蜜蜂', kind: 'fly' , ability: { kind: 'passive', id: 'bee', desc: '每 2 張花 +1 番' } },
   { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' } },
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 20, desc: '偷看指定對手手牌' } },
@@ -3119,7 +3119,7 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   const roundKey = `${match.handNumber}:${match.repeatCount}:${match.dealerSeat}`;
   if (match.lastPayout?.roundKey === roundKey) return match.lastPayout;
   const beforeMoney = [...match.money];
-  // 招財貓 連勝: the second and later consecutive win doubles its payout.
+  // 招財貓 連勝: the second and later consecutive win adds a random 20~100% bonus.
   const winStreak = Array.isArray(game.winStreak) ? [...game.winStreak] : [0, 0, 0, 0];
   for (let seat = 0; seat < 4; seat += 1) {
     winStreak[seat] = winner === seat ? winStreak[seat] + 1 : 0;
@@ -3157,6 +3157,7 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   const characters = [0, 1, 2, 3].map((seat) => abilityIdFor(characterForSeat(seat)));
   const earnPct = 0.10 + Math.random() * 0.40;
   const losePct = 0.10 + Math.random() * 0.40;
+  const catStreakPct = 0.20 + Math.random() * 0.80;
   const applied = applyAbilityMoney({
     before: beforeMoney,
     settledMoney: settled.money,
@@ -3164,12 +3165,13 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     revived: [0, 1, 2, 3].map((seat) => Boolean(game.abilityState[seat]?.phoenixRevived)),
     doublePending: [0, 1, 2, 3].map((seat) => Boolean(game.abilityState[seat]?.phoenixDoublePending)),
     catStreak: winStreak.map((count) => count >= 2),
+    catStreakPct,
     earnPct,
     losePct,
   });
   settled.money = applied.money;
   settled.log.abilities = {
-    ...applied.changes, earnPct, losePct,
+    ...applied.changes, earnPct, losePct, catStreakPct,
     revived: applied.revived, doublePending: applied.doublePending,
     winStreak,
   };
@@ -7468,14 +7470,14 @@ function closeGiraffeTargetPicker() {
 /** 在潑墨遮罩內放數個潑墨圖案，只建立一次，避免逐幀重繪造成閃爍。 */
 function renderInkSplashes() {
   if (!ui.inkOverlay || !inkSplashImage?.complete || ui.inkOverlay.dataset.splashes) return;
-  // One large splash covers the sea instead of many small ones.
+  // One near-full-screen splash covers the sea instead of many small ones.
   const img = document.createElement('img');
   img.className = 'ink-splash';
   img.src = inkSplashImage.src;
-  img.style.left = '16%';
-  img.style.top = '20%';
-  img.style.width = '68%';
-  img.style.height = '60%';
+  img.style.left = '-8%';
+  img.style.top = '-8%';
+  img.style.width = '116%';
+  img.style.height = '116%';
   ui.inkOverlay.appendChild(img);
   ui.inkOverlay.dataset.splashes = '1';
 }
@@ -8644,13 +8646,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.178';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.179';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.178';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.179';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
