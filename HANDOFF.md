@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-04 · 版本 **1.4.176** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-05 · 版本 **1.4.177** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,11 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.176**：青龍被動「點睛」——場上有青龍時，每張新出現的牌（開局、海底與花牌）
+- 目前版本 **1.4.177**：技能與牌型數值調整——朱雀改為破產 $1 復活後**下一次胡牌收益 ×2**
+  （`phoenixDoublePending` 用完即清）；小豬利息改 **10%**，並維持在當局輸贏結算**之後**才計入；
+  CD 改為企鵝 20 秒、長頸鹿 20 秒、墨魚 45 秒、猴子 120 秒。
+  「萬眾一心」明確涵蓋 14～18 張全同牌胡牌；三個自訂牌型說明移除「（原十三番改十番）」。
+- 1.4.176：青龍被動「點睛」——場上有青龍時，每張新出現的牌（開局、海底與花牌）
   各擲一次 1/20 成為王牌；青龍持有時每張 +1 番，非青龍無效；碰／上／槓／胡保留標記。
   修正開局派牌早於座位／角色指派的問題：來賓收到 `{ preset }` 時原本會漏擲整手開局王牌。
   聽牌預期番數改為即時人胡的實際番數，納入既有王牌、花牌、副露與角色被動加成，
@@ -93,9 +97,9 @@ cd /home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table
 NODE=/home/timmy/.local/node/bin/node
 $NODE --check js/rules.js && $NODE --check js/payout.js && \
 $NODE --check js/game.js && $NODE --check js/net.js
-$NODE tests/abilities.test.mjs     # 12 通過，0 失敗
+$NODE tests/abilities.test.mjs     # 15 通過，0 失敗
 $NODE tests/hkma-ui.test.mjs       # 10 通過，0 失敗
-$NODE tests/custom-patterns.test.mjs # 8 通過，0 失敗
+$NODE tests/custom-patterns.test.mjs # 10 通過，0 失敗
 $NODE tests/rules.test.mjs         # 64 通過，0 失敗
 $NODE tests/payout.test.mjs        # 12 通過，0 失敗
 $NODE tests/net.test.mjs           # 2 通過，0 失敗

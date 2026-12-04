@@ -22,10 +22,10 @@ test('ABILITY_DEFS has all 12 characters with correct kinds', () => {
   const ids = ['cat-boat', 'squid', 'giraffe', 'sparrow', 'bee', 'monkey',
     'phoenix', 'dragon', 'turtle', 'panda-raft', 'penguin', 'pig'];
   for (const id of ids) assert.ok(ABILITY_DEFS[id], `missing ${id}`);
-  assert.equal(ABILITY_DEFS.monkey.cdSeconds, 180);
-  assert.equal(ABILITY_DEFS.squid.cdSeconds, 60);
-  assert.equal(ABILITY_DEFS.penguin.cdSeconds, 60);
-  assert.equal(ABILITY_DEFS.giraffe.cdSeconds, 60);
+  assert.equal(ABILITY_DEFS.monkey.cdSeconds, 120);
+  assert.equal(ABILITY_DEFS.squid.cdSeconds, 45);
+  assert.equal(ABILITY_DEFS.penguin.cdSeconds, 20);
+  assert.equal(ABILITY_DEFS.giraffe.cdSeconds, 20);
 });
 
 test('characterAbility returns def', () => {
@@ -68,14 +68,21 @@ test('applyAbilityMoney turtle negative delta uses losePct', () => {
   assert.equal(r.money[0], 12); // 20 - round(10 * 0.8)
 });
 
-test('applyAbilityMoney pig gains 5% interest', () => {
+test('applyAbilityMoney pig gains 10% interest after settlement', () => {
   const r = applyAbilityMoney({
     before: [20, 20, 20, 20], settledMoney: [20, 20, 20, 20],
     characters: ['pig', 'turtle', 'turtle', 'turtle'],
     revived: [false, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
-  assert.equal(r.money[0], 21); // 20 + round(20 * 0.05)
+  assert.equal(r.money[0], 22); // 20 + round(20 * 0.10)
+  const afterLoss = applyAbilityMoney({
+    before: [20, 20, 20, 20], settledMoney: [10, 20, 20, 20],
+    characters: ['pig', 'turtle', 'turtle', 'turtle'],
+    revived: [false, false, false, false],
+    earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.equal(afterLoss.money[0], 11); // settled 10 + 10% interest
 });
 
 test('applyAbilityMoney phoenix revives to $1', () => {
@@ -87,17 +94,29 @@ test('applyAbilityMoney phoenix revives to $1', () => {
   });
   assert.equal(r.money[0], 1);
   assert.equal(r.revived[0], true);
+  assert.equal(r.doublePending[0], true);
 });
 
-test('applyAbilityMoney phoenix earns +20% only after reviving', () => {
+test('applyAbilityMoney phoenix doubles the next win only', () => {
   const revived = applyAbilityMoney({
     before: [10, 10, 10, 10], settledMoney: [20, 20, 20, 20],
-    characters: ['phoenix', 'phoenix', 'turtle', 'turtle'],
-    revived: [true, false, false, false],
+    characters: ['phoenix', 'phoenix', 'phoenix', 'turtle'],
+    revived: [true, true, false, false],
+    doublePending: [true, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
-  assert.equal(revived.money[0], 22); // 10 + round(10 * 1.2)
-  assert.equal(revived.money[1], 20); // not revived yet: no bonus
+  assert.equal(revived.money[0], 30); // 10 + round(10 * 2), flag consumed
+  assert.equal(revived.doublePending[0], false);
+  assert.equal(revived.money[1], 20); // revived, but flag already spent
+  assert.equal(revived.money[2], 20); // not revived: no bonus
+  const after = applyAbilityMoney({
+    before: [30, 20, 20, 20], settledMoney: [40, 20, 20, 20],
+    characters: ['phoenix', 'turtle', 'turtle', 'turtle'],
+    revived: [true, false, false, false],
+    doublePending: revived.doublePending,
+    earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.equal(after.money[0], 40); // no lingering multiplier
 });
 
 test('applyAbilityMoney cat-boat does not amplify a loss', () => {
@@ -126,6 +145,7 @@ test('applyAbilityMoney is deterministic for identical input', () => {
     before: [20, 20, 20, 20], settledMoney: [30, 10, 20, 20],
     characters: ['cat-boat', 'turtle', 'phoenix', 'pig'],
     revived: [false, false, true, false],
+    doublePending: [false, false, true, false],
     earnPct: [0.3, 0, 0, 0], losePct: [0, 0.2, 0, 0],
   };
   const a = applyAbilityMoney(input);
@@ -133,12 +153,12 @@ test('applyAbilityMoney is deterministic for identical input', () => {
   assert.deepEqual(a, b);
 });
 
-test('monkey cooldown is 180 seconds and does not mutate', () => {
+test('monkey cooldown is 120 seconds and does not mutate', () => {
   assert.equal(cooldownReady({}, 'monkey', 1000), true);
   const cd = startCooldown({}, 'monkey', 1000);
-  assert.equal(cd.monkey, 1180);
-  assert.equal(cooldownReady(cd, 'monkey', 1179), false);
-  assert.equal(cooldownReady(cd, 'monkey', 1180), true);
+  assert.equal(cd.monkey, 1120);
+  assert.equal(cooldownReady(cd, 'monkey', 1119), false);
+  assert.equal(cooldownReady(cd, 'monkey', 1120), true);
 });
 
 test('wildcardWaitTiles runs all 34 substitutes and returns multiple', () => {

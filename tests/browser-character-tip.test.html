@@ -96,7 +96,7 @@
         check('切換角色即時更新', doc.getElementById('characterTipName').textContent === '企鵝'
           && doc.getElementById('characterTipKind').textContent === '主動技能'
           && doc.getElementById('characterTipKind').classList.contains('active'));
-        check('主動技能顯示 CD', /CD 60 秒/.test(doc.getElementById('characterTipDesc').textContent),
+        check('主動技能顯示 CD', /CD 20 秒/.test(doc.getElementById('characterTipDesc').textContent),
           doc.getElementById('characterTipDesc').textContent);
 
         // 4. pointerout hides the unpinned bubble.
@@ -132,13 +132,13 @@
         const cdBadges = [...help.querySelectorAll('.help-character-cd')];
         check('技能一覽有四個主動技能 CD', cdBadges.length === 4,
           `實際 ${cdBadges.length}: ${cdBadges.map((b) => b.textContent).join(', ')}`);
-        check('CD 標籤內容正確', cdBadges.some((b) => b.textContent === '冷卻 60 秒')
-          && cdBadges.some((b) => b.textContent === '冷卻 180 秒'),
+        check('CD 標籤內容正確', ['冷卻 20 秒', '冷卻 45 秒', '冷卻 120 秒']
+          .every((label) => cdBadges.some((b) => b.textContent === label)),
           cdBadges.map((b) => b.textContent).join(', '));
         const penguinRow = [...help.querySelectorAll('.help-character-row')]
           .find((row) => row.querySelector('strong')?.textContent === '企鵝');
-        check('企鵝顯示冷卻 60 秒',
-          penguinRow?.querySelector('.help-character-cd')?.textContent === '冷卻 60 秒');
+        check('企鵝顯示冷卻 20 秒',
+          penguinRow?.querySelector('.help-character-cd')?.textContent === '冷卻 20 秒');
         const turtleRow = [...help.querySelectorAll('.help-character-row')]
           .find((row) => row.querySelector('strong')?.textContent === '玄武');
         check('被動角色沒有 CD 標籤', !turtleRow?.querySelector('.help-character-cd'));

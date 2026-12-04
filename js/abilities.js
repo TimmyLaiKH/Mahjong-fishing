@@ -16,17 +16,17 @@ export const WILDCARD_ID = 'WILD';
 /** id -> ability definition. CD values in seconds (host-authoritative). */
 export const ABILITY_DEFS = Object.freeze({
   'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%' },
-  squid: { id: 'squid', kind: 'active', cdSeconds: 60, desc: '潑墨遮擋對手視野 5 秒' },
-  giraffe: { id: 'giraffe', kind: 'active', cdSeconds: 60, desc: '偷看指定對手手牌' },
+  squid: { id: 'squid', kind: 'active', cdSeconds: 45, desc: '潑墨遮擋對手視野 5 秒' },
+  giraffe: { id: 'giraffe', kind: 'active', cdSeconds: 20, desc: '偷看指定對手手牌' },
   sparrow: { id: 'sparrow', kind: 'passive', desc: '開局多一張百搭牌' },
   bee: { id: 'bee', kind: 'passive', desc: '每 2 張花 +1 番' },
-  monkey: { id: 'monkey', kind: 'active', cdSeconds: 180, desc: '隨機偷對手 1/20 資金' },
-  phoenix: { id: 'phoenix', kind: 'passive', desc: '破產時以 $1 復活，之後收益 +20%' },
+  monkey: { id: 'monkey', kind: 'active', cdSeconds: 120, desc: '隨機偷對手 1/20 資金' },
+  phoenix: { id: 'phoenix', kind: 'passive', desc: '破產時 $1 復活，之後下一次胡牌收益 ×2' },
   dragon: { id: 'dragon', kind: 'passive', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' },
   turtle: { id: 'turtle', kind: 'passive', desc: '輸錢 -10~50%' },
   'panda-raft': { id: 'panda-raft', kind: 'passive', desc: '每 3 張索子 +1 番' },
-  penguin: { id: 'penguin', kind: 'active', cdSeconds: 60, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' },
-  pig: { id: 'pig', kind: 'passive', desc: '每局結束資金 +5% 利息' },
+  penguin: { id: 'penguin', kind: 'active', cdSeconds: 20, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' },
+  pig: { id: 'pig', kind: 'passive', desc: '每局結算後資金 +10% 利息' },
 });
 
 export function characterAbility(id) {
@@ -57,13 +57,15 @@ export function startCooldown(cooldowns, id, now) {
  * Percentages (earnPct / losePct) are host-rolled 0..0.5 and passed in; this
  * function never generates randomness, so repeated calls with identical input
  * are identical — a hard requirement for multiplayer settlement idempotency.
+ * `doublePending[seat]` is the 朱雀 flag for "next win payout ×2" after a revive.
  */
 export function applyAbilityMoney({
-  before, settledMoney, characters, revived, earnPct, losePct,
+  before, settledMoney, characters, revived, doublePending, earnPct, losePct,
 }) {
   const money = [];
   const changes = [];
   const nextRevived = [...(revived ?? [])];
+  const nextDoublePending = [...(doublePending ?? [])];
   for (let seat = 0; seat < settledMoney.length; seat += 1) {
     const prior = before[seat];
     let delta = settledMoney[seat] - prior;
@@ -71,24 +73,28 @@ export function applyAbilityMoney({
     if (delta > 0 && id === 'cat-boat') {
       delta = Math.round(delta * (1 + (earnPct?.[seat] ?? 0)));
     }
-    if (delta > 0 && id === 'phoenix' && nextRevived[seat]) {
-      delta = Math.round(delta * 1.2);
+    // 朱雀 spend the revive reward on the first winning round only.
+    if (delta > 0 && id === 'phoenix' && nextDoublePending[seat]) {
+      delta = Math.round(delta * 2);
+      nextDoublePending[seat] = false;
     }
     if (delta < 0 && id === 'turtle') {
       delta = -Math.round(-delta * (1 - (losePct?.[seat] ?? 0)));
     }
     if (id === 'pig') {
-      delta += Math.round(settledMoney[seat] * 0.05);
+      // Interest is credited after this round's win/loss, from the settled purse.
+      delta += Math.round(settledMoney[seat] * 0.10);
     }
     if (id === 'phoenix' && prior + delta <= 0) {
       delta = 1 - prior;
       nextRevived[seat] = true;
+      nextDoublePending[seat] = true;
     }
     const value = Math.floor(prior + delta);
     money.push(value);
     changes.push({ seat, delta: value - prior, character: id });
   }
-  return { money, changes, revived: nextRevived };
+  return { money, changes, revived: nextRevived, doublePending: nextDoublePending };
 }
 
 /**

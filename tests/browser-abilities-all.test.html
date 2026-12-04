@@ -63,7 +63,7 @@
         const fresh = (character) => {
           mf.game.playerCharacter = character;
           mf.game.players[0].character = character;
-          mf.game.abilityState[0] = { cooldowns: {}, phoenixRevived: false };
+          mf.game.abilityState[0] = { cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false };
           mf.game.seenAbilityActions = new Set();
           mf.game.state = mf.S.AWAIT_CAST;
           mf.game.match.money = [1000, 800, 400, 200];
@@ -86,7 +86,7 @@
           ids.every((id) => mf.CHARACTERS.find((c) => c.id === id)?.ability.id === expected[id]),
           mf.CHARACTERS.filter((c) => c.ability.id !== expected[c.id]).map((c) => c.id).join(', ') || '全部正確');
 
-        // 1. 墨魚：三名對手被潑墨 5 秒，施術者不受影響，CD 60 秒。
+        // 1. 墨魚：三名對手被潑墨 5 秒，施術者不受影響，CD 45 秒。
         fresh('squid');
         const t0 = nowSec();
         mf.requestAbility('squid');
@@ -95,7 +95,7 @@
           [1, 2, 3].every((s) => ink[s] - t0 > 4.5 && ink[s] - t0 <= 5.1),
           JSON.stringify({ 1: (ink[1] - t0).toFixed(2), 2: (ink[2] - t0).toFixed(2), 3: (ink[3] - t0).toFixed(2) }));
         check('墨魚：施術者自己沒被遮擋', !(ink[0] > t0));
-        check('墨魚：冷卻 60 秒', mf.game.abilityState[0].cooldowns.squid - nowSec() > 59,
+        check('墨魚：冷卻 45 秒', mf.game.abilityState[0].cooldowns.squid - nowSec() > 44,
           String((mf.game.abilityState[0].cooldowns.squid - nowSec()).toFixed(1)));
         const overlay = doc.getElementById('inkOverlay');
         mf.game.seat = 1;
@@ -106,7 +106,7 @@
         check('墨魚：5 秒後墨跡消失', overlay.hidden);
         mf.game.seat = 0;
 
-        // 2. 長頸鹿：選目標 → 看到對方手牌 5 秒，CD 60 秒。
+        // 2. 長頸鹿：選目標 → 看到對方手牌 5 秒，CD 20 秒。
         fresh('giraffe-boat');
         mf.game.aiStates = {
           1: { hand: mf.handFrom(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'p1', 'p2', 'p3', 's1', 's2', 's3', 'E']), melds: [], flowers: [] },
@@ -123,18 +123,18 @@
           `${peek?.tiles?.length ?? 0} 張`);
         check('長頸鹿：偷看維持 5 秒',
           peek && peek.until - nowSec() > 3.5 && peek.until - nowSec() <= 5.1);
-        check('長頸鹿：冷卻 60 秒', mf.game.abilityState[0].cooldowns.giraffe - nowSec() > 59);
+        check('長頸鹿：冷卻 20 秒', mf.game.abilityState[0].cooldowns.giraffe - nowSec() > 19);
 
-        // 3. 猴子：偷走目標 1/20 資金，CD 180 秒。
+        // 3. 猴子：偷走目標 1/20 資金，CD 120 秒。
         fresh('monkey-boat');
         mf.requestAbility('monkey', 2);
         check('猴子：偷走目標 1/20 資金',
           mf.game.match.money[2] === 380 && mf.game.match.money[0] === 1020,
           `目標 ${mf.game.match.money[2]}／自己 ${mf.game.match.money[0]}`);
-        check('猴子：冷卻 180 秒', mf.game.abilityState[0].cooldowns.monkey - nowSec() > 179,
+        check('猴子：冷卻 120 秒', mf.game.abilityState[0].cooldowns.monkey - nowSec() > 119,
           String((mf.game.abilityState[0].cooldowns.monkey - nowSec()).toFixed(1)));
 
-        // 4. 企鵝：選中的牌停 8 秒，只有施術者能鉤，CD 60 秒。
+        // 4. 企鵝：選中的牌停 8 秒，只有施術者能鉤，CD 20 秒。
         fresh('penguin-iceberg');
         mf.game.fish = [{
           id: 'fz1', tileId: 'm1', x: 0.4, y: 300, vx: 0.01, vy: 0,
@@ -146,7 +146,7 @@
           mf.frozenBy(frozen) === 0 && frozen.frozenUntil - nowSec() > 7,
           String((frozen.frozenUntil - nowSec()).toFixed(1)));
         check('企鵝：只有施術者能鉤', mf.canHookFish(frozen, 0) === true && mf.canHookFish(frozen, 1) === false);
-        check('企鵝：冷卻 60 秒', mf.game.abilityState[0].cooldowns.penguin - nowSec() > 59);
+        check('企鵝：冷卻 20 秒', mf.game.abilityState[0].cooldowns.penguin - nowSec() > 19);
 
         // 5. 青龍：1.4.174 起被動改為「點睛」王牌，不再封碰。
         mf.game.players[1].character = 'bee';

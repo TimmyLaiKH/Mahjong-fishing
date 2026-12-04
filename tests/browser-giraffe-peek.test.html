@@ -171,7 +171,7 @@
         mf.game.players[1].character = 'penguin-iceberg';
         check('另一位企鵝不能鉤別人冰凍的牌', mf.canHookFish(frozenFish, 1) === false);
         check('非企鵝不能鉤冰凍牌', mf.canHookFish(frozenFish, 2) === false);
-        check('冰凍後 CD 為 1 分鐘', mf.game.abilityState[0].cooldowns.penguin - Date.now() / 1000 > 58);
+        check('冰凍後 CD 為 20 秒', mf.game.abilityState[0].cooldowns.penguin - Date.now() / 1000 > 18);
         const xBefore = frozenFish.x;
         mf.updateFish(0.5);
         check('冰凍牌停止移動', frozenFish.x === xBefore);

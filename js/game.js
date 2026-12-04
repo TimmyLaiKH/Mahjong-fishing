@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.176';
+} from './tiles.js?v=1.4.177';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,7 +14,7 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.176';
+} from './rules.js?v=1.4.177';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
@@ -97,14 +97,14 @@ const CHARACTERS = [
   { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%' } },
   { id: 'bee', name: '蜜蜂', kind: 'fly' , ability: { kind: 'passive', id: 'bee', desc: '每 2 張花 +1 番' } },
   { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' } },
-  { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 60, desc: '偷看指定對手手牌' } },
-  { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 180, desc: '隨機偷對手 1/20 資金' } },
+  { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 20, desc: '偷看指定對手手牌' } },
+  { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 120, desc: '隨機偷對手 1/20 資金' } },
   { id: 'panda-raft', name: '熊貓', kind: 'boat' , ability: { kind: 'passive', id: 'panda-raft', desc: '每 3 張索子 +1 番' } },
-  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 60, desc: '冰凍一張牌 8 秒' } },
-  { id: 'phoenix', name: '朱雀', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時 $1 復活，之後收益 +20%' } },
-  { id: 'pig-boat', name: '小豬', kind: 'boat' , ability: { kind: 'passive', id: 'pig', desc: '每局結束資金 +5% 利息' } },
+  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 20, desc: '冰凍一張牌 8 秒' } },
+  { id: 'phoenix', name: '朱雀', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時 $1 復活，之後下一次胡牌收益 ×2' } },
+  { id: 'pig-boat', name: '小豬', kind: 'boat' , ability: { kind: 'passive', id: 'pig', desc: '每局結算後資金 +10% 利息' } },
   { id: 'sparrow', name: '麻雀', kind: 'fly' , ability: { kind: 'passive', id: 'sparrow', desc: '開局多一張百搭牌' } },
-  { id: 'squid', name: '墨魚', kind: 'boat' , ability: { kind: 'active', id: 'squid', cdSeconds: 60, desc: '潑墨遮擋對手視野 5 秒' } },
+  { id: 'squid', name: '墨魚', kind: 'boat' , ability: { kind: 'active', id: 'squid', cdSeconds: 45, desc: '潑墨遮擋對手視野 5 秒' } },
   { id: 'turtle', name: '玄武', kind: 'boat' , ability: { kind: 'passive', id: 'turtle', desc: '輸錢 -10~50%' } },
 ];
 const DEFAULT_CHARACTER = 'cat-boat';
@@ -505,6 +505,7 @@ function resetMatch(setup = game.matchSetup, dealerSeat = null) {
     game.abilityState[seat] = {
       cooldowns: { squid: 0, giraffe: 0, monkey: 0, penguin: 0 },
       phoenixRevived: false,
+      phoenixDoublePending: false,
     };
   }
   updateScoreUI();
@@ -3141,11 +3142,18 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     settledMoney: settled.money,
     characters,
     revived: [0, 1, 2, 3].map((seat) => Boolean(game.abilityState[seat]?.phoenixRevived)),
+    doublePending: [0, 1, 2, 3].map((seat) => Boolean(game.abilityState[seat]?.phoenixDoublePending)),
     earnPct,
     losePct,
   });
   settled.money = applied.money;
-  settled.log.abilities = { ...applied.changes, earnPct, losePct, revived: applied.revived };
+  settled.log.abilities = {
+    ...applied.changes, earnPct, losePct,
+    revived: applied.revived, doublePending: applied.doublePending,
+  };
+  for (let seat = 0; seat < 4; seat += 1) {
+    abilityStateFor(seat).phoenixDoublePending = Boolean(applied.doublePending?.[seat]);
+  }
   if (applied.revived.some(Boolean)) {
     settled.over = settled.money.some((value) => value <= 0)
       ? settled.over
@@ -3977,7 +3985,7 @@ function showStealToast(casterSeat, victimSeat, amount) {
 
 function abilityStateFor(seat) {
   if (!game.abilityState[seat]) {
-    game.abilityState[seat] = { cooldowns: {}, phoenixRevived: false };
+    game.abilityState[seat] = { cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false };
   }
   if (!game.abilityState[seat].cooldowns) game.abilityState[seat].cooldowns = {};
   return game.abilityState[seat];
@@ -8596,13 +8604,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.176';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.177';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.176';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.177';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

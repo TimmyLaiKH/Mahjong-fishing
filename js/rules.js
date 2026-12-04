@@ -309,19 +309,19 @@ export const PATTERN_TABLE = Object.freeze([
     example: { concealed: ['m1', 'm2', 'm3', 'm2', 'm3', 'm4', 'm3', 'm4', 'm5', 'm3', 'm4', 'm5', 'E', 'E'], melds: [], context: { customPatterns: true } },
   },
   {
-    id: '萬綠叢中一點紅', fan: 10, category: '自訂牌型', desc: '自訂牌型：全綠牌加五索或紅中其中之一（原十三番改十番）。',
+    id: '萬綠叢中一點紅', fan: 10, category: '自訂牌型', desc: '自訂牌型：全綠牌加五索或紅中其中之一。',
     example: { concealed: ['s2', 's3', 's4', 's2', 's3', 's4', 's6', 's6', 's6', 'F', 'F', 'F', 'C', 'C'], melds: [], context: { customPatterns: true } },
   },
   {
-    id: '百萬石', fan: 10, category: '自訂牌型', desc: '自訂牌型：清一色以外的門清牌，所有數字合計達一百（百萬雄兵；原十三番改十番）。',
+    id: '百萬石', fan: 10, category: '自訂牌型', desc: '自訂牌型：清一色以外的門清牌，所有數字合計達一百（百萬雄兵）。',
     example: { concealed: ['m9', 'm9', 'm9', 'p9', 'p9', 'p9', 's9', 's9', 's9', 'm8', 'm8', 'm8', 'p8', 'p8'], melds: [], context: { customPatterns: true } },
   },
   {
-    id: '紅孔雀', fan: 10, category: '自訂牌型', desc: '自訂牌型：只由一、五、七、九索與紅中組成（原十三番改十番）。',
+    id: '紅孔雀', fan: 10, category: '自訂牌型', desc: '自訂牌型：只由一、五、七、九索與紅中組成。',
     example: { concealed: ['s1', 's1', 's1', 's5', 's5', 's5', 's7', 's7', 's7', 's9', 's9', 's9', 'C', 'C'], melds: [], context: { customPatterns: true } },
   },
   {
-    id: '萬眾一心', fan: 13, category: '自訂牌型', desc: '自訂牌型：全部十四張（四槓時十八張）都是同一種牌；不吸收其他牌型，可與清么九、坎坎胡等並計。',
+    id: '萬眾一心', fan: 13, category: '自訂牌型', desc: '自訂牌型：全部牌都是同一種牌，不論胡牌時有 14、15、16、17 或 18 張（四槓時十八張）；不吸收其他牌型，可與清么九、坎坎胡等並計。',
     example: { concealed: Array.from({ length: 14 }, () => 'm1'), melds: [], context: { customPatterns: true } },
   },
   {
@@ -758,9 +758,11 @@ export function detectCustomPatterns({
     if (total >= 100) add('百萬石');
   }
 
-  // 萬眾一心 counts the physical fourth kong tile too: four kongs make 18 tiles.
+  // 萬眾一心 counts the physical fourth kong tile too: 14 tiles normally,
+  // 15/16/17/18 with one to four kongs. Every tile must be the same kind.
   const fullTiles = [...concealed, ...melds.flatMap((m) => m.tiles)];
-  if (fullTiles.length >= 14 && fullTiles.every((tile) => tile === fullTiles[0])) add('萬眾一心');
+  if (fullTiles.length >= 14 && fullTiles.length <= 18
+      && fullTiles.every((tile) => tile === fullTiles[0])) add('萬眾一心');
 
   const NOBLE_TILES = new Set(['m5', 'm9', 'p5', 'p9', 's5', 's9']);
   if (allTiles.length && allTiles.every((tile) => NOBLE_TILES.has(tile))) add('九五之尊');

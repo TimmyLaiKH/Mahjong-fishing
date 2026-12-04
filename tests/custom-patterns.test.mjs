@@ -116,7 +116,25 @@ test('creative custom patterns honour toggle and kong tile count', () => {
   assert.ok(names(evaluateHand(fourKongs)).includes('萬眾一心'));
   const off = evaluateHand({ ...fourKongs, context: { customPatterns: false } });
   assert.ok(!names(off).includes('萬眾一心'));
+});
 
+test('萬眾一心 covers every 14-to-18-tile same-kind win', () => {
+  const kong = () => ({ tile: 'm1', type: 'kong', tiles: ['m1', 'm1', 'm1', 'm1'] });
+  const cases = [
+    { concealed: Array(14).fill('m1'), melds: [], count: 14 },
+    { concealed: Array(11).fill('m1'), melds: [kong()], count: 15 },
+    { concealed: Array(8).fill('m1'), melds: [kong(), kong()], count: 16 },
+    { concealed: Array(5).fill('m1'), melds: [kong(), kong(), kong()], count: 17 },
+    { concealed: Array(2).fill('m1'), melds: [kong(), kong(), kong(), kong()], count: 18 },
+  ];
+  for (const { concealed, melds, count } of cases) {
+    const result = evaluateHand({ concealed, melds, context: { customPatterns: true } });
+    assert.ok(result.isWin, `${count} tiles should win`);
+    assert.ok(names(result).includes('萬眾一心'), `${count} tiles missing 萬眾一心`);
+  }
+});
+
+test('creative custom patterns stack and absorb correctly', () => {
   const pairs = [
     ['m1 m2 m3 p1 p2 p3 s1 s2 s3 m4 m5 m6 p9 p9', '三色同順', '鏡糊糊'],
     ['m1 m1 m1 p1 p1 p1 s1 s1 s1 m2 m2 m2 p2 p2', '三色同刻', '雙色同刻'],
