@@ -197,6 +197,55 @@
         mf.game.kongChain = 0;
         mf.game.state = mf.S.AWAIT_CAST;
         check('青龍打出的牌現在可以碰', mf.canDeclareMeld() === true);
+
+        // 9. 1.4.176: the opening deal must see the seated Dragon. Regression
+        //    for a guest's { preset } start, which used to deal before assigning
+        //    players and therefore skipped every opening 王牌 roll.
+        mf.game.mode = 'solo';
+        mf.game.seat = 0;
+        mf.game.players = [seat(0, 'turtle'), seat(1, 'bee'), seat(2, 'pig-boat'), seat(3, 'cat-boat')];
+        mf.game.playerCharacter = 'dragon';
+        mf.game.match = null;
+        mf.game.matchSetup = {
+          startingMoney: 128, winds: 1, base: 1, minFan: 0,
+          fanCapTen: true, customPatterns: false,
+        };
+        withRandom(0, () => mf.startGame());
+        check('開局派牌也擲王牌（青龍在座）',
+          mf.game.hand.length > 0 && mf.game.hand.every((tile) => tile.king === true),
+          `${mf.game.hand.filter((tile) => tile.king).length}/${mf.game.hand.length}`);
+
+        // 10. 聽牌 expected fan is the fan a real ron would score right now,
+        //     including existing 王牌 and every character passive.
+        const waitHand = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'p1', 'p1', 'p1', 's9'];
+        mf.game.hand = waitHand.map((id, index) => ({
+          id, uid: 100 + index, ...(index === 0 ? { king: true } : {}),
+        }));
+        mf.game.players = [seat(0, 'dragon'), seat(1, 'bee'), seat(2, 'pig-boat'), seat(3, 'cat-boat')];
+        mf.game.playerCharacter = 'dragon';
+        mf.game.melds = [];
+        mf.game.flowers = [];
+        mf.game.flowerKings = [];
+        mf.game.seatFlowers[0] = [];
+        mf.game.seatFlowerKings[0] = [];
+        mf.game.timeLeft = mf.GAME_SECONDS;
+        mf.game.match.minFan = 4;
+        const dragonHint = mf.hintWaitInfo(mf.game.hand, 's9');
+        check('聽牌預期番數計入手牌王牌',
+          dragonHint.rawFan === 3 && dragonHint.short === 1,
+          `${dragonHint.rawFan}／差 ${dragonHint.short}`);
+        const ronNow = mf.claimWinResult('s9', mf.game.hand, { king: false });
+        check('聽牌預期番數等於即時胡牌番數',
+          ronNow.totalFan === dragonHint.rawFan, `${ronNow.totalFan}／${dragonHint.rawFan}`);
+        const kingRon = mf.claimWinResult('s9', mf.game.hand, { king: true });
+        check('胡牌那張王牌另加 1 番', kingRon.totalFan === dragonHint.rawFan + 1,
+          `${kingRon.totalFan}／${dragonHint.rawFan + 1}`);
+        mf.game.players[0].character = 'turtle';
+        mf.game.playerCharacter = 'turtle';
+        const turtleHint = mf.hintWaitInfo(mf.game.hand, 's9');
+        check('非青龍持有王牌不加番',
+          turtleHint.rawFan === 2 && turtleHint.short === 2,
+          `${turtleHint.rawFan}／差 ${turtleHint.short}`);
       } catch (error) {
         errors.push(String(error));
       } finally {

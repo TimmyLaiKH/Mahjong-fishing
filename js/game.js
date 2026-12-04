@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.175';
+} from './tiles.js?v=1.4.176';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,7 +14,7 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.175';
+} from './rules.js?v=1.4.176';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
@@ -1010,9 +1010,13 @@ function newTile(id, kingOverride = null) {
 }
 
 /** 王牌在青龍手中每張 +1 番；非青龍持有時完全沒有加成。 */
-function kingCountForSeat(seat, extra = 0) {
+function kingCountForSeat(seat, extra = 0, concealedOverride = null) {
   if (abilityIdFor(characterForSeat(seat)) !== 'dragon') return 0;
-  const hand = seat === game.seat ? game.hand : (game.aiStates?.[seat]?.hand ?? []);
+  // A 聽牌 preview scores the hand *after* the proposed discard, so it may
+  // supply a temporary concealed set instead of the still-unmodified game.hand.
+  const hand = concealedOverride && seat === game.seat
+    ? concealedOverride
+    : (seat === game.seat ? game.hand : (game.aiStates?.[seat]?.hand ?? []));
   const melds = seat === game.seat ? game.melds : (game.aiStates?.[seat]?.melds ?? []);
   const flowerKings = seat === game.seat
     ? (game.flowerKings ?? [])
@@ -1213,6 +1217,28 @@ function startGame({ keepTurn = false, preset = null } = {}) {
   resetAbilityState();
   const nextTurn = keepTurn ? game.turn : 1;
   if (!game.match) resetMatch();
+  // 1.4.176: finalise seats and characters BEFORE the opening deal. The 1/20
+  // 王牌 roll depends on dragonSeated(), so dealing first (as on a guest device
+  // receiving { preset }) silently skipped every opening tile's roll.
+  const roundWind = WINDS[windIndexFor(game.match)];
+  const seatZeroWindName = seatZeroWind(game.match);
+  game.roundWind = roundWind;
+  game.seatWind = WINDS[(WINDS.indexOf(seatZeroWindName) + game.seat) % WINDS.length];
+  if (preset) {
+    game.players = preset.players.map((player) => ({
+      ...player,
+      wind: WINDS[(WINDS.indexOf(seatZeroWindName) + player.seat) % WINDS.length],
+    }));
+  } else {
+    game.players = [
+      { seat: 0, name: game.playerName, wind: seatZeroWindName, isBot: false, playerId: game.playerId,
+        character: game.playerCharacter },
+      ...createBots().map((bot, index) => ({
+        seat: index + 1, name: bot.name, wind: bot.wind, isBot: true, playerId: null,
+        character: game.players.find((p) => p.seat === index + 1)?.character ?? randomCharacterId(),
+      })),
+    ];
+  }
   // Uids must be allocated before dealing so AI hands and discards never reuse
   // a human tile's uid (claim ids and click handlers depend on uniqueness).
   game.nextUid = 1;
@@ -1267,29 +1293,9 @@ function startGame({ keepTurn = false, preset = null } = {}) {
   game.grabPending = false;
   clearClaim();
   clearSelfWin();
-  // Winds follow the match's dealer: the dealer holds the round wind, and 連莊
-  // keeps both the dealer and the wind unchanged for the next hand.
+  // Winds follow the match's dealer and were resolved before the opening deal.
   game.match.active = true;
   updateSettingsUI();
-  const roundWind = WINDS[windIndexFor(game.match)];
-  const seatZeroWindName = seatZeroWind(game.match);
-  game.roundWind = roundWind;
-  game.seatWind = WINDS[(WINDS.indexOf(seatZeroWindName) + game.seat) % WINDS.length];
-  if (preset) {
-    game.players = preset.players.map((player) => ({
-      ...player,
-      wind: WINDS[(WINDS.indexOf(seatZeroWindName) + player.seat) % WINDS.length],
-    }));
-  } else {
-    game.players = [
-      { seat: 0, name: game.playerName, wind: seatZeroWindName, isBot: false, playerId: game.playerId,
-        character: game.playerCharacter },
-      ...createBots().map((bot, index) => ({
-        seat: index + 1, name: bot.name, wind: bot.wind, isBot: true, playerId: null,
-        character: game.players.find((p) => p.seat === index + 1)?.character ?? randomCharacterId(),
-      })),
-    ];
-  }
   game.bots = game.players
     .filter((player) => player && !player.isEmpty && player.seat !== game.seat)
     .map((player) => ({ name: player.name, wind: player.wind, isBot: true }));
@@ -7805,35 +7811,62 @@ function renderMelds() {
   }
 }
 
-// Hint-only fan calculation: what a discard claim would score right now —
-// no 自摸／海底／kong bonus, but 門前清 and 無花 stay in the raw value.
-function hintRawFan(concealed, waitId) {
-  const context = seatWinContext(game.seat, {
-    selfDraw: false,
-    haidi: false,
-    kongReplacementChain: 0,
-  });
-  const result = withFlowers(evaluateHand({
-    concealed: [...concealed, waitId],
+// Hint-only fan calculation: score the hand exactly as a real win right now.
+// The ron path includes 海底 when active; the self-draw path is used only to
+// decide whether the "自摸才夠番" hint is truthful.
+/**
+ * Score a 聽牌 hint exactly like the real claim would be scored right now.
+ * `concealed` may be plain ids or tile-like `{ id, king }` objects; the latter
+ * let 青龍's existing 王牌 (hand, melds and flowers) count toward the expected
+ * fan. The not-yet-seen winning tile is treated as an ordinary tile.
+ */
+function hintWinResult(concealed, waitId, { selfDraw = false } = {}) {
+  const tiles = concealed.map((tile) => (typeof tile === 'string' ? { id: tile } : tile));
+  const ids = tiles.map((tile) => tile.id);
+  const context = selfDraw ? winContext() : seatWinContext(game.seat, { selfDraw: false });
+  const evaluateCandidate = (concealedIds) => withFlowers(evaluateHand({
+    concealed: concealedIds,
     melds: game.melds,
     winningTile: waitId,
     context,
   }), game.flowers, game.seatWind, game.settings.fanCap, context);
-  return result?.isWin ? result.totalFan : 0;
+  const candidates = [];
+  const normal = evaluateCandidate([...ids, waitId]);
+  if (normal?.isWin) candidates.push(normal);
+  // A wildcard only substitutes on a self-draw; a claim win with WILD still in
+  // hand is not offered by the game, so the ron hint must not invent one.
+  if (selfDraw && ids.includes('WILD')) {
+    for (const substitute of wildcardWaitTiles(ids, game.melds, context)) {
+      const replaced = ids.map((id) => (id === 'WILD' ? substitute : id));
+      const result = evaluateCandidate([...replaced, waitId]);
+      if (result?.isWin) candidates.push(result);
+    }
+  }
+  let best = null;
+  for (const result of candidates) {
+    if (!best || result.totalFan > best.totalFan) best = result;
+  }
+  if (!best) return null;
+  const souCount = ids.filter((id) => id.startsWith('s')).length;
+  return applyPassiveBonus(best, game.playerCharacter, game.flowers.length, souCount,
+    kingCountForSeat(game.seat, 0, tiles), {
+      concealed: tiles,
+      melds: game.melds,
+      flowerKings: game.flowerKings,
+    });
+}
+
+function hintRawFan(concealed, waitId) {
+  return hintWinResult(concealed, waitId, { selfDraw: false })?.totalFan ?? 0;
 }
 
 function hintSelfDrawResult(concealed, waitId) {
-  const context = winContext();
-  return withFlowers(evaluateHand({
-    concealed: [...concealed, waitId],
-    melds: game.melds,
-    winningTile: waitId,
-    context,
-  }), game.flowers, game.seatWind, game.settings.fanCap, context);
+  return hintWinResult(concealed, waitId, { selfDraw: true });
 }
 
 function hintKongGroups(concealed) {
-  const counts = countTiles(concealed);
+  const ids = concealed.map((tile) => (typeof tile === 'string' ? tile : tile.id));
+  const counts = countTiles(ids);
   const tripletKinds = Object.values(counts).filter((count) => count >= 3).length;
   const declaredKongs = game.melds.filter((meld) => meld.type === 'kong').length;
   return tripletKinds + declaredKongs;
@@ -7868,11 +7901,11 @@ function analyzeDiscards() {
   game.discardInfo = new Map();
   // The shared pool is endless, so wait hints are not limited by tile counts.
   for (const tile of game.hand) {
-    const after = game.hand.filter((t) => t.uid !== tile.uid).map((t) => t.id);
-    const waits = waitsForHand(after, game.melds, winContext());
+    const afterTiles = game.hand.filter((t) => t.uid !== tile.uid);
+    const waits = waitsForHand(afterTiles.map((t) => t.id), game.melds, winContext());
     game.discardInfo.set(tile.uid, {
       good: waits.length > 0,
-      waits: waits.map((id) => hintWaitInfo(after, id)),
+      waits: waits.map((id) => hintWaitInfo(afterTiles, id)),
     });
   }
 }
@@ -7916,8 +7949,8 @@ function renderTarget() {
   }
 
   // The pool is endless, so waits are never limited by remaining tile counts.
-  const concealed = concealedIds();
-  const waits = findWaits(concealed, game.melds, winContext(), null)
+  const concealed = game.hand;
+  const waits = findWaits(concealedIds(), game.melds, winContext(), null)
     .map((id) => hintWaitInfo(concealed, id));
   if (!waits.length) return; // No need to clutter the middle of the screen.
   ui.target.appendChild(Object.assign(document.createElement('span'), {
@@ -8563,13 +8596,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.175';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.176';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.175';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.176';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8632,7 +8665,7 @@ if (new URLSearchParams(location.search).has('test')) {
     primeDeviceVoice, setMainVolume, setMusicVolume, setMusicEnabled, setEffectsEnabled,
     currentRoundKey, announceWin,
     kongClaimMeta, beginKongChain, resetKongChain, withOpeningFlowerFlags,
-    hintRawFan, hintSelfDrawResult, hintKongGroups, hintTips, hintWaitInfo,
+    hintWinResult, hintRawFan, hintSelfDrawResult, hintKongGroups, hintTips, hintWaitInfo,
     renderClaimBoxes, leaveMultiRoom, notifyOthersOnExit, resetUnloadNotice, showHostLeft, deadRooms,
     PRIORITY_GRACE_MS, claimPriorityState, isThirteenWaitForSeat, thirteenSeatsForTile,
     startClaimPriority, priorityPending, priorityBlocksAction, passPriority, applyPriorityRegistration,
