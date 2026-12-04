@@ -108,12 +108,50 @@ export function tileImagePath(id) {
   return `${TILE_IMAGE_DIR}/${id}.png${suffix}`;
 }
 
+/** 1.4.175: pre-baked 王牌 faces (dragon badge composited into the art) so the
+ *  marker scales and rotates with the tile everywhere, including 副露.
+ *  They live in the same image map under `king:<tile id>`. */
+export const KING_IMAGE_PREFIX = 'king:';
+
+export function kingImageId(id) {
+  return `${KING_IMAGE_PREFIX}${id}`;
+}
+
+export function kingTileImagePath(id) {
+  return `${TILE_IMAGE_DIR}/king/${id}.png?v=${TILE_ASSET_VERSION}`;
+}
+
 export function tileName(id) {
   return id === BACK_ID ? '牌背' : (TILE_INFO[id]?.name ?? id);
 }
 
 export function emojiForTile(id) {
   return id === BACK_ID ? '🀫' : (TILE_INFO[id]?.emoji ?? '?');
+}
+
+/** Preload the 王牌 variants, keyed `king:<id>` in the same image map. */
+export function loadKingImages(ids, onProgress = () => {}) {
+  const paths = ids.map((id) => [kingImageId(id), kingTileImagePath(id)]);
+  const images = Object.create(null);
+  const failed = [];
+  let done = 0;
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined') {
+      resolve({ images, failed: paths.map(([id]) => id) });
+      return;
+    }
+    for (const [key, path] of paths) {
+      const img = new Image();
+      img.onload = () => { images[key] = img; finish(); };
+      img.onerror = () => { failed.push(key); finish(); };
+      img.src = path;
+    }
+    function finish() {
+      done += 1;
+      onProgress(done, paths.length);
+      if (done === paths.length) resolve({ images, failed });
+    }
+  });
 }
 
 /** Preload every runtime image. Resolves even if some images fail. */
@@ -148,8 +186,9 @@ export function loadImages(ids, onProgress = () => {}) {
  */
 export function drawTile(ctx, id, x, y, width, height, options = {}) {
   const { faceDown = false, shadow = false, alpha = 1, rotation = 0 } = options;
-  const imageId = faceDown ? BACK_ID : id;
-  const image = options.images?.[imageId];
+  // A 王牌 swaps in its pre-baked face; a face-down tile always shows the back.
+  const imageId = faceDown ? BACK_ID : (options.king ? kingImageId(id) : id);
+  const image = options.images?.[imageId] ?? (options.king && !faceDown ? options.images?.[id] : null);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
@@ -180,7 +219,8 @@ export function drawTile(ctx, id, x, y, width, height, options = {}) {
     ctx.font = `${Math.floor(height * 0.62)}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(emojiForTile(imageId), 0, 0);
+    // A missing 王牌 face falls back to the plain emoji, never `king:m1`.
+    ctx.fillText(emojiForTile(id), 0, 0);
   }
   ctx.restore();
 }
@@ -191,8 +231,10 @@ export function createTileElement(id, options = {}) {
   const span = document.createElement('span');
   span.className = `tile-img ${className}`.trim();
   span.dataset.tile = faceDown ? BACK_ID : id;
-  const imageId = faceDown ? BACK_ID : id;
-  const img = images?.[imageId];
+  if (options.king && !faceDown) span.dataset.king = '1';
+  // A 王牌 swaps in its pre-baked face; a face-down tile always shows the back.
+  const imageId = faceDown ? BACK_ID : (options.king ? kingImageId(id) : id);
+  const img = images?.[imageId] ?? (options.king && !faceDown ? images?.[id] : null);
   if (img) {
     const clone = document.createElement('img');
     clone.src = img.src;
@@ -200,7 +242,7 @@ export function createTileElement(id, options = {}) {
     clone.draggable = false;
     span.appendChild(clone);
   } else {
-    span.textContent = emojiForTile(imageId);
+    span.textContent = emojiForTile(id);
     span.classList.add('tile-fallback');
   }
   return span;

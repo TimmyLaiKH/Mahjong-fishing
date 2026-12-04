@@ -4,10 +4,9 @@
  * viewport aspect ratio), so mouse, touch and canvas coordinates agree.
  */
 import {
-  TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, drawTile,
+  TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.99';
-import { createMusic } from './audio.js?v=1.4.86';
+} from './tiles.js?v=1.4.175';import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
 import {
@@ -255,6 +254,7 @@ const game = {
   seaClock: 0, hookClock: 0,
   pendingCatch: null,       // fish id requested by this seat, awaiting host ruling
   seatFlowers: {},          // seat -> public flower ids, used by the 副露 panel
+  seatFlowerKings: {},     // seat -> public flower king flags, used by the 副露 panel
   aiStates: {},             // host/solo only: seat -> full simulated player state
   hookPeers: {},            // seat -> latest ghost hook state received over the network
   pendingAiClaims: [],      // host/solo only: delayed AI claims on a discard
@@ -371,8 +371,6 @@ let catBoatImage = null;
 let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
-/** 1.4.174: 王牌 badge shown on every king tile. */
-let kingBadgeImage = null;
 
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
@@ -1024,13 +1022,19 @@ function randomTile() {
 function dealTiles(count = 13) {
   const hand = [];
   const flowers = [];
+  const flowerKings = [];
   while (hand.length < count) {
     const id = randomTileKind();
-    if (isFlower(id)) flowers.push(id);
-    else hand.push(newTile(id));
+    if (isFlower(id)) {
+      flowers.push(id);
+      // 1.4.175: each new flower rolls once for 王牌 (same odds as sea tiles).
+      flowerKings.push(dragonSeated() && Math.random() < KING_TILE_ODDS);
+    } else {
+      hand.push(newTile(id));
+    }
   }
   hand.sort((a, b) => TILE_IDS.indexOf(a.id) - TILE_IDS.indexOf(b.id));
-  return { hand, flowers };
+  return { hand, flowers, flowerKings };
 }
 
 /** The dealer begins with the extra tile already in hand; everyone else still
@@ -1129,14 +1133,16 @@ function withOpeningFlowerFlags(seat, context, { kongReplacement = false } = {})
 /** Public flower display is shared; concealed hands are never sent. */
 function syncSeatFlowers(seat, flowers = null) {
   const source = flowers ?? (seat === game.seat ? game.flowers : game.aiStates[seat]?.flowers ?? []);
+  const sourceKings = flowers ?? (seat === game.seat ? game.flowerKings : game.aiStates[seat]?.flowerKings ?? []);
   game.seatFlowers[seat] = [...source];
+  game.seatFlowerKings[seat] = [...sourceKings];
   broadcastFlowers(seat);
   renderMeldsPanel();
 }
 
 function broadcastFlowers(seat) {
   if (game.mode !== 'multi') return;
-  const msg = { t: 'flowers', seat, flowers: [...(game.seatFlowers[seat] ?? [])] };
+  const msg = { t: 'flowers', seat, flowers: [...(game.seatFlowers[seat] ?? [])], kings: [...(game.seatFlowerKings[seat] ?? [])] };
   if (net.isHost) net.broadcast(msg);
   else if (seat === game.seat) net.sendToHost(msg);
 }
@@ -1189,6 +1195,7 @@ function startGame({ keepTurn = false, preset = null } = {}) {
   const dealt = dealTiles(openingTileCount(game.seat));
   game.hand = dealt.hand;
   game.flowers = dealt.flowers;
+  game.flowerKings = dealt.flowerKings;
   game.melds = [];
   game.river = [];
   // Fish x/vx are normalised to 0..1 of the logical sea width, never pixels.
@@ -1227,6 +1234,7 @@ function startGame({ keepTurn = false, preset = null } = {}) {
   game.cancelledKongKeys = new Set();
   game.seatMelds = {};
   game.seatFlowers = {};
+  game.seatFlowerKings = {};
   game.aiStates = {};
   game.mustDiscard = false;
   game.grabPending = false;
@@ -1497,7 +1505,9 @@ function finishReel() {
     const waitingForKongReplacement = Boolean(game.lastDraw.fromKong);
     if (!waitingForKongReplacement) game.grabPending = false;
     renderClaimBoxes();
+    const flowerIndex = game.flowers.findIndex((f) => f === game.lastDraw.id);
     game.flowers.push(game.lastDraw.id);
+    game.flowerKings.push(flowerIndex >= 0 ? game.flowerKings[flowerIndex] : false);
     syncSeatFlowers(game.seat, game.flowers);
     const flowerContext = withOpeningFlowerFlags(game.seat, winContext(), {
       kongReplacement: waitingForKongReplacement,
@@ -2271,6 +2281,7 @@ function createAiState(seat) {
     seat,
     hand: dealt.hand,
     flowers: dealt.flowers,
+    flowerKings: dealt.flowerKings,
     melds: [],
     river: [],
     lastDraw: null,
@@ -2441,6 +2452,8 @@ function finishAiReel(state) {
   }
   if (isFlower(tileId)) {
     state.flowers.push(tileId);
+    const flowerIndex = state.flowers.findIndex((f) => f === tileId);
+    state.flowerKings.push(flowerIndex >= 0 ? state.flowerKings[flowerIndex] : false);
     syncSeatFlowers(seat, state.flowers);
     // 補花 never continues a kong chain; the next tile is an ordinary fish.
     const flowerContext = withOpeningFlowerFlags(seat, seatWinContext(seat), {
@@ -3121,10 +3134,11 @@ function handEndTiles(result) {
     const at = concealed.indexOf(winning);
     if (at !== -1) concealed.splice(at, 1);
   }
+  const flowerKings = result.flowerKings ?? [];
   return [
-    ...(result.flowers ?? []).map((id) => ({ id })),
+    ...(result.flowers ?? []).map((id, i) => ({ id, king: flowerKings[i] })),
     ...winningTiles({ ...result, concealed }),
-    ...(winning ? [{ id: winning }] : []),
+    ...(winning ? [{ id: winning, king: false }] : []),
   ];
 }
 
@@ -3593,15 +3607,22 @@ function endDrawGame() {
 }
 
 function winningTiles(result) {
+  const concealed = result.concealed ?? [];
+  const flowerKings = result.flowerKings ?? [];
   return [
     ...result.melds.flatMap((meld) => {
-      const concealed = isConcealedKong(meld);
+      const concealedKong = isConcealedKong(meld);
       return meld.tiles.map((id, index) => ({
         id,
-        faceDown: concealed && (index === 0 || index === 3),
+        faceDown: concealedKong && (index === 0 || index === 3),
+        king: Boolean(meld.kings?.[index]),
       }));
     }),
-    ...result.concealed.map((id) => ({ id, faceDown: false })),
+    ...concealed.map((id, i) => ({
+      id,
+      faceDown: false,
+      king: Boolean(flowerKings[i]),
+    })),
   ];
 }
 
@@ -3898,6 +3919,7 @@ function peekMeldsFor(seat) {
   return melds.map((meld) => ({
     label: meldLabel(meld),
     tiles: [...(meld.tiles ?? [])],
+    kings: [...(meld.kings ?? [])],
     concealed: isConcealedKong(meld),
   }));
 }
@@ -3906,23 +3928,28 @@ function peekMeldsFor(seat) {
 function peekSnapshotFor(seat) {
   const hand = seat === game.seat ? game.hand : game.aiStates?.[seat]?.hand;
   if (!hand) return null;
-  return { tiles: hand.map((tile) => tile.id), melds: peekMeldsFor(seat) };
+  return {
+    tiles: hand.map((tile) => tile.id),
+    tileKings: hand.map((tile) => Boolean(tile.king)),
+    melds: peekMeldsFor(seat),
+  };
 }
 
 /** 把偷看結果交給施術者；refresh 只更新內容，不延長 5 秒期限。 */
 function deliverPeek(requesterSeat, target, payload, actionId, notify = true) {
   const tiles = payload?.tiles ?? [];
+  const tileKings = payload?.tileKings ?? [];
   const melds = payload?.melds ?? [];
   if (requesterSeat === game.seat) {
     const until = game.pendingPeek?.until ?? nowSec() + PEEK_SECONDS;
-    game.pendingPeek = { seat: requesterSeat, target, tiles, melds, until, actionId };
+    game.pendingPeek = { seat: requesterSeat, target, tiles, tileKings, melds, until, actionId };
     game.peekKey = null;
     renderAbilityOverlays();
   } else if (game.mode === 'multi' && net.isHost) {
     const requester = game.players.find((player) => player?.seat === requesterSeat);
     if (requester?.playerId) {
       net.sendToPeer(requester.playerId, {
-        t: 'abilityResult', seat: requesterSeat, id: 'giraffe', actionId, target, tiles, melds,
+        t: 'abilityResult', seat: requesterSeat, id: 'giraffe', actionId, target, tiles, tileKings, melds,
       });
     }
   }
@@ -3935,6 +3962,7 @@ function applyPeekFeed(msg) {
   const peek = game.pendingPeek;
   if (!peek || peek.target !== msg.target || (peek.until ?? 0) <= nowSec()) return;
   peek.tiles = msg.tiles ?? [];
+  peek.tileKings = msg.tileKings ?? [];
   peek.melds = msg.melds ?? [];
   game.peekKey = null;
   renderPeekPanel();
@@ -3961,7 +3989,9 @@ function showPeekNotice(requesterSeat) {
 /** 房主收到被偷看者回傳的手牌後，轉交給施術的長頸鹿。 */
 function relayPeekReply(msg) {
   if (!net.isHost || !msg || !Number.isInteger(msg.by) || !Number.isInteger(msg.target)) return;
-  const payload = { tiles: msg.tiles ?? [], melds: msg.melds ?? [] };
+  const payload = {
+    tiles: msg.tiles ?? [], tileKings: msg.tileKings ?? [], melds: msg.melds ?? [],
+  };
   if (msg.by === game.seat) {
     if (msg.refresh) applyPeekFeed({ seat: msg.by, target: msg.target, ...payload });
     else deliverPeek(msg.by, msg.target, payload, msg.actionId, false);
@@ -4130,7 +4160,7 @@ function applyAbilityResult(msg) {
     // Tiles are relayed only to the requester (privacy exception accepted).
     game.pendingPeek = {
       seat: msg.seat, target: msg.target,
-      tiles: msg.tiles ?? [], melds: msg.melds ?? [],
+      tiles: msg.tiles ?? [], tileKings: msg.tileKings ?? [], melds: msg.melds ?? [],
       until: nowSec() + PEEK_SECONDS,
     };
     renderAbilityOverlays();
@@ -5364,6 +5394,7 @@ function resetMultiState() {
   game.winAcked = new Set();
   game.seatMelds = {};
   game.seatFlowers = {};
+  game.seatFlowerKings = {};
   game.aiStates = {};
   game.hookPeers = {};
   game.pendingCatch = null;
@@ -5730,7 +5761,8 @@ function wireNetEvents() {
     const snapshot = peekSnapshotFor(game.seat);
     const reply = {
       t: 'peekReply', by: msg.by, target: msg.target, actionId: msg.actionId,
-      refresh: Boolean(msg.refresh), tiles: snapshot?.tiles ?? [], melds: snapshot?.melds ?? [],
+      refresh: Boolean(msg.refresh), tiles: snapshot?.tiles ?? [],
+      tileKings: snapshot?.tileKings ?? [], melds: snapshot?.melds ?? [],
     };
     if (net.isHost) relayPeekReply(reply);
     else net.sendToHost(reply);
@@ -5932,9 +5964,7 @@ function renderClaimBoxes() {
     who.textContent = `${withAiTag(box.name, box.isBot)}（${TILE_INFO[box.wind]?.name ?? box.wind}）${verb}`;
     const tile = document.createElement('span');
     tile.className = 'claim-tile';
-    const claimTileEl = createTileElement(box.tileId, { images: game.images });
-    if (box.king) addKingBadge(claimTileEl);
-    tile.appendChild(claimTileEl);
+    tile.appendChild(createTileElement(box.tileId, { images: game.images, king: Boolean(box.king) }));
     const timer = document.createElement('span');
     timer.className = 'claim-timer';
     timer.textContent = `${box.timeLeft.toFixed(1)} 秒`;
@@ -6031,7 +6061,10 @@ function renderMeldsPanel() {
       row.appendChild(label);
       const set = document.createElement('div');
       set.className = 'kong-set flower-set';
-      for (const id of flowers) set.appendChild(createTileElement(id, { images: game.images }));
+      const flowerKings = flowerKingsForSeat(seat, flowers);
+      flowers.forEach((id, index) => set.appendChild(createTileElement(id, {
+        images: game.images, king: Boolean(flowerKings[index]),
+      })));
       row.appendChild(set);
     }
 
@@ -6045,12 +6078,11 @@ function renderMeldsPanel() {
       set.className = 'kong-set';
       const concealed = isConcealedKong(meld);
       meld.tiles.forEach((id, index) => {
-        const tileEl = createTileElement(id, {
+        set.appendChild(createTileElement(id, {
           images: game.images,
           faceDown: concealed && (index === 0 || index === 3),
-        });
-        if (meld.kings?.[index]) addKingBadge(tileEl);
-        set.appendChild(tileEl);
+          king: Boolean(meld.kings?.[index]),
+        }));
       });
       row.appendChild(set);
     }
@@ -7299,7 +7331,10 @@ function renderPeekPanel() {
     hidePeekPanel();
     return;
   }
-  const key = [peek.target, peek.until, (peek.tiles ?? []).join(','), JSON.stringify(peek.melds ?? [])].join('|');
+  const key = [
+    peek.target, peek.until, (peek.tiles ?? []).join(','), (peek.tileKings ?? []).join(','),
+    JSON.stringify(peek.melds ?? []),
+  ].join('|');
   if (key === game.peekKey) {
     ui.peekPanel.hidden = false;
     return;
@@ -7326,7 +7361,11 @@ function renderPeekPanel() {
   ui.peekPanel.appendChild(handLabel);
   const row = document.createElement('div');
   row.className = 'peek-tiles';
-  for (const id of tiles) row.appendChild(createTileElement(id, { images: game.images }));
+  const peekTiles = peek.tiles ?? [];
+  const peekKings = peek.tileKings ?? [];
+  peekTiles.forEach((id, index) => row.appendChild(createTileElement(id, {
+    images: game.images, king: Boolean(peekKings[index]),
+  })));
   ui.peekPanel.appendChild(row);
 
   const melds = peek.melds ?? [];
@@ -7345,6 +7384,7 @@ function renderPeekPanel() {
     (meld.tiles ?? []).forEach((id, index) => set.appendChild(createTileElement(id, {
       images: game.images,
       faceDown: Boolean(meld.concealed) && (index === 0 || index === 3),
+      king: Boolean(meld.kings?.[index]),
     })));
     line.append(tag, set);
     ui.peekPanel.appendChild(line);
@@ -7538,7 +7578,7 @@ function renderFlowers() {
   label.className = 'flowers-label';
   label.textContent = `花牌 ${game.flowers.length}/8`;
   ui.flowers.appendChild(label);
-  for (const id of game.flowers) addTileTo(ui.flowers, id, 'flower-tile');
+  for (const id of game.flowers) addTileTo(ui.flowers, { id, king: game.flowerKings[game.flowers.indexOf(id)] }, 'flower-tile');
 }
 
 function updateTimer() {
@@ -7586,9 +7626,7 @@ function renderHand() {
     }
     if (i === game.selectedDiscard && game.state === S.AWAIT_DISCARD) button.classList.add('selected');
     button.disabled = game.state !== S.AWAIT_DISCARD;
-    const tileEl = createTileElement(tile.id, { images: game.images });
-    if (tile.king) addKingBadge(tileEl);
-    button.appendChild(tileEl);
+    button.appendChild(createTileElement(tile.id, { images: game.images, king: Boolean(tile.king) }));
     button.addEventListener('click', () => {
       if (touch && game.touchArmedUid !== tile.uid) {
         selectDiscard(i);
@@ -7632,12 +7670,11 @@ function renderMelds() {
     const set = document.createElement('div');
     set.className = 'kong-set';
     meld.tiles.forEach((id, index) => {
-      const tileEl = createTileElement(id, {
+      set.appendChild(createTileElement(id, {
         images: game.images,
         faceDown: concealed && (index === 0 || index === 3),
-      });
-      if (meld.kings?.[index]) addKingBadge(tileEl);
-      set.appendChild(tileEl);
+        king: Boolean(meld.kings?.[index]),
+      }));
     });
     ui.exposedKongs.appendChild(set);
   }
@@ -7715,21 +7752,12 @@ function analyzeDiscards() {
   }
 }
 
-function addTileTo(target, id, className = '', faceDown = false) {
-  target.appendChild(createTileElement(id, { images: game.images, className, faceDown }));
-}
-
-/** 1.4.174: stamp a 王牌 tile with the dragon badge (top-right corner). */
-const KING_BADGE_VERSION = '1.4.174';
-function addKingBadge(element) {
-  if (!element) return element;
-  const badge = document.createElement('img');
-  badge.className = 'king-badge';
-  badge.src = `assets/icons/king-dragon.png?v=${KING_BADGE_VERSION}`;
-  badge.alt = '王牌';
-  badge.draggable = false;
-  element.appendChild(badge);
-  return element;
+/** Append a DOM tile. `tile` is a plain id or a tile-like `{ id, king }`, so
+ *  王牌 show their pre-baked face wherever this helper is used. */
+function addTileTo(target, tile, className = '', faceDown = false) {
+  const id = typeof tile === 'string' ? tile : tile.id;
+  const king = typeof tile === 'string' ? false : Boolean(tile.king);
+  target.appendChild(createTileElement(id, { images: game.images, className, faceDown, king }));
 }
 
 function appendHintText(text) {
@@ -8399,10 +8427,11 @@ async function boot() {
   wireInput();
   updateSettingsUI();
   showVoiceDebug();
-  const [loaded, bg] = await Promise.all([
+  const [loaded, kingLoaded, bg] = await Promise.all([
     loadImages([...TILE_IDS, ...FLOWER_IDS], (done, total) => {
       ui.loadingProgress.textContent = `${done}/${total}`;
     }),
+    loadKingImages(TILE_IDS),
     loadBackground(),
     loadBoatAssets(),
     new Promise((resolve) => {
@@ -8417,14 +8446,8 @@ async function boot() {
       inkSplashImage.onerror = () => resolve();
       inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.174';
     }),
-    new Promise((resolve) => {
-      kingBadgeImage = new Image();
-      kingBadgeImage.onload = () => resolve();
-      kingBadgeImage.onerror = () => resolve();
-      kingBadgeImage.src = 'assets/icons/king-dragon.png?v=1.4.174';
-    }),
   ]);
-  game.images = { ...loaded.images, WILD: wildcardImage };
+  game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
   game.bg = bg;
   if (loaded.failed.length) console.warn('牌面圖片載入失敗，將顯示文字替代：', loaded.failed);
   buildPatternTable();
