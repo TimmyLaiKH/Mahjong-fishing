@@ -97,17 +97,28 @@
         check('海底新牌會帶王牌標記', mf.game.fish[0]?.king === true,
           JSON.stringify(mf.game.fish[0]?.king));
 
-        // 4. Fan: each 王牌 +1 fan for a dragon, nothing for anyone else.
-        const dragonFan = mf.applyPassiveBonus({ totalFan: 2 }, 'dragon', 0, 0, 3);
+        // 4. Fan: each 王牌 +1 fan for a dragon, nothing for anyone else, and
+        //    王牌（N 番）appears in the 牌型 breakdown.
+        const dragonFan = mf.applyPassiveBonus(
+          { isWin: true, patterns: [], totalFan: 2 }, 'dragon', 0, 0, 3,
+        );
         check('青龍 3 張王牌 +3 番', dragonFan.bonusFan === 3 && dragonFan.totalFan === 5,
           `${dragonFan.bonusFan}／${dragonFan.totalFan}`);
-        const turtleFan = mf.applyPassiveBonus({ totalFan: 2 }, 'turtle', 0, 0, 3);
+        check('牌型包含王牌（3 番）',
+          dragonFan.patterns.some((p) => p.id === '王牌' && p.fan === 3)
+          && mf.formatWinBreakdown(dragonFan).includes('• 王牌（3 番）'));
+        const turtleFan = mf.applyPassiveBonus(
+          { isWin: true, patterns: [], totalFan: 2 }, 'turtle', 0, 0, 3,
+        );
         check('非青龍拿到王牌沒有加成',
-          turtleFan.bonusFan === undefined && turtleFan.totalFan === 2);
-        const dragonZero = mf.applyPassiveBonus({ totalFan: 2 }, 'dragon', 0, 0, 0);
+          turtleFan.bonusFan === undefined && turtleFan.totalFan === 2
+          && !turtleFan.patterns.some((p) => p.id === '王牌'));
+        const dragonZero = mf.applyPassiveBonus(
+          { isWin: true, patterns: [], totalFan: 2 }, 'dragon', 0, 0, 0,
+        );
         check('青龍沒有王牌時沒有額外番', dragonZero.totalFan === 2);
 
-        // 5. King count includes concealed tiles and melds.
+        // 5. King count includes concealed tiles, melds and flower tiles.
         mf.game.playerCharacter = 'dragon';
         mf.game.players[0].character = 'dragon';
         mf.game.hand = [
@@ -116,15 +127,26 @@
           { id: 'm3', uid: 3, king: true },
         ];
         mf.game.melds = [{ type: 'pung', tiles: ['p1', 'p1', 'p1'], kings: [false, true, false] }];
+        mf.game.flowers = [];
+        mf.game.flowerKings = [];
         check('王牌計數含手牌與副露', mf.kingCountForSeat(0) === 3, String(mf.kingCountForSeat(0)));
         check('胡牌的那張王牌也計入', mf.kingCountForSeat(0, 1) === 4, String(mf.kingCountForSeat(0, 1)));
+        mf.game.flowers = ['H1'];
+        mf.game.flowerKings = [true];
+        mf.game.seatFlowers[0] = ['H1'];
+        check('王牌花牌也計入', mf.kingCountForSeat(0) === 4, String(mf.kingCountForSeat(0)));
+        check('花牌王牌旗標可同步',
+          JSON.stringify(mf.flowerKingsForSeat(0)) === JSON.stringify([true]));
 
-        // 6. The hand shows the dragon badge on king tiles only.
+        // 6. The hand uses the pre-baked king face; no DOM badge overlay.
         mf.game.state = mf.S.AWAIT_DISCARD;
         mf.game.discardInfo = new Map();
         mf.renderHand();
-        check('手牌王牌有青龍徽章', doc.querySelectorAll('#hand .king-badge').length === 2,
-          String(doc.querySelectorAll('#hand .king-badge').length));
+        const kingImgs = [...doc.querySelectorAll('#hand .tile-img[data-king="1"] img')];
+        check('手牌王牌使用烘焙龍圖', kingImgs.length === 2
+          && kingImgs.every((img) => img.getAttribute('src').includes('/king/')),
+          `${kingImgs.length}／${doc.querySelectorAll('#hand .king-badge').length}`);
+        check('不再使用 DOM 徽章', doc.querySelectorAll('.king-badge').length === 0);
 
         // 7. Discarding a king tile advertises it to the claim boxes.
         mf.game.claimBoxes = [];
@@ -132,6 +154,39 @@
         mf.publishDiscard(0, { id: 'm1', uid: 1, king: true }, false);
         check('打出的王牌在提示框有標記', mf.game.claimBoxes[0]?.king === true,
           JSON.stringify(mf.game.claimBoxes[0]?.king));
+
+        // 8. A win screen paints the baked 王牌 face for concealed tiles,
+        //    melds, flowers and the winning tile, on every device.
+        const winResult = {
+          isWin: true,
+          patterns: [{ id: '王牌', name: '王牌', fan: 4 }],
+          totalFan: 4,
+          concealed: ['m1', 'm2', 'm3'],
+          kings: [true, false, true],
+          melds: [{ type: 'pung', tiles: ['p1', 'p1', 'p1'], kings: [false, true, false] }],
+          flowers: ['H1'],
+          flowerKings: [true],
+          winningTile: 'm3',
+        };
+        const endTiles = mf.handEndTiles(winResult);
+        check('胡牌畫面逐張保留王牌旗標',
+          JSON.stringify(endTiles.map((tile) => Boolean(tile.king)))
+          === JSON.stringify([true, false, true, false, true, false, true]),
+          JSON.stringify(endTiles.map((tile) => Boolean(tile.king))));
+        const compact = mf.compactWinResult(winResult);
+        check('聯機胡牌結果攜帶王牌旗標',
+          JSON.stringify(compact.kings) === JSON.stringify([true, false, true])
+          && JSON.stringify(compact.flowerKings) === JSON.stringify([true])
+          && compact.melds[0].kings[1] === true);
+        mf.showOverlay({
+          title: '測試',
+          message: '胡牌！\n\n牌型：\n• 王牌（4 番）\n\n共 4 番',
+          inlineTiles: endTiles,
+        });
+        const winImgs = [...doc.querySelectorAll('#overlay .win-tiles img')];
+        check('胡牌畫面顯示王牌圖',
+          winImgs.filter((img) => img.getAttribute('src').includes('/king/')).length === 4,
+          String(winImgs.filter((img) => img.getAttribute('src').includes('/king/')).length));
 
         // 8. The old "cannot pung/kong a dragon's discard" rule is gone.
         mf.game.hand = mf.handFrom(['m1', 'm1', 'm2', 'm3', 'm4', 'p1', 'p2', 'p3', 's1', 's2', 's3', 'E', 'S']);

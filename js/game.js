@@ -6,14 +6,15 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.175';import { createMusic } from './audio.js?v=1.4.86';
+} from './tiles.js?v=1.4.175';
+import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.174';
+} from './rules.js?v=1.4.175';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
@@ -249,6 +250,7 @@ const game = {
   bg: null,
   hand: [],                 // [{ uid, id }] — uid keeps discard clicks stable
   flowers: [],              // flower tile ids, kept outside the hand (補花)
+  flowerKings: [],          // 1.4.175: aligned with game.flowers
   melds: [], river: [], fish: [],
   fishSeq: 0,               // shared-sea fish ids stay unique even with duplicate kinds
   seaClock: 0, hookClock: 0,
@@ -997,10 +999,13 @@ function rollKingTile() {
   return dragonSeated() && Math.random() < KING_TILE_ODDS;
 }
 
-function newTile(id) {
+function newTile(id, kingOverride = null) {
   const tile = { id, uid: game.nextUid++ };
-  // The wildcard is a special tile, never a king.
-  if (id !== 'WILD' && rollKingTile()) tile.king = true;
+  // A caught tile already rolled on the host sea, so it must not roll again.
+  const king = kingOverride === null
+    ? (id !== 'WILD' && rollKingTile())
+    : Boolean(kingOverride);
+  if (king) tile.king = true;
   return tile;
 }
 
@@ -1009,9 +1014,22 @@ function kingCountForSeat(seat, extra = 0) {
   if (abilityIdFor(characterForSeat(seat)) !== 'dragon') return 0;
   const hand = seat === game.seat ? game.hand : (game.aiStates?.[seat]?.hand ?? []);
   const melds = seat === game.seat ? game.melds : (game.aiStates?.[seat]?.melds ?? []);
+  const flowerKings = seat === game.seat
+    ? (game.flowerKings ?? [])
+    : (game.aiStates?.[seat]?.flowerKings ?? game.seatFlowerKings?.[seat] ?? []);
   let count = hand.filter((tile) => tile.king).length + (extra ? 1 : 0);
   for (const meld of melds) count += (meld.kings ?? []).filter(Boolean).length;
+  count += flowerKings.filter(Boolean).length;
   return count;
+}
+
+/** 花牌王牌的公開旗標：本機看自己的手牌，其餘座位用同步／AI 狀態。 */
+function flowerKingsForSeat(seat, flowers = null) {
+  const ids = flowers ?? game.seatFlowers?.[seat] ?? flowersForSeat(seat) ?? [];
+  const source = seat === game.seat
+    ? (game.flowerKings ?? [])
+    : (game.aiStates?.[seat]?.flowerKings ?? game.seatFlowerKings?.[seat] ?? []);
+  return ids.map((_, index) => Boolean(source[index]));
 }
 
 function randomTile() {
@@ -1131,9 +1149,11 @@ function withOpeningFlowerFlags(seat, context, { kongReplacement = false } = {})
 }
 
 /** Public flower display is shared; concealed hands are never sent. */
-function syncSeatFlowers(seat, flowers = null) {
+function syncSeatFlowers(seat, flowers = null, kings = null) {
   const source = flowers ?? (seat === game.seat ? game.flowers : game.aiStates[seat]?.flowers ?? []);
-  const sourceKings = flowers ?? (seat === game.seat ? game.flowerKings : game.aiStates[seat]?.flowerKings ?? []);
+  const sourceKings = kings ?? (seat === game.seat
+    ? game.flowerKings
+    : (game.aiStates[seat]?.flowerKings ?? game.seatFlowerKings?.[seat] ?? []));
   game.seatFlowers[seat] = [...source];
   game.seatFlowerKings[seat] = [...sourceKings];
   broadcastFlowers(seat);
@@ -1158,6 +1178,11 @@ function checkInitialSelfDraw() {
     winningTile: drawn?.id ?? null,
     context,
   }), game.flowers, game.seatWind, game.settings.fanCap, context);
+  applyKingBonus(tiangu, game.playerCharacter, kingCountForSeat(game.seat), {
+    concealed: game.hand,
+    melds: game.melds,
+    flowerKings: game.flowerKings,
+  });
   if (!qualifyingWin(tiangu)) return false;
   game.lastDraw = drawn;
   sortHand();
@@ -1233,6 +1258,8 @@ function startGame({ keepTurn = false, preset = null } = {}) {
   game.pendingKongs = new Map();
   game.cancelledKongKeys = new Set();
   game.seatMelds = {};
+  game.flowers = [];
+  game.flowerKings = [];
   game.seatFlowers = {};
   game.seatFlowerKings = {};
   game.aiStates = {};
@@ -1274,9 +1301,10 @@ function startGame({ keepTurn = false, preset = null } = {}) {
       if (player?.isBot && !player.isEmpty) game.aiStates[player.seat] = createAiState(player.seat);
     }
   }
-  syncSeatFlowers(game.seat, game.flowers);
+  syncSeatFlowers(game.seat, game.flowers, game.flowerKings);
   for (const seat of Object.keys(game.aiStates)) {
-    syncSeatFlowers(Number(seat), game.aiStates[seat].flowers);
+    const state = game.aiStates[seat];
+    syncSeatFlowers(Number(seat), state.flowers, state.flowerKings);
   }
   // The sparrow starts each hand with one 百搭牌 in its private hand.
   game.wildcardSeat = game.players.find(
@@ -1289,8 +1317,8 @@ function startGame({ keepTurn = false, preset = null } = {}) {
   }
   let openingFlowerWin = null;
   if (game.flowers.length) {
-    openingFlowerWin = flowerWinResult(
-      game.flowers, game.seatWind, game.settings.fanCap, openingWinContext(),
+    openingFlowerWin = flowerWinForSeat(
+      game.seat, game.flowers, game.seatWind, game.settings.fanCap, openingWinContext(),
     );
   }
   sortHand();
@@ -1440,7 +1468,12 @@ function handleCatchRequest(msg, rejectIfMissing = false) {
     return false;
   }
   game.fish.splice(index, 1);
-  const result = { t: 'fishCaught', fishId: fish.id, seat: msg.seat, tileId: fish.tileId };
+  // 1.4.175: the king flag is decided once by the host sea and must follow the
+  // tile to every device; a guest must never re-roll it on receipt.
+  const result = {
+    t: 'fishCaught', fishId: fish.id, seat: msg.seat, tileId: fish.tileId,
+    king: Boolean(fish.king),
+  };
   if (game.mode === 'multi') net.broadcast(result);
   applyFishCaught(result, fish);
   return true;
@@ -1452,7 +1485,7 @@ function applyFishCaught(msg, caughtFish = null) {
     game.fish = game.fish.filter((fish) => fish.id !== msg.fishId);
   }
   const ai = game.aiStates[msg.seat];
-  if (ai) assignCatchToAi(msg.seat, msg.tileId);
+  if (ai) assignCatchToAi(msg.seat, msg.tileId, msg.king);
   if (msg.seat === game.seat && !ai) {
     const flower = isFlower(msg.tileId);
     const pendingKong = game.kongChain > 0;
@@ -1462,6 +1495,7 @@ function applyFishCaught(msg, caughtFish = null) {
       id: msg.tileId,
       uid: game.nextUid++,
       source: flower ? 'flower' : (kongReplacement ? 'kong' : 'fish'),
+      king: Boolean(msg.king),
       // A flower caught while a kong replacement is pending still breaks the
       // chain, but finishReel() needs to know so it can refuse 槓上開花.
       fromKong: pendingKong,
@@ -1505,15 +1539,14 @@ function finishReel() {
     const waitingForKongReplacement = Boolean(game.lastDraw.fromKong);
     if (!waitingForKongReplacement) game.grabPending = false;
     renderClaimBoxes();
-    const flowerIndex = game.flowers.findIndex((f) => f === game.lastDraw.id);
     game.flowers.push(game.lastDraw.id);
-    game.flowerKings.push(flowerIndex >= 0 ? game.flowerKings[flowerIndex] : false);
-    syncSeatFlowers(game.seat, game.flowers);
+    game.flowerKings.push(Boolean(game.lastDraw.king));
+    syncSeatFlowers(game.seat, game.flowers, game.flowerKings);
     const flowerContext = withOpeningFlowerFlags(game.seat, winContext(), {
       kongReplacement: waitingForKongReplacement,
     });
-    const immediate = flowerWinResult(
-      game.flowers, game.seatWind, game.settings.fanCap, flowerContext,
+    const immediate = flowerWinForSeat(
+      game.seat, game.flowers, game.seatWind, game.settings.fanCap, flowerContext,
     );
     if (qualifyingWin(immediate)) {
       // 八花沒有更大的花糊可等待，直接即時胡牌；七花可選「過」拒絕。
@@ -1537,7 +1570,11 @@ function finishReel() {
     return;
   }
   if (game.lastDraw?.source === 'fish' || game.lastDraw?.source === 'kong') {
-    game.hand.push({ id: game.lastDraw.id, uid: game.lastDraw.uid });
+    game.hand.push({
+      id: game.lastDraw.id,
+      uid: game.lastDraw.uid,
+      ...(game.lastDraw.king ? { king: true } : {}),
+    });
     sortHand();
     setState(S.RESOLVE_DRAW);
     resolveDraw();
@@ -1580,15 +1617,57 @@ function waitsForHand(concealed, melds, context) {
   return out;
 }
 
-function applyPassiveBonus(result, characterId, flowerCount, souCount, kingCount = 0) {
-  let bonus = bonusFanFor(abilityIdFor(characterId), { flowerCount, souCount });
-  // 1.4.174: each 王牌 held by a 青龍 adds one fan; nobody else benefits.
-  if (abilityIdFor(characterId) === 'dragon' && kingCount > 0) bonus += kingCount;
-  if (bonus > 0) {
-    result.bonusFan = bonus;
-    result.totalFan = (result.totalFan ?? 0) + bonus;
+/** Keep per-tile 王牌 flags on a finished hand result. `concealed` is an array
+ *  of tile-like objects (or ids) aligned with `result.concealed`; melds carry
+ *  their own `kings` arrays before rules.js normalises them away. */
+function attachKingTiles(result, { concealed = [], melds = [], flowerKings = [] } = {}) {
+  if (!result?.isWin) return result;
+  result.kings = concealed.map((tile) => Boolean(tile && typeof tile === 'object' && tile.king));
+  result.flowerKings = [...(flowerKings ?? [])];
+  if (Array.isArray(result.melds)) {
+    result.melds.forEach((meld, index) => {
+      const source = melds?.[index];
+      if (Array.isArray(source?.kings)) meld.kings = [...source.kings];
+    });
   }
   return result;
+}
+
+/** 1.4.175: show 王牌（N 番）in 牌型 as well as adding the fan. The fan is
+ *  already applied outside the cap (like every other character bonus), so the
+ *  pattern entry is display metadata only — it must not be added again. */
+function applyKingBonus(result, characterId, kingCount = 0, details = null) {
+  if (details) attachKingTiles(result, details);
+  if (!result?.isWin) return result;
+  if (abilityIdFor(characterId) !== 'dragon' || kingCount <= 0) return result;
+  result.patterns = [
+    ...(result.patterns ?? []).filter((pattern) => pattern.id !== '王牌'),
+    { id: '王牌', name: '王牌', fan: kingCount },
+  ];
+  result.bonusFan = (result.bonusFan ?? 0) + kingCount;
+  result.totalFan = (result.totalFan ?? 0) + kingCount;
+  return result;
+}
+
+function applyPassiveBonus(result, characterId, flowerCount, souCount, kingCount = 0,
+  details = null) {
+  const bonus = bonusFanFor(abilityIdFor(characterId), { flowerCount, souCount });
+  if (bonus > 0) {
+    result.bonusFan = (result.bonusFan ?? 0) + bonus;
+    result.totalFan = (result.totalFan ?? 0) + bonus;
+  }
+  return applyKingBonus(result, characterId, kingCount, details);
+}
+
+/** Every flower win goes through here so 花牌王牌 gets its dragon fan and a
+ *  王牌 row, without changing rules.js's plain-string flower API. */
+function flowerWinForSeat(seat, flowers, seatWind, fanCap, context) {
+  const result = flowerWinResult(flowers, seatWind, fanCap, context);
+  if (!result) return result;
+  const flowerKings = flowerKingsForSeat(seat, flowers);
+  return applyKingBonus(result, characterForSeat(seat), kingCountForSeat(seat), {
+    flowerKings,
+  });
 }
 
 function characterForSeat(seat) {
@@ -1611,7 +1690,11 @@ function resolveDraw() {
   });
   const souCount = game.hand.filter((tile) => tile.id.startsWith('s')).length;
   applyPassiveBonus(result, game.playerCharacter, game.flowers.length, souCount,
-    kingCountForSeat(game.seat));
+    kingCountForSeat(game.seat), {
+      concealed: game.hand,
+      melds: game.melds,
+      flowerKings: game.flowerKings,
+    });
   game.pendingResult = result;
   const kongTile = findKongTile();
   if (qualifyingWin(result)) {
@@ -2028,17 +2111,25 @@ function claimWinResultFor(seat, discardId, tiles = null,
     && discarderSeat === game.match?.dealerSeat
     && seat !== game.match?.dealerSeat;
   const context = seatWinContext(seat, { selfDraw: false, dihuClaim, qianggang });
-  const concealed = tiles ? tiles.map((tile) => tile.id) : handIdsForSeat(seat);
+  const sourceTiles = tiles ?? (seat === game.seat
+    ? game.hand
+    : (game.aiStates?.[seat]?.hand ?? []));
+  const concealedIds = sourceTiles.map((tile) => (typeof tile === 'string' ? tile : tile.id));
+  const seatMelds = meldsForSeat(seat);
   const result = withFlowers(evaluateHand({
-    concealed: [...concealed, discardId],
-    melds: meldsForSeat(seat),
+    concealed: [...concealedIds, discardId],
+    melds: seatMelds,
     winningTile: discardId,
     context,
   }), flowersForSeat(seat), seatWindOf(seat), game.settings.fanCap, context);
   // 1.4.174: the claimed tile is not in hand yet, so its 王牌 counts here.
-  const souCount = concealed.filter((id) => id.startsWith('s')).length;
+  const souCount = concealedIds.filter((id) => id.startsWith('s')).length;
   return applyPassiveBonus(result, characterForSeat(seat),
-    (flowersForSeat(seat) ?? []).length, souCount, kingCountForSeat(seat, king ? 1 : 0));
+    (flowersForSeat(seat) ?? []).length, souCount, kingCountForSeat(seat, king ? 1 : 0), {
+      concealed: [...sourceTiles, { id: discardId, king: Boolean(king) }],
+      melds: seatMelds,
+      flowerKings: flowerKingsForSeat(seat),
+    });
 }
 
 function claimWinResult(discardId, tiles = null, options = {}) {
@@ -2288,6 +2379,7 @@ function createAiState(seat) {
     kongChain: 0,
     kongOrigin: null,
     caughtFromKong: false,
+    caughtKing: false,
     firstFished: false,
     mustDiscard: false,
     openingReady: false,
@@ -2318,8 +2410,8 @@ function checkAiOpeningWins() {
     const seatWind = seatWindOf(state.seat);
     const context = seatWinContext(state.seat, { opening: true });
     if (state.flowers.length) {
-      const flowerResult = flowerWinResult(
-        state.flowers, seatWind, game.settings.fanCap, context,
+      const flowerResult = flowerWinForSeat(
+        state.seat, state.flowers, seatWind, game.settings.fanCap, context,
       );
       if (qualifyingWin(flowerResult)) {
         commitAiWin(state.seat, flowerResult);
@@ -2334,6 +2426,11 @@ function checkAiOpeningWins() {
       winningTile: tile,
       context,
     }), state.flowers, seatWind, game.settings.fanCap, context);
+    applyKingBonus(result, characterForSeat(state.seat), kingCountForSeat(state.seat), {
+      concealed: state.hand,
+      melds: state.melds,
+      flowerKings: state.flowerKings,
+    });
     if (qualifyingWin(result)) {
       commitAiWin(state.seat, result);
       return true;
@@ -2431,10 +2528,11 @@ function aiCheckCatch(state) {
 
 /** Contact only grabs the fish: like the human seat, the AI keeps the hook
  *  extended and must reel it all the way back before the tile enters its hand. */
-function assignCatchToAi(seat, tileId) {
+function assignCatchToAi(seat, tileId, king = false) {
   const state = game.aiStates[seat];
   if (!state) return;
   state.caught = tileId;
+  state.caughtKing = Boolean(king);
   state.caughtFromKong = state.kongChain > 0;
   state.rod.phase = 'reeling';
 }
@@ -2443,8 +2541,10 @@ function assignCatchToAi(seat, tileId) {
 function finishAiReel(state) {
   const tileId = state.caught;
   const seat = state.seat;
+  const caughtKing = Boolean(state.caughtKing);
   const caughtFromKong = Boolean(state.caughtFromKong);
   state.caught = null;
+  state.caughtKing = false;
   state.caughtFromKong = false;
   if (!tileId) {
     resetAiRod(state);
@@ -2452,22 +2552,21 @@ function finishAiReel(state) {
   }
   if (isFlower(tileId)) {
     state.flowers.push(tileId);
-    const flowerIndex = state.flowers.findIndex((f) => f === tileId);
-    state.flowerKings.push(flowerIndex >= 0 ? state.flowerKings[flowerIndex] : false);
-    syncSeatFlowers(seat, state.flowers);
+    state.flowerKings.push(caughtKing);
+    syncSeatFlowers(seat, state.flowers, state.flowerKings);
     // 補花 never continues a kong chain; the next tile is an ordinary fish.
     const flowerContext = withOpeningFlowerFlags(seat, seatWinContext(seat), {
       kongReplacement: caughtFromKong,
     });
-    const result = flowerWinResult(
-      state.flowers, seatWindOf(seat), game.settings.fanCap, flowerContext,
+    const result = flowerWinForSeat(
+      seat, state.flowers, seatWindOf(seat), game.settings.fanCap, flowerContext,
     );
     resetKongChain(seat);
     if (qualifyingWin(result)) commitAiWin(seat, result);
     else resetAiRod(state);
     return;
   }
-  const drawnTile = newTile(tileId);
+  const drawnTile = newTile(tileId, caughtKing);
   state.hand.push(drawnTile);
   state.hand.sort((a, b) => TILE_IDS.indexOf(a.id) - TILE_IDS.indexOf(b.id));
   const kongReplacement = state.kongChain > 0;
@@ -2487,7 +2586,11 @@ function finishAiReel(state) {
   });
   const aiSou = state.hand.filter((tile) => tile.id.startsWith('s')).length;
   applyPassiveBonus(result, characterForSeat(seat), state.flowers.length, aiSou,
-    kingCountForSeat(seat));
+    kingCountForSeat(seat), {
+      concealed: state.hand,
+      melds: state.melds,
+      flowerKings: state.flowerKings,
+    });
   if (qualifyingWin(result)) {
     commitAiWin(seat, result);
     return;
@@ -3130,15 +3233,23 @@ function handEndTiles(result) {
   if (!result?.isWin) return [];
   const winning = result.winningTile;
   const concealed = [...(result.concealed ?? [])];
+  const kings = [...(result.kings ?? [])];
+  let winningKing = false;
   if (winning) {
+    // Duplicate tile kinds are possible, so take the flag at the same index
+    // rather than looking the id up in a map.
     const at = concealed.indexOf(winning);
-    if (at !== -1) concealed.splice(at, 1);
+    if (at !== -1) {
+      winningKing = Boolean(kings[at]);
+      concealed.splice(at, 1);
+      kings.splice(at, 1);
+    }
   }
   const flowerKings = result.flowerKings ?? [];
   return [
-    ...(result.flowers ?? []).map((id, i) => ({ id, king: flowerKings[i] })),
-    ...winningTiles({ ...result, concealed }),
-    ...(winning ? [{ id: winning, king: false }] : []),
+    ...(result.flowers ?? []).map((id, i) => ({ id, king: Boolean(flowerKings[i]) })),
+    ...winningTiles({ ...result, concealed, kings }),
+    ...(winning ? [{ id: winning, king: winningKing }] : []),
   ];
 }
 
@@ -3608,7 +3719,7 @@ function endDrawGame() {
 
 function winningTiles(result) {
   const concealed = result.concealed ?? [];
-  const flowerKings = result.flowerKings ?? [];
+  const kings = result.kings ?? [];
   return [
     ...result.melds.flatMap((meld) => {
       const concealedKong = isConcealedKong(meld);
@@ -3621,7 +3732,7 @@ function winningTiles(result) {
     ...concealed.map((id, i) => ({
       id,
       faceDown: false,
-      king: Boolean(flowerKings[i]),
+      king: Boolean(kings[i]),
     })),
   ];
 }
@@ -4197,12 +4308,19 @@ function compactWinResult(result) {
       includes: Array.isArray(pattern.includes) ? [...pattern.includes] : [],
     })),
     flowers: Array.isArray(result.flowers) ? [...result.flowers] : [],
+    // 1.4.175: per-tile 王牌 flags are aligned with concealed/melds/flowers;
+    // without them another device would paint plain tiles on the win screen.
+    kings: Array.isArray(result.kings) ? [...result.kings] : [],
+    flowerKings: Array.isArray(result.flowerKings) ? [...result.flowerKings] : [],
     concealed: Array.isArray(result.concealed) ? [...result.concealed] : [],
-    melds: (result.melds ?? []).map((meld) => ({
+    melds: (result.melds ?? []).map((meld, index) => ({
       tile: meld.tile ?? null,
       type: meld.type ?? '',
       tiles: Array.isArray(meld.tiles) ? [...meld.tiles] : [],
       open: Boolean(meld.open),
+      kings: Array.isArray(result.melds[index]?.kings)
+        ? [...result.melds[index].kings]
+        : (Array.isArray(meld.kings) ? [...meld.kings] : []),
     })),
     winningTile: result.winningTile ?? null,
     specialHand: result.specialHand ?? null,
@@ -5393,6 +5511,8 @@ function resetMultiState() {
   game.winTimers = new Set();
   game.winAcked = new Set();
   game.seatMelds = {};
+  game.flowers = [];
+  game.flowerKings = [];
   game.seatFlowers = {};
   game.seatFlowerKings = {};
   game.aiStates = {};
@@ -5661,6 +5781,9 @@ function wireNetEvents() {
   net.on('flowers', (msg) => {
     if (!Array.isArray(msg.flowers)) return;
     game.seatFlowers[msg.seat] = [...msg.flowers];
+    game.seatFlowerKings[msg.seat] = Array.isArray(msg.kings)
+      ? [...msg.kings]
+      : game.seatFlowers[msg.seat].map(() => false);
     // Only the host relays; guests send their own flowers straight to the host.
     if (net.isHost && msg.seat !== game.seat) net.broadcast(msg);
     renderMeldsPanel();
@@ -6470,23 +6593,15 @@ function drawFish() {
       // Each fish has its own full 360° orientation; the small wobble is just
       // extra life. Never mirror the face, even for fish swimming left.
       rotation,
+      // 1.4.175: the dragon is baked into the face, so it rotates and scales
+      // with the tile everywhere — including the sea and 副露.
+      king: Boolean(f.king),
     });
     if ((f.frozenUntil ?? 0) > nowSec()) drawFrozenOverlay(f, rotation);
-    // 1.4.174: the 王牌 badge stays upright so it reads while the tile spins.
-    if (f.king && kingBadgeImage?.complete && kingBadgeImage.naturalWidth) {
-      const size = Math.max(14, f.h * 0.36);
-      const bx = f.x * view.width + f.w * 0.30;
-      const by = f.y - f.h * 0.30;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = 5;
-      ctx.drawImage(kingBadgeImage, bx - size / 2, by - size / 2, size, size);
-      ctx.restore();
-    }
   }
 }
 
-function drawGhostRod(seat, position, phase, caughtTile = null, label = '') {
+function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caughtKing = false) {
   // Opponents ride the same cat-on-boat and hold the same rod as the player,
   // drawn transparent. Their boat rides the seat's own host-clock drift, so
   // every device agrees on where it is without a new network message.
@@ -6556,7 +6671,7 @@ function drawGhostRod(seat, position, phase, caughtTile = null, label = '') {
   if (caughtTile && phase === 'reeling') {
     const tileY = Math.min(position.hookY + 100, WORLD_H - TILE_H / 2 - 8);
     drawTile(ctx, caughtTile, position.hookX, tileY, TILE_W, TILE_H, {
-      images: game.images, shadow: true,
+      images: game.images, shadow: true, king: caughtKing,
     });
   }
   // Identifier so everyone can tell whose ghost hook this is.
@@ -6597,13 +6712,14 @@ function renderGhostRods() {
     hook.renderY = renderY + (desiredY - renderY) * alpha;
   }
   for (const state of Object.values(game.aiStates)) {
-    drawGhostRod(state.seat, aiHookPosition(state), state.rod.phase, state.caught, seatLabel(state.seat));
+    drawGhostRod(state.seat, aiHookPosition(state), state.rod.phase, state.caught,
+      seatLabel(state.seat), Boolean(state.caughtKing));
   }
   for (const [seat, hook] of Object.entries(game.hookPeers)) {
     const value = Number(seat);
     if (value === game.seat || game.aiStates[value]) continue;
     drawGhostRod(value, { hookX: hook.renderX * view.width, hookY: hook.renderY }, hook.phase,
-      hook.caught, seatLabel(value));
+      hook.caught, seatLabel(value), Boolean(hook.caughtKing));
   }
 }
 
@@ -6693,7 +6809,7 @@ function drawRod() {
   if (game.lastDraw && (game.state === S.REELING || game.state === S.RESOLVE_DRAW)) {
     const tileY = Math.min(hookY + 100, WORLD_H - TILE_H / 2 - 8);
     drawTile(ctx, game.lastDraw.id, hookX, tileY, TILE_W, TILE_H, {
-      images: game.images, shadow: true,
+      images: game.images, shadow: true, king: Boolean(game.lastDraw.king),
     });
   }
   ctx.restore();
@@ -6925,6 +7041,7 @@ function broadcastHookState(dt) {
   broadcastOrSend({
     t: 'hook', seat: game.seat, x: own.hookX / view.width, y: own.hookY,
     phase: game.state, caught: game.state === S.REELING ? game.lastDraw?.id ?? null : null,
+    caughtKing: game.state === S.REELING ? Boolean(game.lastDraw?.king) : false,
   });
   for (const state of Object.values(game.aiStates)) {
     const position = aiHookPosition(state);
@@ -6932,6 +7049,7 @@ function broadcastHookState(dt) {
       t: 'hook', seat: state.seat,
       x: position.hookX / view.width, y: position.hookY,
       phase: state.rod.phase, caught: state.caught ?? null,
+      caughtKing: Boolean(state.caughtKing),
     });
   }
 }
@@ -6954,7 +7072,8 @@ function applyHook(msg) {
   const vx = old && !phaseChanged ? (old.vx ?? 0) * 0.5 + measuredVx * 0.5 : 0;
   const vy = old && !phaseChanged ? (old.vy ?? 0) * 0.5 + measuredVy * 0.5 : 0;
   game.hookPeers[msg.seat] = {
-    x, y, phase: msg.phase, caught: msg.caught ?? null, seen: now,
+    x, y, phase: msg.phase, caught: msg.caught ?? null,
+    caughtKing: Boolean(msg.caughtKing), seen: now,
     targetX: x, targetY: y, targetAt: now, vx, vy,
     renderX: old?.renderX ?? x, renderY: old?.renderY ?? y,
   };
@@ -7455,7 +7574,7 @@ function renderClaim() {
   if (!active) return;
   if (ui.claimTile) {
     ui.claimTile.innerHTML = '';
-    addTileTo(ui.claimTile, game.pendingClaim.tile.id);
+    addTileTo(ui.claimTile, game.pendingClaim.tile);
   }
   if (ui.claimWho) ui.claimWho.textContent = `${botLabel(game.pendingClaim.bot)}打出`;
   for (const action of game.claimActions) {
@@ -7489,7 +7608,11 @@ function renderSelfWin() {
   const kongOnly = !isWin && Boolean(pending.kongTile);
   if (ui.selfWinLabel) ui.selfWinLabel.textContent = kongOnly ? '暗槓機會' : '可以胡牌！';
   const tileId = isWin ? pending.result.winningTile : pending.kongTile;
-  if (ui.selfWinTile && tileId) addTileTo(ui.selfWinTile, tileId);
+  if (ui.selfWinTile && tileId) {
+    const kings = pending.result?.kings ?? [];
+    const at = isWin ? (pending.result?.concealed ?? []).indexOf(tileId) : -1;
+    addTileTo(ui.selfWinTile, { id: tileId, king: at >= 0 && Boolean(kings[at]) });
+  }
 
   const actions = [];
   if (isWin) {
@@ -7578,7 +7701,9 @@ function renderFlowers() {
   label.className = 'flowers-label';
   label.textContent = `花牌 ${game.flowers.length}/8`;
   ui.flowers.appendChild(label);
-  for (const id of game.flowers) addTileTo(ui.flowers, { id, king: game.flowerKings[game.flowers.indexOf(id)] }, 'flower-tile');
+  game.flowers.forEach((id, index) => {
+    addTileTo(ui.flowers, { id, king: Boolean(game.flowerKings[index]) }, 'flower-tile');
+  });
 }
 
 function updateTimer() {
@@ -7839,7 +7964,7 @@ function showOverlay({
     const row = document.createElement('div');
     row.className = 'win-tiles inline-win-tiles';
     for (const tile of inlineTiles) {
-      addTileTo(row, tile.id, tile.faceDown ? 'face-down' : '', tile.faceDown);
+      addTileTo(row, tile, tile.faceDown ? 'face-down' : '', tile.faceDown);
     }
     body.appendChild(row);
     const tail = document.createElement('span');
@@ -7864,7 +7989,7 @@ function showOverlay({
   if (tiles.length) {
     const row = document.createElement('div');
     row.className = 'win-tiles';
-    for (const tile of tiles) addTileTo(row, tile.id, tile.faceDown ? 'face-down' : '', tile.faceDown);
+    for (const tile of tiles) addTileTo(row, tile, tile.faceDown ? 'face-down' : '', tile.faceDown);
     card.appendChild(row);
   }
   const row = document.createElement('div');
@@ -8431,20 +8556,20 @@ async function boot() {
     loadImages([...TILE_IDS, ...FLOWER_IDS], (done, total) => {
       ui.loadingProgress.textContent = `${done}/${total}`;
     }),
-    loadKingImages(TILE_IDS),
+    loadKingImages([...TILE_IDS, ...FLOWER_IDS]),
     loadBackground(),
     loadBoatAssets(),
     new Promise((resolve) => {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.174';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.175';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.174';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.175';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8489,7 +8614,9 @@ if (new URLSearchParams(location.search).has('test')) {
     updateClaimTimer, maxHookLength, swingLimit, spawnFish,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
-    applyPassiveBonus, syncInkOverlay, newTile, rollKingTile, kingCountForSeat, addKingBadge,
+    applyPassiveBonus, applyKingBonus, attachKingTiles, flowerWinForSeat,
+    syncInkOverlay, newTile, rollKingTile, kingCountForSeat, flowerKingsForSeat,
+    dealTiles, handEndTiles, winningTiles, compactWinResult, showOverlay, formatWinBreakdown,
     aiTick, createAiState, resetAiRod, publishDiscard, scheduleAiClaims, bestAiClaim,
     canDeclareClaim, canDeclareMeld, handReadyForClaim, claimFromBox, passClaimBox, handleClaim, aiClaimStillValid,
     addClaimBox, tickClaimBoxes, hostTimeLeft, guestTimeLeft, syncRemoteTime, broadcastHostTime,

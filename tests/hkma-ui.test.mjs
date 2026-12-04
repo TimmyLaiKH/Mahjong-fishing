@@ -285,12 +285,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.174/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.174/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.99/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.174/);
-  assert.match(readme, /\?v=1\.4\.174/);
-  assert.match(changelog, /^## 1\.4\.174/m);
+  assert.match(html, /css\/style\.css\?v=1\.4\.175/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.175/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.175/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.175/);
+  assert.match(readme, /\?v=1\.4\.175/);
+  assert.match(changelog, /^## 1\.4\.175/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
   // seated (one roll per tile, never scaled by dragon count). Each 王牌 held by
@@ -299,15 +299,20 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /function dragonSeated\(/);
   assert.match(game, /function rollKingTile\(/);
   assert.match(game, /function kingCountForSeat\(/);
-  assert.match(game, /if \(id !== 'WILD' && rollKingTile\(\)\) tile\.king = true;/);
+  assert.match(game, /\? \(id !== 'WILD' && rollKingTile\(\)\)/);
   assert.match(game, /king: rollKingTile\(\),/);
   assert.match(game, /king: Boolean\(fish\.king\),/);
-  assert.match(game, /if \(abilityIdFor\(characterId\) === 'dragon' && kingCount > 0\) bonus \+= kingCount;/);
+  assert.match(game, /function applyKingBonus\(/);
+  assert.match(game, /id: '王牌', name: '王牌', fan: kingCount/);
   assert.match(game, /kings: \[\.\.\.removed\.map\(\(tile\) => Boolean\(tile\.king\)\), Boolean\(claimedKing\)\]/);
-  assert.match(game, /function addKingBadge\(/);
-  assert.match(game, /assets\/icons\/king-dragon\.png/);
+  assert.match(game, /loadKingImages\(\[\.\.\.TILE_IDS, \.\.\.FLOWER_IDS\]\)/);
+  assert.match(game, /king: Boolean\(f\.king\)/);
+  assert.doesNotMatch(game, /addKingBadge|kingBadgeImage|king-badge/);
   const kingCss = readFileSync('css/style.css', 'utf8');
-  assert.match(kingCss, /\.tile-img \.king-badge \{/);
+  assert.doesNotMatch(kingCss, /\.king-badge/);
+  const kingFaces = readdirSync('assets/tiles/faces/king');
+  assert.ok(kingFaces.includes('m1.png') && kingFaces.includes('H1.png'));
+  assert.equal(kingFaces.filter((name) => name.endsWith('.png')).length, 42);
   const abilities174 = readFileSync('js/abilities.js', 'utf8');
   assert.match(abilities174, /dragon: \{ id: 'dragon', kind: 'passive', desc: '每張出現的牌 1\/20 機率成為王牌/);
 
@@ -619,8 +624,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.174/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.174/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.175/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.175/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
