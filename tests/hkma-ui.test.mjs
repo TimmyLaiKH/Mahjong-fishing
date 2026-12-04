@@ -285,12 +285,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.179/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.179/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.179/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.179/);
-  assert.match(readme, /\?v=1\.4\.179/);
-  assert.match(changelog, /^## 1\.4\.179/m);
+  assert.match(html, /css\/style\.css\?v=1\.4\.180/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.180/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.180/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.180/);
+  assert.match(readme, /\?v=1\.4\.180/);
+  assert.match(changelog, /^## 1\.4\.180/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
   // seated (one roll per tile, never scaled by dragon count). Each 王牌 held by
@@ -304,7 +304,8 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /king: Boolean\(fish\.king\),/);
   assert.match(game, /function applyKingBonus\(/);
   assert.match(game, /id: '王牌', name: '王牌', fan: kingCount/);
-  assert.match(game, /kings: \[\.\.\.removed\.map\(\(tile\) => Boolean\(tile\.king\)\), Boolean\(claimedKing\)\]/);
+  assert.match(game, /orderedMeldTiles\(type,\s*\[\.\.\.removed\.map\(\(tile\) => tile\.id\), discardId\]/);
+  assert.match(game, /kings: ordered\.kings/);
   assert.match(game, /loadKingImages\(\[\.\.\.TILE_IDS, \.\.\.FLOWER_IDS\]\)/);
   assert.match(game, /king: Boolean\(f\.king\)/);
   assert.doesNotMatch(game, /addKingBadge|kingBadgeImage|king-badge/);
@@ -649,8 +650,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.179/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.179/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.180/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.180/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1020,6 +1021,22 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.doesNotMatch(restyle, /FACE_TARGET/);
   const process = readFileSync('scripts/process_assets.py', 'utf8');
   assert.match(process, /120×181/);
+});
+
+test('1.4.180 座位與載入畫面', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const payout = readFileSync('js/payout.js', 'utf8');
+  const css = readFileSync('css/style.css', 'utf8');
+  assert.match(game, /function orderedMeldTiles\(type, tiles, kings = \[\]\)/);
+  assert.match(game, /function activeSeatIndices\(\)/);
+  assert.match(game, /function removeGuestSeat\(player\)/);
+  assert.match(game, /game\.match\?\.active \|\| game\.pendingMultiStart/);
+  assert.match(game, /conn\.send\(\{ t: 'started' \}\)/);
+  assert.match(game, /net\.on\('started'/);
+  assert.match(game, /activeSeats: activeSeatIndices\(\)/);
+  assert.match(payout, /function nextActiveDealer\(dealerSeat, seats\)/);
+  assert.match(payout, /activeSeats = null/);
+  assert.match(css, /#loading \{ background: #06384a; z-index: 100; \}/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-05 · 版本 **1.4.179** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-05 · 版本 **1.4.180** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,8 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.179**：敵方畫面的潑墨 PNG 放大到 **116% 寬高**、left/top -8%，幾乎覆蓋全螢幕，仍保留 1.2 秒脈動。招財貓連勝第 2 場起由固定 ×2 改為**額外 +20~100%** 隨機收益加成（`catStreakPct` 由 host 擲出並寫入 log）；原本 +10~50% 被動不變。技能說明同步更新。所有修改與回覆語言偏好已寫入 `AGENTS.md`：一律繁體中文回覆，且所有檔案改動只在 WSL `/home/timmy/Mahjong-fishing` 進行。驗證：`abilities` 16/0、`custom-patterns` 10/0、`hkma-ui` 10/0、`browser-abilities-all` 28/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 28/0。
+- 目前版本 **1.4.180**：修正胡牌畫面順子牌序（`orderedMeldTiles()` 讓上牌由小到大，王牌標記跟牌走）；開局後訪客收到「遊戲已開始」並被拒絕加入；訪客離席改為清空座位而非換成 AI，從各家副露、本局信息、計分板、幽靈竿與所有座位 UI 移除，其餘玩家續玩、換莊跳過空位；載入畫面改為完全不透明，重新整理時不再透出遊戲畫面。驗證：`abilities` 16/0、`custom-patterns` 10/0、`hkma-ui` 11/0、`payout` 14/0、`net` 2/0、`rules` 64/0、`browser-abilities-all` 35/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0。
+- 1.4.179：敵方畫面的潑墨 PNG 放大到 **116% 寬高**、left/top -8%，幾乎覆蓋全螢幕，仍保留 1.2 秒脈動。招財貓連勝第 2 場起由固定 ×2 改為**額外 +20~100%** 隨機收益加成（`catStreakPct` 由 host 擲出並寫入 log）；原本 +10~50% 被動不變。技能說明同步更新。所有修改與回覆語言偏好已寫入 `AGENTS.md`：一律繁體中文回覆，且所有檔案改動只在 WSL `/home/timmy/Mahjong-fishing` 進行。驗證：`abilities` 16/0、`custom-patterns` 10/0、`hkma-ui` 10/0、`browser-abilities-all` 28/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 28/0。
 - 1.4.178：潑墨圖在 5 秒內反覆放大縮小（CSS `ink-pulse` 1.2 秒）；
   墨魚自己畫面會在被潑墨的對手透明幽靈上疊潑墨圖（`isInkedGhostForSquid()`），
   對手仍是全螢幕 `#inkOverlay`。招財貓保留 +10~50% 胡牌收益，連勝第 2 場起收益 ×2（1.4.179 起改為 +20~100%）

@@ -38,6 +38,15 @@ export function winPayout(fan, base, selfDraw = false) {
   return { value, each: value, total: value, selfDraw: false };
 }
 
+/** Next still-seated player after a dealer, for rooms where a guest left. */
+function nextActiveDealer(dealerSeat, seats) {
+  for (let step = 1; step <= 4; step += 1) {
+    const candidate = (dealerSeat + step) % 4;
+    if (seats.includes(candidate)) return candidate;
+  }
+  return dealerSeat;
+}
+
 /**
  * Apply a completed round to a four-seat money array (non-mutating).
  * winner === null means a draw (no payment).
@@ -54,15 +63,19 @@ export function settleRound({
   repeatCount = 0,
   handNumber = 0,
   totalWinds = 4,
+  activeSeats = null,
 } = {}) {
-  const seats = [0, 1, 2, 3];
-  const before = seats.map((seat) => Math.floor(Number(money[seat]) || 0));
+  const allSeats = [0, 1, 2, 3];
+  const seats = Array.isArray(activeSeats) && activeSeats.length ? activeSeats : allSeats;
+  const before = allSeats.map((seat) => Math.floor(Number(money[seat]) || 0));
   const after = [...before];
   let payout = null;
 
   if (winner !== null && winner !== undefined && after[winner] !== undefined) {
     payout = winPayout(fan, base, selfDraw);
     if (selfDraw) {
+      // Each active payer still pays half the value; only the payer set shrinks.
+      payout.total = payout.each * Math.max(0, seats.length - 1);
       for (const seat of seats) {
         if (seat === winner) continue;
         after[seat] -= payout.each;
@@ -75,7 +88,7 @@ export function settleRound({
   }
 
   const dealerWon = winner === dealerSeat;
-  const nextDealer = dealerWon ? dealerSeat : (dealerSeat + 1) % 4;
+  const nextDealer = dealerWon ? dealerSeat : nextActiveDealer(dealerSeat, seats);
   const nextRepeat = dealerWon ? repeatCount + 1 : 0;
   const nextHandNumber = dealerWon ? handNumber : handNumber + 1;
 
@@ -87,7 +100,8 @@ export function settleRound({
     windIndex: Math.floor(handNumber / 4),
   };
 
-  const over = after.some((value) => value <= 0) || nextHandNumber >= totalWinds * 4;
+  const over = seats.some((seat) => after[seat] <= 0)
+    || nextHandNumber >= totalWinds * 4;
 
   return {
     money: after, payout, log,

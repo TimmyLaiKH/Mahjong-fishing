@@ -518,6 +518,9 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
   background: rgba(0, 0, 0, 0.72);
 }
 .modal.show { display: flex; }
+/* The loading screen must be fully opaque: a refresh used to reveal the live
+   game canvas through the translucent modal backdrop. */
+#loading { background: #06384a; z-index: 100; }
 .modal-card {
   width: min(94vw, 720px);
   max-height: 90vh;

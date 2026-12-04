@@ -246,6 +246,20 @@
         check('非青龍持有王牌不加番',
           turtleHint.rawFan === 2 && turtleHint.short === 2,
           `${turtleHint.rawFan}／差 ${turtleHint.short}`);
+
+        const chowWin = mf.winningTiles({
+          isWin: true,
+          melds: [{ tile: 'm1', type: 'chow', tiles: ['m2', 'm3', 'm1'], open: true,
+            kings: [false, true, false] }],
+          concealed: ['p2', 'p1'], kings: [false, true],
+        });
+        const chowIds = chowWin.slice(0, 3).map((tile) => tile.id).join(',');
+        check('胡牌畫面的上由小到大排列', chowIds === 'm1,m2,m3', chowIds);
+        check('上排序後王牌標記跟著牌走',
+          chowWin[0].king === false && chowWin[1].king === false && chowWin[2].king === true);
+        check('胡牌畫面暗牌也由小到大',
+          chowWin[3].id === 'p1' && chowWin[3].king === true
+            && chowWin[4].id === 'p2', chowWin.slice(3).map((tile) => tile.id).join(','));
       } catch (error) {
         errors.push(String(error));
       } finally {

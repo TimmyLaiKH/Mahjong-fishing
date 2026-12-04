@@ -122,5 +122,26 @@ test('流局不扣錢但換莊', () => {
   assert.equal(r.handNumber, 1);
 });
 
+test('離席座位不參與自摸付款', () => {
+  const r = settleRound({
+    money: [2000, 2000, 0, 2000], winner: 0, fan: 5, base: 1,
+    selfDraw: true, dealerSeat: 0, totalWinds: 4, activeSeats: [0, 1, 3],
+  });
+  assert.equal(r.payout.each, 12);   // half of the 24-unit value
+  assert.equal(r.payout.total, 24);  // two active payers
+  assert.equal(r.money[2], 0);       // empty seat untouched
+  assert.equal(r.money[1], 1988);
+});
+
+test('換莊會跳過已離開的座位', () => {
+  const r = settleRound({
+    money: [2000, 2000, 0, 2000], winner: 0, discarder: 1,
+    fan: 1, base: 1, selfDraw: false, dealerSeat: 1, totalWinds: 4,
+    activeSeats: [0, 1, 3],
+  });
+  assert.equal(r.dealerSeat, 3);
+  assert.equal(r.money[2], 0);
+});
+
 console.log(`\n結果：${passed} 通過，${failed} 失敗\n`);
 process.exitCode = failed ? 1 : 0;

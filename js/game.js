@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.179';
+} from './tiles.js?v=1.4.180';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.179';
+} from './rules.js?v=1.4.180';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.179';
+} from './abilities.js?v=1.4.180';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -583,9 +583,10 @@ function applyMatchSetup(setup) {
   }
 }
 
-function bestSeats(money) {
-  const best = Math.max(...money);
-  return money.map((value, seat) => (value === best ? seat : -1)).filter((seat) => seat >= 0);
+function bestSeats(money, seats = null) {
+  const allowed = Array.isArray(seats) && seats.length ? seats : [0, 1, 2, 3];
+  const best = Math.max(...allowed.map((seat) => money[seat]));
+  return allowed.filter((seat) => money[seat] === best);
 }
 
 function scoreSeatName(seat) {
@@ -720,7 +721,7 @@ function isEmojiAiSeat(seat) {
 
 /** Floating emoji bubbles appear beside each seat's avatar on the sea. */
 function showEmojiBubble(seat, emoji) {
-  if (!ui.emojiLayer || !EMOJIS.includes(emoji) || seat < 0 || seat > 3) return;
+  if (!ui.emojiLayer || !EMOJIS.includes(emoji) || seat < 0 || seat > 3 || !isActiveSeat(seat)) return;
   const bubble = document.createElement('div');
   bubble.className = 'emoji-bubble';
   bubble.dataset.seat = String(seat);
@@ -1816,6 +1817,14 @@ function chowCombinations(discardId, handIds = concealedIds()) {
   return combinations;
 }
 
+/** Keep a 上's three tiles ascending, carrying each 王牌 flag with its tile. */
+function orderedMeldTiles(type, tiles, kings = []) {
+  if (type !== 'chow') return { tiles: [...tiles], kings: [...kings] };
+  const ordered = tiles.map((id, index) => ({ id, king: Boolean(kings[index]), index }));
+  ordered.sort((a, b) => TILE_IDS.indexOf(a.id) - TILE_IDS.indexOf(b.id) || a.index - b.index);
+  return { tiles: ordered.map((entry) => entry.id), kings: ordered.map((entry) => entry.king) };
+}
+
 function handIdsForSeat(seat) {
   if (seat === game.seat) return concealedIds();
   return (game.aiStates[seat]?.hand ?? []).map((tile) => tile.id);
@@ -2883,12 +2892,15 @@ function applyAiMeldClaim(msg) {
   const removed = takeTilesFromList(state.hand, msg.kinds ?? []);
   if (!removed) return;
   state.hand = state.hand.filter((tile) => !removed.includes(tile));
+  const ordered = orderedMeldTiles(msg.type,
+    [...removed.map((tile) => tile.id), msg.tileId],
+    [...removed.map((tile) => Boolean(tile.king)), Boolean(msg.king)]);
   const meld = {
     tile: msg.tileId,
     type: msg.type,
-    tiles: [...removed.map((tile) => tile.id), msg.tileId],
-    // 1.4.174: 王牌 flags survive the AI's 碰／上／明槓.
-    kings: [...removed.map((tile) => Boolean(tile.king)), Boolean(msg.king)],
+    tiles: ordered.tiles,
+    // 1.4.174/180: 王牌 flags stay aligned after a 上 is sorted.
+    kings: ordered.kings,
     open: true,
     sourceKey: msg.sourceKey ?? null,
     sourceSeat: msg.type === 'kong' ? (msg.discarderSeat ?? null) : null,
@@ -3035,12 +3047,15 @@ function declareOpenMeld(type, discardId, handKinds,
   const removed = takeHandTiles(handKinds);
   if (!removed) return;
   game.hand = game.hand.filter((tile) => !removed.includes(tile));
+  const ordered = orderedMeldTiles(type,
+    [...removed.map((tile) => tile.id), discardId],
+    [...removed.map((tile) => Boolean(tile.king)), Boolean(claimedKing)]);
   const meld = {
     tile: discardId,
     type,
-    tiles: [...removed.map((tile) => tile.id), discardId],
-    // 1.4.174: 王牌 flags survive 碰／上／明槓.
-    kings: [...removed.map((tile) => Boolean(tile.king)), Boolean(claimedKing)],
+    tiles: ordered.tiles,
+    // 1.4.174/180: 王牌 flags survive 碰／上／明槓 and stay aligned after sorting.
+    kings: ordered.kings,
     open: true,
     sourceKey: type === 'kong' ? sourceKey : null,
     sourceSeat: type === 'kong' ? sourceSeat : null,
@@ -3136,13 +3151,14 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     repeatCount: match.repeatCount,
     handNumber: match.handNumber,
     totalWinds: match.winds,
+    activeSeats: activeSeatIndices(),
   });
   // A dealer win on the final scheduled hand only ends the match when that
   // dealer is already among the highest purses after settlement. Otherwise the
   // normal 連莊 applies and play continues until the dealer does lead.
   if (match.handNumber >= match.winds * 4 - 1
     && winner === match.dealerSeat
-    && bestSeats(settled.money).includes(match.dealerSeat)) {
+    && bestSeats(settled.money, activeSeatIndices()).includes(match.dealerSeat)) {
     const nextDealer = (match.dealerSeat + 1) % 4;
     settled.dealerSeat = nextDealer;
     settled.repeatCount = 0;
@@ -3154,7 +3170,8 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     settled.log.repeatCount = 0;
     settled.log.windIndex = Math.floor(match.handNumber / 4);
   }
-  const characters = [0, 1, 2, 3].map((seat) => abilityIdFor(characterForSeat(seat)));
+  const characters = [0, 1, 2, 3].map((seat) => (isActiveSeat(seat)
+    ? abilityIdFor(characterForSeat(seat)) : null));
   const earnPct = 0.10 + Math.random() * 0.40;
   const losePct = 0.10 + Math.random() * 0.40;
   const catStreakPct = 0.20 + Math.random() * 0.80;
@@ -3195,7 +3212,7 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   match.history.push(settled.log);
   match.lastPayout = settled.log;
   match.over = settled.over;
-  match.winner = settled.over ? bestSeats(settled.money) : null;
+  match.winner = settled.over ? bestSeats(settled.money, activeSeatIndices()) : null;
   emitAiReactions({
     winner, discarder, fan: result?.totalFan ?? 0, draw: winner === null,
   });
@@ -3230,7 +3247,7 @@ function payoutSummary(log = game.match?.lastPayout) {
 function matchEndMessage() {
   const match = game.match;
   if (!match?.over) return '';
-  const winners = bestSeats(match.money);
+  const winners = bestSeats(match.money, activeSeatIndices());
   const names = winners
     .map((seat) => scoreSeatName(seat).replace(/\s*\(AI\)\s*$/, ''))
     .join('、');
@@ -3758,19 +3775,23 @@ function endDrawGame() {
 function winningTiles(result) {
   const concealed = result.concealed ?? [];
   const kings = result.kings ?? [];
+  const concealedDisplay = concealed
+    .map((id, i) => ({ id, king: Boolean(kings[i]), index: i }))
+    .sort((a, b) => TILE_IDS.indexOf(a.id) - TILE_IDS.indexOf(b.id) || a.index - b.index);
   return [
-    ...result.melds.flatMap((meld) => {
+    ...(result.melds ?? []).flatMap((meld) => {
       const concealedKong = isConcealedKong(meld);
-      return meld.tiles.map((id, index) => ({
+      const ordered = orderedMeldTiles(meld.type, meld.tiles ?? [], meld.kings ?? []);
+      return ordered.tiles.map((id, index) => ({
         id,
         faceDown: concealedKong && (index === 0 || index === 3),
-        king: Boolean(meld.kings?.[index]),
+        king: Boolean(ordered.kings[index]),
       }));
     }),
-    ...concealed.map((id, i) => ({
-      id,
+    ...concealedDisplay.map((entry) => ({
+      id: entry.id,
       faceDown: false,
-      king: Boolean(kings[i]),
+      king: entry.king,
     })),
   ];
 }
@@ -3976,7 +3997,7 @@ function refreshMultiBots() {
 
 // --- Character active abilities (host-authoritative) -----------------------
 function abilitySeats(seat) {
-  return [0, 1, 2, 3].filter((s) => s !== seat);
+  return activeSeatIndices().filter((s) => s !== seat);
 }
 
 /** Caster sees a confirmation; every opponent sees who inked them. */
@@ -4994,12 +5015,15 @@ function declareOpenMeldMulti(type, discardId, kinds, sourceKey = null,
   const removed = takeHandTiles(kinds);
   if (!removed) return;
   game.hand = game.hand.filter((tile) => !removed.includes(tile));
+  const ordered = orderedMeldTiles(type,
+    [...removed.map((tile) => tile.id), discardId],
+    [...removed.map((tile) => Boolean(tile.king)), Boolean(king)]);
   const meld = {
     tile: discardId,
     type,
-    tiles: [...removed.map((tile) => tile.id), discardId],
-    // 1.4.174: 王牌 flags survive 碰／上／明槓.
-    kings: [...removed.map((tile) => Boolean(tile.king)), Boolean(king)],
+    tiles: ordered.tiles,
+    // 1.4.174/180: 王牌 flags stay aligned after a 上 is sorted.
+    kings: ordered.kings,
     open: true,
     sourceKey: type === 'kong' ? sourceKey : null,
     sourceSeat: type === 'kong' ? sourceSeat : null,
@@ -5069,12 +5093,14 @@ function handleClaim(msg) {
   // settle the same tile after it.
   if (releaseAfter) releaseClaimPriority(sourceKey, { replay: false });
   const tileId = msg.tileId ?? box?.tileId ?? kong?.tileId;
+  const ordered = orderedMeldTiles(msg.type, [...(msg.kinds ?? []), tileId],
+    [...(msg.kings ?? []), Boolean(msg.king)]);
   const meld = ['win', 'rob'].includes(msg.type) ? null : {
     tile: tileId,
     type: msg.type,
-    tiles: [...(msg.kinds ?? []), tileId],
-    // 1.4.174: the claimer reports which tiles were 王牌; the host cannot know.
-    kings: [...(msg.kings ?? []), Boolean(msg.king)],
+    tiles: ordered.tiles,
+    // 1.4.174/180: claimer-reported 王牌 flags stay aligned after sorting.
+    kings: ordered.kings,
     open: true,
     sourceKey,
   };
@@ -5166,6 +5192,29 @@ function winnerName(seat) {
 
 function humanSeats() {
   return game.players.filter((player) => player && !player.isBot && !player.isEmpty).map((player) => player.seat);
+}
+
+/** Seats still occupied by a human or an AI; empty seats after a guest exit
+ *  are skipped in payouts, wind rotation, targeting and every seat-based UI. */
+function activeSeatIndices() {
+  return [0, 1, 2, 3].filter((seat) => {
+    const player = game.players.find((item) => item?.seat === seat);
+    return Boolean(player) && !player.isEmpty;
+  });
+}
+
+function isActiveSeat(seat) {
+  return activeSeatIndices().includes(Number(seat));
+}
+
+function nextActiveSeat(seat) {
+  const active = activeSeatIndices();
+  if (!active.length) return seat;
+  for (let step = 1; step <= 4; step += 1) {
+    const candidate = (seat + step) % 4;
+    if (active.includes(candidate)) return candidate;
+  }
+  return active[0];
 }
 
 /** Shared terminal overlay for solo and 聯機 hands. Solo advances with one
@@ -5283,6 +5332,7 @@ function reopenMultiRoomSettings() {
   game.rematchMessage = '';
   game.rematchNewMatch = false;
   game.aiStates = {};
+  game.pendingMultiStart = null;
   ui.overlay.classList.remove('show');
   for (const id of ['helpPanel', 'settingsPanel', 'scorePanel']) closeModal(id);
   game.state = S.LOADING;
@@ -5290,6 +5340,7 @@ function reopenMultiRoomSettings() {
   setWaitingRoom(true);
   openModal('roomScreen');
   setRoomMessage('房主正在重新設定房間，完成後請按「開始遊戲」。');
+  if (game.match) game.match.active = false;
   game.roomSettings = { ...game.roomSettings, ...game.matchSetup };
   renderRoom();
   updateSettingsUI();
@@ -5613,6 +5664,39 @@ function showHostLeft() {
   speakCantonese('房主已離開，請重新開房間');
 }
 
+/** A departing guest leaves an empty seat. The remaining players keep the
+ *  same hand; an empty seat never wins, pays, appears in a row or takes a turn. */
+function removeGuestSeat(player) {
+  if (!player || player.seat === 0) return;
+  const seat = player.seat;
+  if (game.restartActive && game.restartRequired.includes(seat)) cancelRestartVote();
+  game.players[seat] = makeEmptyPlayer(seat);
+  delete game.aiStates[seat];
+  delete game.seatMelds[seat];
+  delete game.seatFlowers[seat];
+  delete game.seatFlowerKings[seat];
+  delete game.inkUntil[seat];
+  delete game.frozenUntil[seat];
+  delete game.hookPeers[seat];
+  game.claimBoxes = game.claimBoxes.filter((box) => box.seat !== seat);
+  game.pendingAiClaims = game.pendingAiClaims.filter((claim) => claim.seat !== seat);
+  for (const [sourceKey, state] of game.claimPriorities) {
+    state.candidates?.delete(seat);
+    state.queued = state.queued.filter((entry) => entry.seat !== seat);
+    if (!state.candidates?.size && !state.queued.length) game.claimPriorities.delete(sourceKey);
+  }
+  for (const [sourceKey, kong] of game.pendingKongs) {
+    if (kong.seat === seat) game.pendingKongs.delete(sourceKey);
+  }
+  net.broadcast({ t: 'players', players: game.players });
+  refreshMultiBots();
+  renderRoom();
+  renderMeldsPanel();
+  renderClaimBoxes();
+  refreshRematchParticipants();
+  updateHUD();
+}
+
 function leaveMultiRoom() {
   if (game.mode !== 'multi') return;
   notifyOthersOnExit();
@@ -5631,6 +5715,11 @@ function leaveRoom() {
 function wireNetEvents() {
   net.on('guestOpen', (msg, conn) => {
     if (!net.isHost || game.mode !== 'multi') return;
+    // Once the match has begun the seat map, hands and wind order are fixed.
+    if (game.match?.active || game.pendingMultiStart) {
+      conn.send({ t: 'started' });
+      return;
+    }
     // Take a genuinely empty seat first; only replace an AI when the room has
     // no empty seats. Four human seats cannot accept another connection.
     const seat = [1, 2, 3].find((value) => game.players[value]?.isEmpty)
@@ -5731,10 +5820,12 @@ function wireNetEvents() {
     game.rematchMessage = '';
     game.rematchNewMatch = false;
     game.aiStates = {};
+    game.pendingMultiStart = null;
     game.state = S.LOADING;
     setMultiUIVisibility(false);
     game.roomSettings = { ...msg.settings };
     applyMatchSetup(normalizeMatchSetup(msg.settings));
+    if (game.match) game.match.active = false;
     setWaitingRoom(true);
     openModal('roomScreen');
     setRoomMessage('房主正在重新設定房間，完成後請按「開始遊戲」。');
@@ -5747,6 +5838,7 @@ function wireNetEvents() {
   });
 
   net.on('full', () => rejectJoin('房間已滿', '房間已滿，請換一個房間。'));
+  net.on('started', () => rejectJoin('遊戲已開始', '遊戲已開始，無法加入房間。'));
 
   net.on('discard', (msg) => {
     if (net.isHost) {
@@ -6028,20 +6120,6 @@ function wireNetEvents() {
     ui.overlay.classList.remove('show');
   });
 
-  function fillSeatWithBot(player) {
-    if (!player || player.seat === 0) return;
-    if (game.restartActive && game.restartRequired.includes(player.seat)) cancelRestartVote();
-    player.isBot = true;
-    player.playerId = null;
-    player.name = BOT_NAMES[player.seat - 1] ?? `好友${player.seat}`;
-    player.character = randomCharacterId();
-    net.broadcast({ t: 'players', players: game.players });
-    refreshMultiBots();
-    renderRoom();
-    renderMeldsPanel();
-    refreshRematchParticipants();
-  }
-
   net.on('leave', (msg, conn) => {
     if (!net.isHost) return;
     const name = typeof msg.name === 'string' && msg.name.trim()
@@ -6049,7 +6127,7 @@ function wireNetEvents() {
     const text = `${name} 已離開房間。`;
     announceNotice(text);
     net.broadcast({ t: 'notice', message: text }, conn?.peer);
-    fillSeatWithBot(game.players.find((item) => item.seat === msg.seat));
+    removeGuestSeat(game.players.find((item) => item.seat === msg.seat));
   });
 
   net.on('notice', (msg) => {
@@ -6065,7 +6143,7 @@ function wireNetEvents() {
     const text = `${leaving.name || seatLabel(leaving.seat)} 已離開房間。`;
     announceNotice(text);
     net.broadcast({ t: 'notice', message: text });
-    fillSeatWithBot(leaving);
+    removeGuestSeat(leaving);
   });
 
   net.on('hostClose', showHostLeft);
@@ -6187,10 +6265,10 @@ function renderMeldsPanel() {
   if (!visible || !ui.meldRows) return;
   ui.meldRows.innerHTML = '';
   for (let seat = 0; seat < 4; seat += 1) {
-    // 自己的花牌與副露已在 HUD 另行顯示，這裡只列其他三家。
-    if (seat === game.seat) continue;
-    const player = game.players.find((item) => item?.seat === seat)
-      ?? makeBotPlayer(seat);
+    // 自己的花牌與副露已在 HUD 另行顯示；已離開的訪客完全不出現。
+    if (seat === game.seat || !isActiveSeat(seat)) continue;
+    const player = game.players.find((item) => item?.seat === seat);
+    if (!player) continue;
     const row = document.createElement('div');
     row.className = 'meld-row';
     // ICON · ID · current 門風, in that order, for every opponent.
@@ -6238,11 +6316,12 @@ function renderMeldsPanel() {
       const set = document.createElement('div');
       set.className = 'kong-set';
       const concealed = isConcealedKong(meld);
-      meld.tiles.forEach((id, index) => {
+      const ordered = orderedMeldTiles(meld.type, meld.tiles ?? [], meld.kings ?? []);
+      ordered.tiles.forEach((id, index) => {
         set.appendChild(createTileElement(id, {
           images: game.images,
           faceDown: concealed && (index === 0 || index === 3),
-          king: Boolean(meld.kings?.[index]),
+          king: Boolean(ordered.kings[index]),
         }));
       });
       row.appendChild(set);
@@ -6773,7 +6852,7 @@ function renderGhostRods() {
   }
   for (const [seat, hook] of Object.entries(game.hookPeers)) {
     const value = Number(seat);
-    if (value === game.seat || game.aiStates[value]) continue;
+    if (value === game.seat || game.aiStates[value] || !isActiveSeat(value)) continue;
     drawGhostRod(value, { hookX: hook.renderX * view.width, hookY: hook.renderY }, hook.phase,
       hook.caught, seatLabel(value), Boolean(hook.caughtKing));
   }
@@ -7202,6 +7281,7 @@ function renderStandings(container, log = null) {
   }
   const rows = match.money
     .map((value, seat) => ({ value, seat }))
+    .filter(({ seat }) => isActiveSeat(seat))
     .sort((a, b) => b.value - a.value);
   rows.forEach(({ value, seat }, index) => {
     const row = document.createElement('div');
@@ -7267,7 +7347,9 @@ function updateScoreUI() {
   renderStandings(ui.scoreStandings);
   if (ui.scoreHistory) {
     ui.scoreHistory.innerHTML = '';
-    const history = [...(game.match?.history ?? [])].reverse();
+    const history = [...(game.match?.history ?? [])].reverse()
+      .filter((log) => [log.winner, log.discarder].every((seat) => seat === null
+        || seat === undefined || isActiveSeat(seat)));
     if (!history.length) {
       ui.scoreHistory.innerHTML = '<div class="score-empty">尚無派彩紀錄。</div>';
     } else {
@@ -7850,11 +7932,12 @@ function renderMelds() {
     const concealed = isConcealedKong(meld);
     const set = document.createElement('div');
     set.className = 'kong-set';
-    meld.tiles.forEach((id, index) => {
+    const ordered = orderedMeldTiles(meld.type, meld.tiles ?? [], meld.kings ?? []);
+    ordered.tiles.forEach((id, index) => {
       set.appendChild(createTileElement(id, {
         images: game.images,
         faceDown: concealed && (index === 0 || index === 3),
-        king: Boolean(meld.kings?.[index]),
+        king: Boolean(ordered.kings[index]),
       }));
     });
     ui.exposedKongs.appendChild(set);
@@ -8646,13 +8729,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.179';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.180';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.179';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.180';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8698,6 +8781,7 @@ if (new URLSearchParams(location.search).has('test')) {
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
     applyPassiveBonus, applyKingBonus, applyAbilityMoney, attachKingTiles, flowerWinForSeat,
+    orderedMeldTiles, activeSeatIndices, isActiveSeat, removeGuestSeat,
     syncInkOverlay, isInkedGhostForSquid, newTile, rollKingTile, kingCountForSeat, flowerKingsForSeat,
     dealTiles, handEndTiles, winningTiles, compactWinResult, showOverlay, formatWinBreakdown,
     aiTick, createAiState, resetAiRod, publishDiscard, scheduleAiClaims, bestAiClaim,
