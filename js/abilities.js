@@ -15,15 +15,15 @@ export const WILDCARD_ID = 'WILD';
 
 /** id -> ability definition. CD values in seconds (host-authoritative). */
 export const ABILITY_DEFS = Object.freeze({
-  'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%' },
-  squid: { id: 'squid', kind: 'active', cdSeconds: 45, desc: '潑墨遮擋對手視野 5 秒' },
+  'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 ×2' },
+  squid: { id: 'squid', kind: 'active', cdSeconds: 40, desc: '潑墨遮擋所有對手視野 5 秒' },
   giraffe: { id: 'giraffe', kind: 'active', cdSeconds: 20, desc: '偷看指定對手手牌' },
   sparrow: { id: 'sparrow', kind: 'passive', desc: '開局多一張百搭牌' },
   bee: { id: 'bee', kind: 'passive', desc: '每 2 張花 +1 番' },
-  monkey: { id: 'monkey', kind: 'active', cdSeconds: 120, desc: '隨機偷對手 1/20 資金' },
-  phoenix: { id: 'phoenix', kind: 'passive', desc: '破產時 $1 復活，之後下一次胡牌收益 ×2' },
+  monkey: { id: 'monkey', kind: 'active', cdSeconds: 120, desc: '偷一個隨機對手 1/20 資金' },
+  phoenix: { id: 'phoenix', kind: 'passive', desc: '破產時以$1 復活，之後下一次胡牌收益 ×2' },
   dragon: { id: 'dragon', kind: 'passive', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' },
-  turtle: { id: 'turtle', kind: 'passive', desc: '輸錢 -10~50%' },
+  turtle: { id: 'turtle', kind: 'passive', desc: '開局資金 +20%，輸錢 -10~50%' },
   'panda-raft': { id: 'panda-raft', kind: 'passive', desc: '每 3 張索子 +1 番' },
   penguin: { id: 'penguin', kind: 'active', cdSeconds: 20, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' },
   pig: { id: 'pig', kind: 'passive', desc: '每局結算後資金 +10% 利息' },
@@ -58,9 +58,10 @@ export function startCooldown(cooldowns, id, now) {
  * function never generates randomness, so repeated calls with identical input
  * are identical — a hard requirement for multiplayer settlement idempotency.
  * `doublePending[seat]` is the 朱雀 flag for "next win payout ×2" after a revive.
+ * `catStreak[seat]` is true when this win is 招財貓's 2nd+ consecutive win.
  */
 export function applyAbilityMoney({
-  before, settledMoney, characters, revived, doublePending, earnPct, losePct,
+  before, settledMoney, characters, revived, doublePending, catStreak, earnPct, losePct,
 }) {
   const money = [];
   const changes = [];
@@ -72,6 +73,8 @@ export function applyAbilityMoney({
     const id = characters?.[seat];
     if (delta > 0 && id === 'cat-boat') {
       delta = Math.round(delta * (1 + (earnPct?.[seat] ?? 0)));
+      // 連勝 from the second win onwards doubles the already boosted payout.
+      if (catStreak?.[seat]) delta = Math.round(delta * 2);
     }
     // 朱雀 spend the revive reward on the first winning round only.
     if (delta > 0 && id === 'phoenix' && nextDoublePending[seat]) {

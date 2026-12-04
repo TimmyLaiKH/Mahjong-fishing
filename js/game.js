@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.177';
+} from './tiles.js?v=1.4.178';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,7 +14,7 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.177';
+} from './rules.js?v=1.4.178';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
@@ -94,18 +94,18 @@ const CHARACTER_ASSET_VERSION = '1.4.171';
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
 const CHARACTERS = [
-  { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%' } },
+  { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 ×2' } },
   { id: 'bee', name: '蜜蜂', kind: 'fly' , ability: { kind: 'passive', id: 'bee', desc: '每 2 張花 +1 番' } },
   { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' } },
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 20, desc: '偷看指定對手手牌' } },
-  { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 120, desc: '隨機偷對手 1/20 資金' } },
+  { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 120, desc: '偷一個隨機對手 1/20 資金' } },
   { id: 'panda-raft', name: '熊貓', kind: 'boat' , ability: { kind: 'passive', id: 'panda-raft', desc: '每 3 張索子 +1 番' } },
-  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 20, desc: '冰凍一張牌 8 秒' } },
-  { id: 'phoenix', name: '朱雀', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時 $1 復活，之後下一次胡牌收益 ×2' } },
+  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 20, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' } },
+  { id: 'phoenix', name: '朱雀', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時以$1 復活，之後下一次胡牌收益 ×2' } },
   { id: 'pig-boat', name: '小豬', kind: 'boat' , ability: { kind: 'passive', id: 'pig', desc: '每局結算後資金 +10% 利息' } },
   { id: 'sparrow', name: '麻雀', kind: 'fly' , ability: { kind: 'passive', id: 'sparrow', desc: '開局多一張百搭牌' } },
-  { id: 'squid', name: '墨魚', kind: 'boat' , ability: { kind: 'active', id: 'squid', cdSeconds: 45, desc: '潑墨遮擋對手視野 5 秒' } },
-  { id: 'turtle', name: '玄武', kind: 'boat' , ability: { kind: 'passive', id: 'turtle', desc: '輸錢 -10~50%' } },
+  { id: 'squid', name: '墨魚', kind: 'boat' , ability: { kind: 'active', id: 'squid', cdSeconds: 40, desc: '潑墨遮擋所有對手視野 5 秒' } },
+  { id: 'turtle', name: '玄武', kind: 'boat' , ability: { kind: 'passive', id: 'turtle', desc: '開局資金 +20%，輸錢 -10~50%' } },
 ];
 const DEFAULT_CHARACTER = 'cat-boat';
 const characterImages = {};
@@ -313,6 +313,7 @@ const game = {
   pendingSelfWin: null,     // { result, kongTile, onDecline } — inline 胡牌／過 prompt
   declinedFlowerWin: false,
   abilityState: {},
+  winStreak: [0, 0, 0, 0],   // consecutive wins per seat, for 招財貓 連勝
   seenAbilityActions: new Set(),
   pendingPeek: null,        // { seat, target, tiles, melds, until } — giraffe result
   peekKey: null,            // signature of the rendered peek card
@@ -500,7 +501,9 @@ function resetMatch(setup = game.matchSetup, dealerSeat = null) {
     over: false,
     winner: null,
     active: false,
+    startingGoldApplied: false,
   };
+  game.winStreak = [0, 0, 0, 0];
   for (let seat = 0; seat < 4; seat += 1) {
     game.abilityState[seat] = {
       cooldowns: { squid: 0, giraffe: 0, monkey: 0, penguin: 0 },
@@ -1239,6 +1242,17 @@ function startGame({ keepTurn = false, preset = null } = {}) {
         character: game.players.find((p) => p.seat === index + 1)?.character ?? randomCharacterId(),
       })),
     ];
+  }
+  // 1.4.178: 玄武 starts a FRESH match with 20% more gold, in addition to its
+  // existing 輸錢 -10~50% reduction. Apply only once, after seats are final.
+  if (game.match && !game.match.startingGoldApplied
+      && game.match.handNumber === 0 && game.match.history.length === 0) {
+    for (const player of game.players) {
+      if (player && !player.isEmpty && abilityIdFor(player.character) === 'turtle') {
+        game.match.money[player.seat] = Math.round(game.match.money[player.seat] * 1.2);
+      }
+    }
+    game.match.startingGoldApplied = true;
   }
   // Uids must be allocated before dealing so AI hands and discards never reuse
   // a human tile's uid (claim ids and click handlers depend on uniqueness).
@@ -3105,6 +3119,12 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   const roundKey = `${match.handNumber}:${match.repeatCount}:${match.dealerSeat}`;
   if (match.lastPayout?.roundKey === roundKey) return match.lastPayout;
   const beforeMoney = [...match.money];
+  // 招財貓 連勝: the second and later consecutive win doubles its payout.
+  const winStreak = Array.isArray(game.winStreak) ? [...game.winStreak] : [0, 0, 0, 0];
+  for (let seat = 0; seat < 4; seat += 1) {
+    winStreak[seat] = winner === seat ? winStreak[seat] + 1 : 0;
+  }
+  game.winStreak = winStreak;
   const settled = settleRound({
     money: match.money,
     winner,
@@ -3143,6 +3163,7 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     characters,
     revived: [0, 1, 2, 3].map((seat) => Boolean(game.abilityState[seat]?.phoenixRevived)),
     doublePending: [0, 1, 2, 3].map((seat) => Boolean(game.abilityState[seat]?.phoenixDoublePending)),
+    catStreak: winStreak.map((count) => count >= 2),
     earnPct,
     losePct,
   });
@@ -3150,6 +3171,7 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   settled.log.abilities = {
     ...applied.changes, earnPct, losePct,
     revived: applied.revived, doublePending: applied.doublePending,
+    winStreak,
   };
   for (let seat = 0; seat < 4; seat += 1) {
     abilityStateFor(seat).phoenixDoublePending = Boolean(applied.doublePending?.[seat]);
@@ -6615,6 +6637,23 @@ function drawFish() {
   }
 }
 
+/** 墨魚自己看到被潑墨的對手：在透明幽靈上疊跟著心跳縮放的潑墨圖。 */
+function isInkedGhostForSquid(seat) {
+  return abilityIdFor(characterForSeat(game.seat)) === 'squid'
+    && (game.inkUntil?.[seat] ?? 0) > nowSec();
+}
+
+function drawInkOnGhost(baseX, handleY, ghostW, ghostH) {
+  if (!inkSplashImage?.complete || !inkSplashImage.naturalWidth) return;
+  const pulse = 0.9 + 0.16 * Math.sin(performance.now() / 1000 * Math.PI * 2 / 1.2);
+  const w = ghostW * 1.5 * pulse;
+  const h = ghostH * 1.7 * pulse;
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  ctx.drawImage(inkSplashImage, baseX - w / 2, handleY - h / 2, w, h);
+  ctx.restore();
+}
+
 function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caughtKing = false) {
   // Opponents ride the same cat-on-boat and hold the same rod as the player,
   // drawn transparent. Their boat rides the seat's own host-clock drift, so
@@ -6671,6 +6710,7 @@ function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caug
     const cw = 150;
     const ch = cw * ghostCharacter.naturalHeight / ghostCharacter.naturalWidth;
     ctx.drawImage(ghostCharacter, baseX - cw / 2, handleY - ch / 2, cw, ch);
+    if (isInkedGhostForSquid(seat)) drawInkOnGhost(baseX, handleY, cw, ch);
   }
   ctx.font = '56px sans-serif';
   ctx.textAlign = 'center';
@@ -8604,13 +8644,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.177';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.178';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.177';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.178';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8655,8 +8695,8 @@ if (new URLSearchParams(location.search).has('test')) {
     updateClaimTimer, maxHookLength, swingLimit, spawnFish,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
-    applyPassiveBonus, applyKingBonus, attachKingTiles, flowerWinForSeat,
-    syncInkOverlay, newTile, rollKingTile, kingCountForSeat, flowerKingsForSeat,
+    applyPassiveBonus, applyKingBonus, applyAbilityMoney, attachKingTiles, flowerWinForSeat,
+    syncInkOverlay, isInkedGhostForSquid, newTile, rollKingTile, kingCountForSeat, flowerKingsForSeat,
     dealTiles, handEndTiles, winningTiles, compactWinResult, showOverlay, formatWinBreakdown,
     aiTick, createAiState, resetAiRod, publishDiscard, scheduleAiClaims, bestAiClaim,
     canDeclareClaim, canDeclareMeld, handReadyForClaim, claimFromBox, passClaimBox, handleClaim, aiClaimStillValid,

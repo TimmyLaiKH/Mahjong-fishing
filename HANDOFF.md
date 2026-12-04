@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-05 · 版本 **1.4.177** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-05 · 版本 **1.4.178** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,14 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.177**：技能與牌型數值調整——朱雀改為破產 $1 復活後**下一次胡牌收益 ×2**
+- 目前版本 **1.4.178**：潑墨圖在 5 秒內反覆放大縮小（CSS `ink-pulse` 1.2 秒）；
+  墨魚自己畫面會在被潑墨的對手透明幽靈上疊潑墨圖（`isInkedGhostForSquid()`），
+  對手仍是全螢幕 `#inkOverlay`。招財貓保留 +10~50% 胡牌收益，連勝第 2 場起收益 ×2
+  （`game.winStreak`）；玄武保留輸錢 -10~50%，並額外開局資金 +20%（`startingGoldApplied`
+  防止每局重複加）。技能說明同步更新；墨魚 CD 改 **40 秒**。
+  驗證：`abilities` 16/0、`custom-patterns` 10/0、`hkma-ui` 10/0、`browser-abilities-all` 26/0、
+  `browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 28/0。
+- 1.4.177：技能與牌型數值調整——朱雀改為破產 $1 復活後**下一次胡牌收益 ×2**
   （`phoenixDoublePending` 用完即清）；小豬利息改 **10%**，並維持在當局輸贏結算**之後**才計入；
   CD 改為企鵝 20 秒、長頸鹿 20 秒、墨魚 45 秒、猴子 120 秒。
   「萬眾一心」明確涵蓋 14～18 張全同牌胡牌；三個自訂牌型說明移除「（原十三番改十番）」。
@@ -97,7 +104,7 @@ cd /home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table
 NODE=/home/timmy/.local/node/bin/node
 $NODE --check js/rules.js && $NODE --check js/payout.js && \
 $NODE --check js/game.js && $NODE --check js/net.js
-$NODE tests/abilities.test.mjs     # 15 通過，0 失敗
+$NODE tests/abilities.test.mjs     # 16 通過，0 失敗
 $NODE tests/hkma-ui.test.mjs       # 10 通過，0 失敗
 $NODE tests/custom-patterns.test.mjs # 10 通過，0 失敗
 $NODE tests/rules.test.mjs         # 64 通過，0 失敗

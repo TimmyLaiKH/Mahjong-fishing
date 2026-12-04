@@ -86,7 +86,7 @@
           ids.every((id) => mf.CHARACTERS.find((c) => c.id === id)?.ability.id === expected[id]),
           mf.CHARACTERS.filter((c) => c.ability.id !== expected[c.id]).map((c) => c.id).join(', ') || '全部正確');
 
-        // 1. 墨魚：三名對手被潑墨 5 秒，施術者不受影響，CD 45 秒。
+        // 1. 墨魚：三名對手被潑墨 5 秒，施術者不受影響，CD 40 秒。
         fresh('squid');
         const t0 = nowSec();
         mf.requestAbility('squid');
@@ -95,7 +95,9 @@
           [1, 2, 3].every((s) => ink[s] - t0 > 4.5 && ink[s] - t0 <= 5.1),
           JSON.stringify({ 1: (ink[1] - t0).toFixed(2), 2: (ink[2] - t0).toFixed(2), 3: (ink[3] - t0).toFixed(2) }));
         check('墨魚：施術者自己沒被遮擋', !(ink[0] > t0));
-        check('墨魚：冷卻 45 秒', mf.game.abilityState[0].cooldowns.squid - nowSec() > 44,
+        check('墨魚：施術者看到對手幽靈被潑墨',
+          mf.isInkedGhostForSquid(1) === true && mf.isInkedGhostForSquid(0) === false);
+        check('墨魚：冷卻 40 秒', mf.game.abilityState[0].cooldowns.squid - nowSec() > 39,
           String((mf.game.abilityState[0].cooldowns.squid - nowSec()).toFixed(1)));
         const overlay = doc.getElementById('inkOverlay');
         mf.game.seat = 1;
@@ -175,6 +177,26 @@
         check('麻雀：開局多一張百搭牌', mf.game.hand.some((tile) => tile.id === 'WILD'),
           `${mf.game.hand.length} 張手牌`);
         check('麻雀：百搭座位記錄正確', mf.game.wildcardSeat === 0, String(mf.game.wildcardSeat));
+
+        // 6b. 玄武：開局資金 +20%，但仍保留原本的輸錢減免。
+        mf.game.players[0].character = 'turtle';
+        mf.game.playerCharacter = 'turtle';
+        mf.game.match = null;
+        mf.game.matchSetup = {
+          startingMoney: 128, winds: 1, base: 1, minFan: 0,
+          fanCapTen: true, customPatterns: false,
+        };
+        mf.startGame();
+        check('玄武：開局資金比別人多 20%',
+          mf.game.match.money[0] === 154 && mf.game.match.money[1] === 128,
+          JSON.stringify(mf.game.match.money));
+        const turtleLoss = mf.applyAbilityMoney({
+          before: [100, 100, 100, 100], settledMoney: [80, 100, 100, 100],
+          characters: ['turtle', 'turtle', 'turtle', 'turtle'],
+          revived: [false, false, false, false],
+          earnPct: [0, 0, 0, 0], losePct: [0.5, 0, 0, 0],
+        });
+        check('玄武：輸錢減免仍在', turtleLoss.money[0] === 90, String(turtleLoss.money[0]));
 
         // 7. 蜜蜂／熊貓：花與索子的番數加成，其他角色不受影響。
         const bee = mf.applyPassiveBonus({ totalFan: 3 }, 'bee', 6, 0);

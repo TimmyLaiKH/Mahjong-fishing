@@ -23,9 +23,14 @@ test('ABILITY_DEFS has all 12 characters with correct kinds', () => {
     'phoenix', 'dragon', 'turtle', 'panda-raft', 'penguin', 'pig'];
   for (const id of ids) assert.ok(ABILITY_DEFS[id], `missing ${id}`);
   assert.equal(ABILITY_DEFS.monkey.cdSeconds, 120);
-  assert.equal(ABILITY_DEFS.squid.cdSeconds, 45);
+  assert.equal(ABILITY_DEFS.squid.cdSeconds, 40);
   assert.equal(ABILITY_DEFS.penguin.cdSeconds, 20);
   assert.equal(ABILITY_DEFS.giraffe.cdSeconds, 20);
+  assert.equal(ABILITY_DEFS.monkey.desc, '偷一個隨機對手 1/20 資金');
+  assert.equal(ABILITY_DEFS.phoenix.desc, '破產時以$1 復活，之後下一次胡牌收益 ×2');
+  assert.equal(ABILITY_DEFS.squid.desc, '潑墨遮擋所有對手視野 5 秒');
+  assert.match(ABILITY_DEFS.penguin.desc, /只有施術企鵝能鉤/);
+  assert.match(ABILITY_DEFS.turtle.desc, /開局資金 \+20%.*輸錢 -10~50%/);
 });
 
 test('characterAbility returns def', () => {
@@ -56,6 +61,19 @@ test('applyAbilityMoney cat positive delta uses earnPct', () => {
     earnPct: [0.3, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
   assert.equal(r.money[0], 33); // 20 + round(10 * 1.3)
+});
+
+test('applyAbilityMoney cat doubles payout from the second consecutive win', () => {
+  const base = {
+    before: [20, 20, 20, 20], settledMoney: [30, 20, 20, 20],
+    characters: ['cat-boat', 'turtle', 'turtle', 'turtle'],
+    revived: [false, false, false, false],
+    earnPct: [0.5, 0, 0, 0], losePct: [0, 0, 0, 0],
+  };
+  const first = applyAbilityMoney({ ...base, catStreak: [false, false, false, false] });
+  assert.equal(first.money[0], 35); // 20 + round(10 * 1.5)
+  const streak = applyAbilityMoney({ ...base, catStreak: [true, false, false, false] });
+  assert.equal(streak.money[0], 50); // 20 + round(10 * 1.5) * 2
 });
 
 test('applyAbilityMoney turtle negative delta uses losePct', () => {
@@ -146,6 +164,7 @@ test('applyAbilityMoney is deterministic for identical input', () => {
     characters: ['cat-boat', 'turtle', 'phoenix', 'pig'],
     revived: [false, false, true, false],
     doublePending: [false, false, true, false],
+    catStreak: [false, false, false, false],
     earnPct: [0.3, 0, 0, 0], losePct: [0, 0.2, 0, 0],
   };
   const a = applyAbilityMoney(input);

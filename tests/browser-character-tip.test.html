@@ -132,7 +132,7 @@
         const cdBadges = [...help.querySelectorAll('.help-character-cd')];
         check('技能一覽有四個主動技能 CD', cdBadges.length === 4,
           `實際 ${cdBadges.length}: ${cdBadges.map((b) => b.textContent).join(', ')}`);
-        check('CD 標籤內容正確', ['冷卻 20 秒', '冷卻 45 秒', '冷卻 120 秒']
+        check('CD 標籤內容正確', ['冷卻 20 秒', '冷卻 40 秒', '冷卻 120 秒']
           .every((label) => cdBadges.some((b) => b.textContent === label)),
           cdBadges.map((b) => b.textContent).join(', '));
         const penguinRow = [...help.querySelectorAll('.help-character-row')]
