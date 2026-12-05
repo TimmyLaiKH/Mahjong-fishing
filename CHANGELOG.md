@@ -1,3 +1,9 @@
+## 1.4.195 — 回退 1.4.194 rod 改動（恢復 1.4.193 行為）
+
+- 用戶回報 1.4.194 嘅單一時鐘統一喺實際遊戲中「broken」，要求回退到較好嘅 1.4.193 版本。
+- 完整還原 1.4.193 rod 機制：`startCast()` 用 `aimPendulum()` 設 `rodAngle`；`drawRod()` 用 pendulum 視覺（`visTipX + sin(pendulum)*previewLen`）；gameLoop 用 `rodDir` 累積 swing。**保留 1.4.193 嘅 `aimClock` 凍結**（rod 離手時停擺，避免回位角度漂移）。
+- 用戶觀察：1.4.193 下鉤子回位仍會偏右（annoying but acceptable）。此版本按用戶要求純回退，不再改動 rod 行為。
+
 ## 1.4.194 — 鉤子回位方向與出鈎方向統一
 
 - 修復「鉤子回恆偏左、由左彈去右」：實測確認 `rodAngle`（gameLoop 用 rodDir swing，撞 limit 反向一路行去左，1.32→-0.14）同 `aimPendulum()`（aimClock sin，1.30→0.46）係兩個獨立時鐘，差距擴大至 0.63 rad，所以回位方向同出鈎方向唔一致。

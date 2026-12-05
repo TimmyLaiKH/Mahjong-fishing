@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.194';
+} from './tiles.js?v=1.4.195';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.194';
+} from './rules.js?v=1.4.195';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.194';
+} from './abilities.js?v=1.4.195';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -1522,10 +1522,8 @@ function startCast() {
     setStatus('等待其他玩家是否搶槓…');
     return;
   }
-  // 1.4.194: rodAngle already follows aimPendulum() every aiming frame, so it
-  // IS the visible aim direction. Do not reassign it here — that plus the old
-  // rodDir swing created two clocks that drifted apart, so the hook returned
-  // from a different side than it launched.
+  // Launch the hook along the visible aim direction from the pendulum.
+  game.rodAngle = aimPendulum();
   game.hookLen = 0;
   game.frozenRetraction = null;
   // Lock claims from the moment the hook drops: a grabbed tile must be
@@ -7171,13 +7169,12 @@ function drawRod() {
   let hookX = gameHookX;
   let hookY = gameHookY;
   if (game.state === S.AWAIT_CAST) {
-    // 1.4.194: use the exact hookPositionFor() formula with the same rodAngle
-    // that startCast() and the reel use. Previously the drawn hook used a
-    // different origin (PNG rod tip visTipX) and a separate pendulum clock,
-    // so on return it snapped to the opposite side from where it launched.
-    const aimPos = hookPositionFor(game.rodAngle, previewLen, game.seat);
-    hookX = aimPos.hookX;
-    hookY = aimPos.hookY;
+    // The line and hook hang from the rod tip and sway on their own clock so
+    // players can aim; the rod swing is completely independent. Visual only —
+    // catch detection and multiplayer sync still use the computed game hook.
+    const pendulum = aimPendulum();
+    hookX = visTipX + Math.sin(pendulum) * previewLen;
+    hookY = visTipY + Math.cos(pendulum) * previewLen;
   }
   // One hook only: the line is drawn straight to the same (hookX, hookY) that
   // catch detection and multiplayer sync use, so it always tracks hookLen and
@@ -7333,12 +7330,13 @@ function gameLoop(timestamp) {
     const aimTarget = game.state === S.AWAIT_CAST ? AIM_PREVIEW_LEN : 0;
     game.aimPreviewLen += (aimTarget - game.aimPreviewLen) * Math.min(1, dt * 12);
     if (game.state === S.AWAIT_CAST) {
-      // 1.4.194: one aim clock. rodAngle follows the same pendulum that draws
-      // the hook (aimClock freezes while the rod is out), so launch direction,
-      // visual aim and return direction are always identical. The old rodDir
-      // accumulation was a second clock that swung to the opposite side.
+      // 1.4.193: advance the pendulum clock only while aiming; it stays frozen
+      // for the whole cast/reel so the rod comes back at the same angle.
       game.aimClock = (game.aimClock ?? 0) + dt;
-      game.rodAngle = aimPendulum();
+      const limit = swingLimit();
+      game.rodAngle += game.rodDir * 0.9 * hookRate * dt;
+      if (game.rodAngle > limit) { game.rodAngle = limit; game.rodDir = -1; }
+      else if (game.rodAngle < -limit) { game.rodAngle = -limit; game.rodDir = 1; }
     }
     if (game.state === S.CASTING) {
       const maxLen = maxHookLength();
@@ -9042,13 +9040,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.194';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.195';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.194';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.195';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

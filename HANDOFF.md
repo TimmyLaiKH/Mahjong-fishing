@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-05 · 版本 **1.4.194** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-05 · 版本 **1.4.195** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,8 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.194**：修復鉤子回位方向 — rodAngle 與 pendulum 兩時鐘漂移 0.63rad 导致回位偏左彈右；統一為 rodAngle=aimPendulum 單一時鐘（配合 1.4.193 aimClock 凍結），實測 gap=0，方向一致。
+- 目前版本 **1.4.195**：按用戶要求回退 1.4.194 嘅 rod 單一時鐘統一（實際遊戲 broken），完整恢復 1.4.193 rod 機制（rodAngle=aimPendulum 發射、pendulum 視覺、rodDir swing）+ 保留 aimClock 凍結。
+- 1.4.194：修復鉤子回位方向 — rodAngle 與 pendulum 兩時鐘漂移 0.63rad 导致回位偏左彈右；統一為 rodAngle=aimPendulum 單一時鐘（配合 1.4.193 aimClock 凍結），實測 gap=0，方向一致。
 - 1.4.193：按用戶要求回退 1.4.192 rod 改動；實測證實 rod 離手 2.5s 期間 pendulum 漂移 1.544rad (88°)，回位角度突變；加入只在瞄準時推進嘅 aimClock，rod 離手時凍結，回位 jump=0。
 - 1.4.192：驗證全 12 角色聽牌提示番數與實際 ron 一致（含蜜蜂/熊貓/青龍額外番）；修復鉤子瞄準/發射/回收時因兩個角度時鐘造成嘅跳位，統一為 rodAngle 單一時鐘。
 - 1.4.191：聽牌提示嘅「差 N 番」改用實際 ron 計算 claimWinResultFor()，修正麻雀 WILD 未 substitution 導致番數顯示錯誤；WILD substitution 同時擴展至 hint 自摸路徑。
