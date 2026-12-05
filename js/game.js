@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.185';
+} from './tiles.js?v=1.4.186';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.185';
+} from './rules.js?v=1.4.186';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.185';
+} from './abilities.js?v=1.4.186';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -1642,20 +1642,24 @@ function finishReel() {
 }
 
 /** Wildcard helpers: the sparrow's 百搭牌 can stand for any of the 34 tile
- * kinds. Every substitution is tried; the first legal, qualifying result wins. */
+ * kinds. Every substitution is tried; the best legal, qualifying result wins.
+ * `concealed` is the FULL hand (14 tiles at a win check, including the drawn
+ * tile), so we must evaluate each substitute directly. wildcardWaitTiles()
+ * expects a 13-tile hand and checks resulting waits — using it here adds a
+ * 15th tile and always returns [], which silently blocked every wildcard win. */
 function evaluateWithWildcard({ concealed, melds, winningTile, context, flowers, seatWind }) {
-  const normal = withFlowers(evaluateHand({
-    concealed, melds, winningTile, context,
+  const score = (ids) => withFlowers(evaluateHand({
+    concealed: ids, melds, winningTile, context,
   }), flowers, seatWind, game.settings.fanCap, context);
-  if (qualifyingWin(normal) || !concealed.includes('WILD')) return normal;
-  for (const substitute of wildcardWaitTiles(concealed, melds, context)) {
+  const normal = score(concealed);
+  if (!concealed.includes('WILD')) return normal;
+  let best = qualifyingWin(normal);
+  for (const substitute of TILE_IDS) {
     const replaced = concealed.map((id) => (id === 'WILD' ? substitute : id));
-    const result = withFlowers(evaluateHand({
-      concealed: replaced, melds, winningTile, context,
-    }), flowers, seatWind, game.settings.fanCap, context);
-    if (qualifyingWin(result)) return result;
+    const result = score(replaced);
+    if (qualifyingWin(result) && (!best || result.totalFan > best.totalFan)) best = result;
   }
-  return normal;
+  return best ?? normal;
 }
 
 function waitsForHand(concealed, melds, context) {
@@ -4788,10 +4792,28 @@ function renderRoom() {
 function copyRoomLink() {
   const link = ui.roomLink?.value ?? '';
   if (!link) return;
-  navigator.clipboard?.writeText(link).then(
-    () => showToast('分享連結已複製。'),
-    () => { ui.roomLink?.select(); setRoomMessage('請手動複製上方連結。'); },
-  );
+  const copied = () => showToast('分享連結已複製。');
+  const failed = () => {
+    ui.roomLink?.select();
+    setRoomMessage('請手動複製上方連結。');
+    showToast('請手動複製上方連結。');
+  };
+  // navigator.clipboard is absent on non-secure origins and writeText can
+  // reject on permission prompts. Fall back to select + execCommand so the
+  // success bubble still appears whenever the copy actually succeeds.
+  if (navigator.clipboard?.writeText) {
+    try {
+      navigator.clipboard.writeText(link).then(copied, () => {
+        ui.roomLink?.select();
+        if (document.execCommand?.('copy')) copied();
+        else failed();
+      });
+      return;
+    } catch { /* fall through to execCommand */ }
+  }
+  ui.roomLink?.select();
+  if (document.execCommand?.('copy')) copied();
+  else failed();
 }
 
 function currentRoomMatchSetup() {
@@ -8918,13 +8940,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.185';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.186';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.185';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.186';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

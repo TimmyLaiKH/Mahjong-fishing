@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.185/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.185/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.185/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.185/);
-  assert.match(readme, /\?v=1\.4\.185/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.186/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.186/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.186/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.186/);
+  assert.match(readme, /\?v=1\.4\.186/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -482,6 +482,14 @@ test('玩家版本與 cachebust 已更新', () => {
 
   // 1.4.146: sparrow 百搭牌 (wildcard) integration.
   assert.match(game, /wildcardWaitTiles\(/);
+  // 1.4.186: wildcard win must try all 34 substitutes on the full 14-tile
+  // hand; using wildcardWaitTiles() here silently blocked every wildcard win.
+  const evalWildcard = game.slice(
+    game.indexOf('function evaluateWithWildcard('),
+    game.indexOf('function waitsForHand('),
+  );
+  assert.match(evalWildcard, /for \(const substitute of TILE_IDS\)/);
+  assert.doesNotMatch(evalWildcard, /wildcardWaitTiles\(/);
   assert.match(game, /'WILD'/);
   assert.match(game, /百搭牌不能打出/);
   assert.match(readFileSync('CREDITS.md', 'utf8'), /wildcard\.png/);
@@ -650,8 +658,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.185/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.185/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.186/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.186/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1038,7 +1046,7 @@ test('1.4.180 座位與載入畫面', () => {
   assert.match(css, /#loading \{ background: #06384a; z-index: 100; \}/);
 });
 
-test('1.4.181~185 準備、按鈕與打牌聲', () => {
+test('1.4.181~186 準備、按鈕與打牌聲', () => {
   const html = readFileSync('index.html', 'utf8');
   const game = readFileSync('js/game.js', 'utf8');
   const css = readFileSync('css/style.css', 'utf8');

@@ -3,6 +3,7 @@ import {
   ABILITY_DEFS, characterAbility, bonusFanFor,
   cooldownReady, startCooldown, applyAbilityMoney, wildcardWaitTiles,
 } from '../js/abilities.js';
+import { evaluateHand as evaluateHandForTest } from '../js/rules.js';
 
 let passed = 0;
 let failed = 0;
@@ -187,6 +188,22 @@ test('monkey cooldown is 120 seconds and does not mutate', () => {
   assert.equal(cd.monkey, 1120);
   assert.equal(cooldownReady(cd, 'monkey', 1119), false);
   assert.equal(cooldownReady(cd, 'monkey', 1120), true);
+});
+
+test('wildcard win: 14-tile hand needs direct substitution, not wildcardWaitTiles', () => {
+  // A completed 14-tile hand (drawn tile included). wildcardWaitTiles() is a
+  // 13-tile tenpai helper and must NOT be used here — it adds a 15th tile and
+  // returns [] for every substitute, which used to block every wildcard win.
+  const fullHand = ['m1', 'm2', 'm3', 'WILD', 'm5', 'm6', 'm7', 'm8', 'm9', 'p1', 'p2', 'p3', 's1', 's1'];
+  assert.equal(wildcardWaitTiles(fullHand, [], {}).length, 0,
+    'wildcardWaitTiles is a 13-tile helper and sees no waits on a full hand');
+  // Direct substitution of WILD -> m4 completes 123m 456m 789m 123p + pair s1.
+  const replaced = fullHand.map((id) => (id === 'WILD' ? 'm4' : id));
+  const result = evaluateHandForTest({
+    concealed: replaced, melds: [], winningTile: 's1', context: { selfDraw: true },
+  });
+  assert.equal(result.isWin, true, 'substituting the wildcard completes the hand');
+  assert.ok(result.totalFan >= 1, `expected a qualifying fan, got ${result.totalFan}`);
 });
 
 test('wildcardWaitTiles runs all 34 substitutes and returns multiple', () => {

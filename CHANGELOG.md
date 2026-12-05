@@ -1,3 +1,9 @@
+## 1.4.186 — 複製連結通知修復與百搭牌胡牌 bug
+
+- 修復「複製連結」按鈕：`navigator.clipboard` 不存在或 `writeText()` 被拒時不再 throw，改為 fallback 到 `document.execCommand('copy')`，成功時必定彈出「分享連結已複製。」氣泡提示；失敗時同時以 toast 提示手動複製。
+- 修復麻雀「百搭牌」食唔到糊嘅 bug：`evaluateWithWildcard()` 原本錯誤地將 14 張完整手牌傳入只接受 13 張聽牌檢查嘅 `wildcardWaitTiles()`，導致 substitute 列表永遠為空、百搭牌從未被試過。改為直接試晒 34 種 substitute 並取最高番嘅合法胡牌結果。
+- 打牌音效：待用戶確認 Pond5 原檔授權後替換（詳見 HANDOFF）。
+
 ## 1.4.185 — 複製連結通知與房主設定提示
 
 - 按下「複製連結」後彈出 toast 通知「分享連結已複製。」，不再只寫在房間訊息欄。
