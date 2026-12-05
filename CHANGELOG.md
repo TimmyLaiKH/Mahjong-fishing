@@ -1,3 +1,9 @@
+## 1.4.192 — 全角色番數提示驗證與鉤子位置修復
+
+- 驗證並確保所有角色（尤其蜜蜂／熊貓／青龍嘅額外番）嘅聽牌提示「差 N 番」都係用實際 ron 計算 `claimWinResultFor()`；實測 12 個角色 hint fan === actual ron fan，蜜蜂 4 花牌 +2 番、熊貓 3 索 +1 番都正確計入。
+- 修復鉤子位置跳動：原本瞄準階段有兩個角度時鐘 —— 視覺用 `aimPendulum()`（由 timeLeft 計）、實際 swing 用 `rodAngle`（逐幀累積），而 PNG rod tip 同數學 tip 起點又唔同。結果：(1) 空鉤回收後停在唔同位置；(2) 鉤到牌打出後，鉤子喺新位置重新開始鬱。
+- 改為單一時鐘：AWAIT_CAST 時 `rodAngle = aimPendulum()` 每幀同步；`startCast()` 不再重新 assign `rodAngle`；`drawRod()` 用 `hookPositionFor(rodAngle, previewLen)` 同一公式計視覺鉤位。瞄準、發射、回收完全連續，冇跳位。
+
 ## 1.4.191 — 聽牌提示番數差距修正
 
 - 「差 N 番」而家直接用實際食糊計算 `claimWinResultFor()`（ron context），即係「即刻從其他玩家攞到嗰張牌」嘅真實番數。之前用簡化版 `hintWinResult()`，對麻雀 WILD 唔做 substitution，顯示差 3 番但實際已夠 3 番胡牌。
