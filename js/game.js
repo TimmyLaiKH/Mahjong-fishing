@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.189';
+} from './tiles.js?v=1.4.190';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.189';
+} from './rules.js?v=1.4.190';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.189';
+} from './abilities.js?v=1.4.190';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -221,7 +221,7 @@ const HAIDI_SECONDS = 5;
 /** Match scoring: one shared amount multiplier, a wind limit and a starting purse per seat. */
 const MIN_STARTING_MONEY = 1;
 const MAX_STARTING_MONEY = 100000000;
-const DEFAULT_STARTING_MONEY = 128;
+const DEFAULT_STARTING_MONEY = 188;
 const MIN_WINDS = 1;
 const MAX_WINDS = 4;
 const DEFAULT_WINDS = 1;
@@ -4407,11 +4407,8 @@ function resolveAbility({ seat, id, target = null, actionId = null }) {
     net.broadcast({ t: 'match', match: cloneMatch(game.match) });
   }
   if (canonical === 'squid') showInkToast(seat);
-  if (canonical === 'penguin') {
-    showToast(frozenFishId
-      ? '已冰凍一張牌 8 秒，期間只有施術的企鵝能鉤'
-      : '海底暫時沒有牌可以冰凍');
-  }
+  // 1.4.190: no toast for a penguin freeze — the frozen tile is visible on the
+  // sea and the skill is self-evident. Only squid/monkey keep announcements.
   if (canonical === 'monkey') showStealToast(seat, monkeyVictim, monkeyAmount);
   return true;
 }
@@ -4433,12 +4430,7 @@ function applyAbilityResult(msg) {
       fish.frozenUntil = msg.frozenUntil ?? nowSec() + FREEZE_SECONDS;
       fish.frozenBy = msg.seat;
     }
-    if (msg.seat !== game.seat) {
-      const caster = game.players.find((player) => player?.seat === msg.seat);
-      showToast(`${scoreSeatName(msg.seat)}(${characterDef(caster?.character).name})冰凍了一張牌 8 秒`);
-    } else {
-      showToast('已冰凍一張牌 8 秒，期間只有施術的企鵝能鉤');
-    }
+    // 1.4.190: no announcement on any device for a penguin freeze.
   } else if (id === 'giraffe' && msg.seat === game.seat) {
     // Tiles are relayed only to the requester (privacy exception accepted).
     game.pendingPeek = {
@@ -4550,6 +4542,8 @@ function setWaitingRoom(visible) {
 
 function askRoomCode() {
   if (ui.joinMessage) ui.joinMessage.textContent = '';
+  // 1.4.190: never show the previous room code when reopening the join dialog.
+  if (ui.joinRoomCode) ui.joinRoomCode.value = '';
   closeModal('menuScreen');
   openModal('joinScreen');
   ui.joinRoomCode?.focus();
@@ -8337,6 +8331,25 @@ function appendHintText(text) {
   ui.target.appendChild(Object.assign(document.createElement('span'), { textContent: text }));
 }
 
+function appendGroupedWaits(waits) {
+  // 1.4.190: group tiles sharing the same missing-fan count into one hint so
+  // the HUD never overflows when there are many waits (e.g. the sparrow).
+  const groups = new Map();
+  for (const wait of waits) {
+    const key = wait.short ?? 0;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(wait);
+  }
+  for (const [short, entries] of groups) {
+    const span = document.createElement('span');
+    span.className = 'wait-note';
+    for (const wait of entries) addTileTo(span, wait.id);
+    const note = entries[0]?.note || (short === 0 ? '（已夠番）' : `（差 ${short} 番）`);
+    span.appendChild(Object.assign(document.createElement('span'), { textContent: note }));
+    ui.target.appendChild(span);
+  }
+}
+
 function renderDiscardPreview() {
   const tile = game.hand[game.selectedDiscard];
   if (!tile) { ui.target.textContent = '暫無聽牌'; return; }
@@ -8345,11 +8358,7 @@ function renderDiscardPreview() {
   const info = game.discardInfo.get(tile.uid);
   if (info?.waits.length) {
     appendHintText(' → 聽 ');
-    info.waits.forEach((wait, index) => {
-      if (index) appendHintText('、');
-      addTileTo(ui.target, wait.id);
-      if (wait.note) appendHintText(wait.note);
-    });
+    appendGroupedWaits(info.waits);
   } else {
     appendHintText(' → 暫無聽牌');
   }
@@ -8363,21 +8372,19 @@ function renderTarget() {
     return;
   }
 
-  // The pool is endless, so waits are never limited by remaining tile counts.
-  const concealed = game.hand;
-  const waits = findWaits(concealedIds(), game.melds, winContext(), null)
+  // 1.4.190: during the hooking phase the hand still contains the just-fished
+  // tile (14 tiles). findWaits() on all 14 added a 15th tile and never found a
+  // wait, so the hint silently disappeared. Use the 13-tile equivalent hand
+  // (lastDraw removed) via waitsForHand(), which also handles the sparrow's
+  // WILD substitution — the same path analyzeDiscards() uses.
+  const concealed = claimReadyTiles();
+  const waits = waitsForHand(concealed.map((t) => t.id), game.melds, winContext())
     .map((id) => hintWaitInfo(concealed, id));
   if (!waits.length) return; // No need to clutter the middle of the screen.
   ui.target.appendChild(Object.assign(document.createElement('span'), {
     textContent: '胡牌聽牌：',
   }));
-  for (const wait of waits) {
-    const span = document.createElement('span');
-    span.className = 'wait-note';
-    addTileTo(span, wait.id);
-    if (wait.note) span.appendChild(Object.assign(document.createElement('span'), { textContent: wait.note }));
-    ui.target.appendChild(span);
-  }
+  appendGroupedWaits(waits);
 }
 
 /* ------------------------------------------------------------------ *
@@ -9018,13 +9025,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.189';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.190';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.189';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.190';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

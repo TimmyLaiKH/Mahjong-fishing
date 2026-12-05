@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.189/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.189/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.189/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.189/);
-  assert.match(readme, /\?v=1\.4\.189/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.190/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.190/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.190/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.190/);
+  assert.match(readme, /\?v=1\.4\.190/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -479,6 +479,18 @@ test('玩家版本與 cachebust 已更新', () => {
   const inkCss156 = readFileSync('css/style.css', 'utf8');
   assert.match(inkCss156, /\.ability-buttons[^}]*bottom/);
 
+
+  // 1.4.190: hooking-phase wait hints use the 13-tile equivalent hand
+  // (waitsForHand supports WILD), and equal-short waits are grouped.
+  const renderTargetBlock = game.slice(
+    game.indexOf('function renderTarget()'),
+    game.indexOf('/* ------------------------------------------------------------------ *', game.indexOf('function renderTarget()')),
+  );
+  assert.match(renderTargetBlock, /waitsForHand\(concealed\.map/);
+  assert.doesNotMatch(renderTargetBlock, /findWaits\(concealedIds\(\)/);
+  assert.match(game, /function appendGroupedWaits\(/);
+  assert.doesNotMatch(game, /冰凍了一張牌 8 秒/);
+  assert.match(game, /if \(ui\.joinRoomCode\) ui\.joinRoomCode\.value = ''/);
 
   // 1.4.189: the sparrow's WILD replaces a random tile (dealer 14 / others 13),
   // so openingTileCount deals one fewer for that seat; claim hand-size checks
@@ -676,8 +688,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.189/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.189/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.190/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.190/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -705,9 +717,9 @@ test('玩家版本與 cachebust 已更新', () => {
   );
   assert.match(switchSlice, /switch-field/);
   assert.match(switchSlice, /class="switch"/);
-  assert.match(html, /id="roomStartingMoney"[^>]*value="128"/);
-  assert.match(html, /id="roomStartingMoneyText"[^>]*value="128"/);
-  assert.match(game, /const DEFAULT_STARTING_MONEY = 128;/);
+  assert.match(html, /id="roomStartingMoney"[^>]*value="188"/);
+  assert.match(html, /id="roomStartingMoneyText"[^>]*value="188"/);
+  assert.match(game, /const DEFAULT_STARTING_MONEY = 188;/);
   assert.match(game, /customPatternsToggle: el\('customPatternsToggle'\)/);
   const setup = game.slice(
     game.indexOf('function normalizeMatchSetup('),
@@ -1064,7 +1076,7 @@ test('1.4.180 座位與載入畫面', () => {
   assert.match(css, /#loading \{ background: #06384a; z-index: 100; \}/);
 });
 
-test('1.4.181~189 準備、按鈕與打牌聲', () => {
+test('1.4.181~190 準備、按鈕與打牌聲', () => {
   const html = readFileSync('index.html', 'utf8');
   const game = readFileSync('js/game.js', 'utf8');
   const css = readFileSync('css/style.css', 'utf8');
@@ -1088,7 +1100,7 @@ test('1.4.181~189 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.189/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.190/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
