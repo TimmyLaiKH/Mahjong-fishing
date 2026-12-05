@@ -637,6 +637,23 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 .menu-actions button { padding: 10px 16px; font-size: 1em; font-weight: 700; }
 .menu-actions button.primary { background: #c62828; color: #fff; border-color: #ffcdd2; }
 .menu-actions button.secondary { background: rgba(255, 255, 255, 0.9); color: #8c1d1d; border-color: #8c1d1d; }
+/* 主選單的房間選擇掣預設不是紅色；只有 hover／focus 時才轉紅。 */
+#menuStart, #menuHost, #menuJoin {
+  background: #fff;
+  color: #8c1d1d;
+  border-color: #8c1d1d;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#menuStart:hover:not(:disabled),
+#menuHost:hover:not(:disabled),
+#menuJoin:hover:not(:disabled),
+#menuStart:focus-visible:not(:disabled),
+#menuHost:focus-visible:not(:disabled),
+#menuJoin:focus-visible:not(:disabled) {
+  background: #c62828;
+  color: #fff;
+  border-color: #ffcdd2;
+}
 .room-code-input { display: grid; gap: 4px; font-size: 0.85em; }
 .room-code-input input {
   width: 100%;
@@ -781,19 +798,6 @@ input.switch:focus-visible { outline: 2px solid #ffb300; outline-offset: 2px; }
 .duration-controls b { min-width: 3.4em; }
 .duration-text { width: 4.5em; font: inherit; padding: 4px 6px; border-radius: 6px; text-align: center; }
 #roomStartingMoneyText, #matchStartingMoneyText { width: 8em; }
-/* 開始遊戲預設不是紅色；只有滑鼠移上去或鍵盤聚焦時才轉紅。 */
-#roomStart {
-  background: #fff;
-  color: #8c1d1d;
-  border-color: #8c1d1d;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-#roomStart:hover:not(:disabled),
-#roomStart:focus-visible:not(:disabled) {
-  background: #c62828;
-  color: #fff;
-  border-color: #ffcdd2;
-}
 #moneyCount { color: #a5ff6b; }
 
 .match-setup {

@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.181';
+} from './tiles.js?v=1.4.182';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.181';
+} from './rules.js?v=1.4.182';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.181';
+} from './abilities.js?v=1.4.182';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -5753,8 +5753,8 @@ function showHostLeft() {
   speakCantonese('房主已離開，請重新開房間');
 }
 
-/** A departing guest leaves an empty seat. The remaining players keep the
- *  same hand; an empty seat never wins, pays, appears in a row or takes a turn. */
+/** A dealer who leaves mid-match cannot be silently swapped without changing
+ *  the dealer/wind ownership; keep the seat empty so rotation skips it. */
 function removeGuestSeat(player) {
   if (!player || player.seat === 0) return;
   const seat = player.seat;
@@ -5786,6 +5786,36 @@ function removeGuestSeat(player) {
   renderClaimBoxes();
   refreshRematchParticipants();
   updateHUD();
+}
+
+/** Non-dealer guests are simply replaced by a computer seat. */
+function replaceGuestWithBot(player) {
+  if (!player || player.seat === 0) return;
+  if (game.restartActive && game.restartRequired.includes(player.seat)) cancelRestartVote();
+  player.isBot = true;
+  player.isEmpty = false;
+  player.playerId = null;
+  player.name = BOT_NAMES[player.seat - 1] ?? `好友${player.seat}`;
+  player.character = randomCharacterId();
+  game.readySeats = game.readySeats.filter((value) => value !== player.seat);
+  net.broadcast({ t: 'players', players: game.players });
+  net.broadcast({ t: 'readyState', readySeats: game.readySeats });
+  refreshMultiBots();
+  renderRoom();
+  renderMeldsPanel();
+  refreshRematchParticipants();
+  updateHUD();
+}
+
+/** Simplify guest exits: a non-dealer is replaced by a bot; only a dealer
+ *  keeps the empty-seat path so the next dealer rotation can skip it. */
+function handleGuestLeave(player) {
+  if (!player || player.seat === 0) return;
+  if (game.match?.active && player.seat === game.match.dealerSeat) {
+    removeGuestSeat(player);
+    return;
+  }
+  replaceGuestWithBot(player);
 }
 
 function leaveMultiRoom() {
@@ -6244,7 +6274,7 @@ function wireNetEvents() {
     const text = `${name} 已離開房間。`;
     announceNotice(text);
     net.broadcast({ t: 'notice', message: text }, conn?.peer);
-    removeGuestSeat(game.players.find((item) => item.seat === msg.seat));
+    handleGuestLeave(game.players.find((item) => item.seat === msg.seat));
   });
 
   net.on('notice', (msg) => {
@@ -6260,7 +6290,7 @@ function wireNetEvents() {
     const text = `${leaving.name || seatLabel(leaving.seat)} 已離開房間。`;
     announceNotice(text);
     net.broadcast({ t: 'notice', message: text });
-    removeGuestSeat(leaving);
+    handleGuestLeave(leaving);
   });
 
   net.on('hostClose', showHostLeft);
@@ -8847,13 +8877,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.181';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.182';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.181';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.182';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8925,6 +8955,7 @@ if (new URLSearchParams(location.search).has('test')) {
     scheduleAiKongRob, seatHasPendingKong, robKong,
     commitRoomDurationText, renderRoom, toggleReady, guestSeatsForReady,
     isSeatReady, unreadyGuestSeats, allGuestsReady, roomReadinessText,
+    replaceGuestWithBot, handleGuestLeave,
     syncHostSeaPause, stepHostSea, updateFish, broadcastSeaSnapshot, paused, simulationPaused, modalOpen, keepsSeaMoving,
     renderGhostRods, HOOK_BROADCAST_INTERVAL,
     resetMatch, cloneMatch, adoptMatch, recordRoundResult, payoutSummary,

@@ -321,8 +321,38 @@
           mf.roomReadinessText({ isHost: true }).includes('房間所有人已就緒'));
         check('Guest 已準備可取消', readyBtn.textContent === '取消準備');
         check('全部就緒時 allGuestsReady 為 true', mf.allGuestsReady() === true);
+        const menuStart = doc.getElementById('menuStart');
+        const menuHost = doc.getElementById('menuHost');
+        const menuJoin = doc.getElementById('menuJoin');
+        const menuBgs = [menuStart, menuHost, menuJoin]
+          .map((node) => win.getComputedStyle(node).backgroundColor);
+        check('主選單房間選擇掣預設非紅色',
+          menuBgs.every((color) => color === 'rgb(255, 255, 255)'), menuBgs.join('/'));
         const startBg = win.getComputedStyle(startBtn).backgroundColor;
-        check('開始遊戲按鈕預設非紅色', startBg === 'rgb(255, 255, 255)', startBg);
+        check('房間開始遊戲維持紅色', startBg === 'rgb(198, 40, 40)', startBg);
+
+        // 10. 離席：非莊家由電腦補位；莊家保留空位。
+        mf.game.mode = 'multi';
+        mf.game.role = 'host';
+        mf.game.seat = 0;
+        mf.game.match = {
+          active: true, money: [100, 100, 100, 100], winds: 1, base: 1, minFan: 0,
+          fanCap: Infinity, handNumber: 0, dealerSeat: 0, repeatCount: 0,
+          history: [], over: false,
+        };
+        mf.game.players = [
+          { seat: 0, name: '房主', isBot: false, isEmpty: false, character: 'squid' },
+          { seat: 1, name: '走位', isBot: false, isEmpty: false, character: 'bee' },
+          { seat: 2, name: '莊家', isBot: false, isEmpty: false, character: 'dragon' },
+          { seat: 3, name: 'AI', isBot: true, isEmpty: false, character: 'pig-boat' },
+        ];
+        mf.handleGuestLeave(mf.game.players[1]);
+        check('非莊家離席由電腦補位',
+          mf.game.players[1].isBot === true && mf.game.players[1].isEmpty === false);
+        mf.game.match.dealerSeat = 2;
+        mf.handleGuestLeave(mf.game.players[2]);
+        check('莊家離席保留空位',
+          mf.game.players[2].isEmpty === true && mf.game.players[2].isBot === false);
       } catch (error) {
         errors.push(String(error));
       }

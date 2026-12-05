@@ -46,7 +46,7 @@
 
 - 來源：**本專案原創合成**，以 Python／NumPy 產生低頻木質撞擊與短促低通噪音，不使用第三方錄音。
 - 授權：**CC0 1.0**（本專案原創素材，釋出至公有領域；可自由使用、修改與商業使用）。
-- 處理方式：峰值約 104 Hz、長度 0.24 秒，經正規化與短淡入淡出，輸出為 `assets/audio/mahjong-tile-thud.wav`；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
+- 處理方式：峰值約 165 Hz、長度 0.20 秒，經正規化與短淡入淡出，輸出為 `assets/audio/mahjong-tile-thud.wav`；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
 
 ## 次要規則參考
 
