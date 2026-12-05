@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.188/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.188/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.188/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.188/);
-  assert.match(readme, /\?v=1\.4\.188/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.189/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.189/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.189/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.189/);
+  assert.match(readme, /\?v=1\.4\.189/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -480,6 +480,14 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(inkCss156, /\.ability-buttons[^}]*bottom/);
 
 
+  // 1.4.189: the sparrow's WILD replaces a random tile (dealer 14 / others 13),
+  // so openingTileCount deals one fewer for that seat; claim hand-size checks
+  // must use the shared helper, and ron must substitute the WILD.
+  assert.match(game, /seat === sparrowSeat \? 1 : 0/);
+  assert.match(game, /function expectedClaimHandSize\(/);
+  assert.match(game, /if \(concealedIds\.includes\('WILD'\)\) \{/);
+  assert.doesNotMatch(game, /return Math\.max\(0, 13 - meldCount \* 3\) \+ \(handIds\.includes\('WILD'\) \? 1 : 0\)/);
+
   // 1.4.187: 麻雀 must be able to 上碰槓 even though its passive grants a WILD.
   // The old guard `if (game.hand.some(tile.id === 'WILD')) return false`
   // disabled every claim for the whole hand.
@@ -668,8 +676,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.188/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.188/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.189/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.189/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1056,7 +1064,7 @@ test('1.4.180 座位與載入畫面', () => {
   assert.match(css, /#loading \{ background: #06384a; z-index: 100; \}/);
 });
 
-test('1.4.181~188 準備、按鈕與打牌聲', () => {
+test('1.4.181~189 準備、按鈕與打牌聲', () => {
   const html = readFileSync('index.html', 'utf8');
   const game = readFileSync('js/game.js', 'utf8');
   const css = readFileSync('css/style.css', 'utf8');
@@ -1080,12 +1088,12 @@ test('1.4.181~188 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.188/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.189/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
   assert.match(credits, /mahjong-tile-thud\.wav/);
-    assert.ok(game.indexOf("showToast('分享連結已複製。')") >= 0, 'copy link toast');
+    assert.ok(game.indexOf('已複製 ✓') >= 0, 'copy link button cue');
   assert.ok(html.indexOf('以下由房主設定') >= 0, 'guest info text updated');
   const wav = readFileSync('assets/audio/mahjong-tile-thud.wav');
   assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');

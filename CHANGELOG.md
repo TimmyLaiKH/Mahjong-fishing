@@ -1,3 +1,11 @@
+## 1.4.189 — 麻雀角色發牌與上碰槓食糊修復
+
+- 修正麻雀（sparrow）角色嘅發牌：WILD 過去係喺正常 14/13 張之上**多加一張**（變成 15/14 張），令 `handReadyForClaim()`／`canDeclareMeld()` 對麻雀永遠 false，上碰槓食糊全部 disabled。改為發牌時少發一張隨機牌，再由 WILD 補上，保持**莊家 14 張、非莊家 13 張**（其中一張為 WILD）。
+- 麻雀嘅 WILD 現在喺**食糊（ron／搶槓）**時亦會 substitute 34 種牌，取最高番合法結果，與自摸路徑一致；之前 `claimWinResultFor()` 直接 evaluate，WILD 當唔係任何牌，令麻雀食唔到糊。
+- AI 座位嘅 claim hand-size 檢查（`bestAiClaim`、`scheduleAiKongRob`、`aiClaimStillValid`）同十三么判斷一併改用 `expectedClaimHandSize()`，對麻雀 AI 正確。
+- 「複製連結」提示簡化：移除 toast，只保留按鈕短暫變成「已複製 ✓」（用戶確認任何裝置都見到）。
+- 文字聊天氣泡改為水平置中稍偏右（不再釘喺發送者座位），手機上完整可見；emoji reaction 仍留在座位旁。
+
 ## 1.4.188 — 更快音效、跨裝置提示、角色預載與氣泡置中
 
 - 打牌音效改用用戶提供嘅 `faster_mahjong_playing.m4a`（1.01 秒，原檔逐位元沿用）；改為啟動時預載 4 個 Audio 物件並輪替播放，消除每次 `new Audio()` 造成嘅 network/decode 延遲，打出牌即時出聲。

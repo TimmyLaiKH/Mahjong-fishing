@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.188';
+} from './tiles.js?v=1.4.189';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.188';
+} from './rules.js?v=1.4.189';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.188';
+} from './abilities.js?v=1.4.189';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -753,7 +753,21 @@ function showEmojiBubble(seat, content, text = false) {
   const roomAvatar = document.body.classList.contains('waiting-room')
     && ui.room?.classList.contains('show')
     ? ui.roomPlayers?.querySelectorAll('.room-player-character')[seat] : null;
-  if (roomAvatar) {
+  if (text) {
+    // 1.4.189: chat messages were pinned to the sender's seat, which put the
+    // local player's bubble at the far left on a narrow phone. Keep typed
+    // chat centred (slightly right) so it is always readable; emoji reactions
+    // still float beside their seat.
+    const centre = window.innerWidth / 2;
+    bubble.style.left = `${centre + Math.min(48, window.innerWidth * 0.08) + stagger * 8}px`;
+    if (roomAvatar) {
+      const rect = roomAvatar.getBoundingClientRect();
+      bubble.style.top = `${rect.bottom + 8 + stagger * 10}px`;
+    } else {
+      const rect = canvas.getBoundingClientRect();
+      bubble.style.top = `${rect.top + (52 + stagger * 10) * view.scale}px`;
+    }
+  } else if (roomAvatar) {
     const rect = roomAvatar.getBoundingClientRect();
     bubble.style.left = `${rect.left + rect.width / 2 + (stagger - 1.5) * 18}px`;
     bubble.style.top = `${rect.bottom + 8 + stagger * 10}px`;
@@ -1123,7 +1137,15 @@ function dealTiles(count = 13) {
 /** The dealer begins with the extra tile already in hand; everyone else still
  *  has to fish their first tile before any 暗槓 prompt can appear. */
 function openingTileCount(seat) {
-  return seat === game.match?.dealerSeat ? 14 : 13;
+  const base = seat === game.match?.dealerSeat ? 14 : 13;
+  // 1.4.189: the sparrow's WILD is added after dealing, so deal one fewer
+  // random tile to keep the total at 14 (dealer) / 13 (others). Previously it
+  // dealt the full count AND pushed a WILD, giving 15/14 tiles, which broke
+  // every claim hand-size check and disabled 上碰槓／胡 for the sparrow.
+  const sparrowSeat = game.players?.find(
+    (player) => player && !player.isEmpty && player.character === 'sparrow',
+  )?.seat;
+  return base - (seat === sparrowSeat ? 1 : 0);
 }
 
 function seatWindOf(seat) {
@@ -1384,7 +1406,8 @@ function startGame({ keepTurn = false, preset = null } = {}) {
     const state = game.aiStates[seat];
     syncSeatFlowers(Number(seat), state.flowers, state.flowerKings);
   }
-  // The sparrow starts each hand with one 百搭牌 in its private hand.
+  // The sparrow starts each hand with one 百搭牌 replacing a random tile
+  // (openingTileCount already dealt one fewer for this seat).
   game.wildcardSeat = game.players.find(
     (player) => player && !player.isEmpty && player.character === 'sparrow',
   )?.seat ?? null;
@@ -1930,7 +1953,7 @@ function claimTilesForSeat(seat) {
 function isThirteenWaitForSeat(seat, tileId) {
   if (!ORPHANS.includes(tileId) || meldsForSeat(seat).length > 0) return false;
   const concealed = claimTilesForSeat(seat);
-  const expected = Math.max(0, 13 - meldsForSeat(seat).length * 3);
+  const expected = expectedClaimHandSize(concealed, meldsForSeat(seat).length);
   return concealed.length === expected && isThirteenOrphans([...concealed, tileId]);
 }
 
@@ -2206,12 +2229,27 @@ function claimWinResultFor(seat, discardId, tiles = null,
     : (game.aiStates?.[seat]?.hand ?? []));
   const concealedIds = sourceTiles.map((tile) => (typeof tile === 'string' ? tile : tile.id));
   const seatMelds = meldsForSeat(seat);
-  const result = withFlowers(evaluateHand({
-    concealed: [...concealedIds, discardId],
+  const flowers = flowersForSeat(seat);
+  const seatWind = seatWindOf(seat);
+  const score = (ids) => withFlowers(evaluateHand({
+    concealed: [...ids, discardId],
     melds: seatMelds,
     winningTile: discardId,
     context,
-  }), flowersForSeat(seat), seatWindOf(seat), game.settings.fanCap, context);
+  }), flowers, seatWind, game.settings.fanCap, context);
+  let result = score(concealedIds);
+  // 1.4.189: the sparrow's WILD must substitute for a concrete tile on a ron
+  // too. Try all 34 kinds and keep the best qualifying result, mirroring the
+  // self-draw path in evaluateWithWildcard().
+  if (concealedIds.includes('WILD')) {
+    for (const substitute of TILE_IDS) {
+      const replaced = concealedIds.map((id) => (id === 'WILD' ? substitute : id));
+      const candidate = score(replaced);
+      if (candidate.isWin && (!result?.isWin || candidate.totalFan > result.totalFan)) {
+        result = candidate;
+      }
+    }
+  }
   // 1.4.174: the claimed tile is not in hand yet, so its 王牌 counts here.
   const souCount = concealedIds.filter((id) => id.startsWith('s')).length;
   return applyPassiveBonus(result, characterForSeat(seat),
@@ -2279,9 +2317,14 @@ function takeHandTiles(kinds) {
 }
 
 /** A claim needs a 13-tile-equivalent hand: a freshly hooked tile must be
- *  discarded first, and a successful 碰／上／明槓 also locks claims until then. */
+ *  discarded first, and a successful 碰／上／明槓 also locks claims until then.
+ *  The sparrow's WILD replaces a random tile, so its count is the same. */
+function expectedClaimHandSize(handIds, meldCount) {
+  return Math.max(0, 13 - meldCount * 3);
+}
+
 function handReadyForClaim() {
-  return game.hand.length === Math.max(0, 13 - game.melds.length * 3);
+  return game.hand.length === expectedClaimHandSize(concealedIds(), game.melds.length);
 }
 
 /** A claim on a played tile is only possible while we are free to react: the
@@ -2802,7 +2845,9 @@ function publishDiscard(seat, tile, isBot) {
 function bestAiClaim(seat, tileId, discarderSeat, firstDiscard = false, king = false) {
   const state = game.aiStates[seat];
   if (!state || state.mustDiscard || state.caught || state.lastDraw || state.kongChain > 0) return null;
-  if (state.hand.length !== Math.max(0, 13 - state.melds.length * 3)) return null;
+  if (state.hand.length !== expectedClaimHandSize(
+    state.hand.map((tile) => (typeof tile === 'string' ? tile : tile.id)), state.melds.length,
+  )) return null;
   const result = claimWinResultFor(seat, tileId, null, { firstDiscard, discarderSeat, king });
   if (qualifyingWin(result)) {
     return {
@@ -2860,7 +2905,9 @@ function scheduleAiKongRob(kong) {
     if (seat === kong.seat) continue;
     const state = game.aiStates[seat];
     if (!state || state.mustDiscard || state.caught || state.lastDraw || state.kongChain > 0) continue;
-    if (state.hand.length !== Math.max(0, 13 - state.melds.length * 3)) continue;
+    if (state.hand.length !== expectedClaimHandSize(
+      state.hand.map((tile) => (typeof tile === 'string' ? tile : tile.id)), state.melds.length,
+    )) continue;
     const result = claimWinResultFor(seat, kong.tileId, null, {
       discarderSeat: kong.seat, qianggang: true,
     });
@@ -2888,7 +2935,9 @@ function aiClaimStillValid(claim) {
   const state = game.aiStates[claim.seat];
   if (!state || game.state === S.WIN || game.state === S.DRAW_GAME) return false;
   if (state.mustDiscard || state.caught || state.lastDraw || state.kongChain > 0) return false;
-  if (state.hand.length !== Math.max(0, 13 - state.melds.length * 3)) return false;
+  if (state.hand.length !== expectedClaimHandSize(
+    state.hand.map((tile) => (typeof tile === 'string' ? tile : tile.id)), state.melds.length,
+  )) return false;
   if (claim.type === 'win') {
     // Flowers or a freshly fished tile can change the result, so evaluate the
     // still-waiting 13-tile hand against the old discard one more time.
@@ -4820,13 +4869,10 @@ function renderRoom() {
 function copyRoomLink() {
   const link = ui.roomLink?.value ?? '';
   if (!link) return;
-  // Always show the success bubble immediately: the link is selected in the
-  // input so the user can copy it even when the browser blocks the clipboard
-  // API or execCommand (headless, non-secure origin, denied permission).
-  // Also echo to the status line so desktop + iPhone both get a visible cue.
-  showToast('分享連結已複製。');
-  // Briefly change the button label: unlike #status (also hidden in a room),
-  // this button is always visible, so desktop + iPhone both get a clear cue.
+  // The copied confirmation is shown by briefly changing this button's label
+  // to 「已複製 ✓」 — it is always visible on desktop and iPhone. No toast.
+  // The link is also selected so the user can copy manually if the browser
+  // blocks the clipboard API.
   const btn = ui.roomCopy;
   if (btn && !btn.dataset.copiedBusy) {
     const original = btn.textContent;
@@ -8972,13 +9018,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.188';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.189';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.188';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.189';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

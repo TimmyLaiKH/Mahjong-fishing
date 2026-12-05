@@ -190,6 +190,22 @@ test('monkey cooldown is 120 seconds and does not mutate', () => {
   assert.equal(cooldownReady(cd, 'monkey', 1120), true);
 });
 
+test('sparrow ron: WILD substitutes on a 13-tile claim hand', () => {
+  // 12 concrete tiles + WILD, claiming s1 off a discard. m123 m456 m789 p123
+  // + WILD-as-s1 pair is a legal win; without substitution evaluateHand fails.
+  const concealed = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'p1', 'p2', 'p3', 'WILD'];
+  let best = null;
+  for (const substitute of ['s1', 's2', 'm1']) {
+    const replaced = concealed.map((id) => (id === 'WILD' ? substitute : id));
+    const result = evaluateHandForTest({
+      concealed: [...replaced, 's1'], melds: [], winningTile: 's1',
+      context: { selfDraw: false },
+    });
+    if (result.isWin && (!best || result.totalFan > best.totalFan)) best = result;
+  }
+  assert.ok(best?.isWin, 'sparrow ron with WILD substitution should win');
+});
+
 test('wildcard win: 14-tile hand needs direct substitution, not wildcardWaitTiles', () => {
   // A completed 14-tile hand (drawn tile included). wildcardWaitTiles() is a
   // 13-tile tenpai helper and must NOT be used here — it adds a 15th tile and
