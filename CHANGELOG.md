@@ -1,3 +1,9 @@
+## 1.4.194 — 鉤子回位方向與出鈎方向統一
+
+- 修復「鉤子回恆偏左、由左彈去右」：實測確認 `rodAngle`（gameLoop 用 rodDir swing，撞 limit 反向一路行去左，1.32→-0.14）同 `aimPendulum()`（aimClock sin，1.30→0.46）係兩個獨立時鐘，差距擴大至 0.63 rad，所以回位方向同出鈎方向唔一致。
+- 修法（用戶選擇統一單一時鐘）：AWAIT_CAST 時 `rodAngle = aimPendulum()` 每幀同步（配合 1.4.193 已凍結嘅 aimClock），移除 rodDir 累積 swing；`startCast()` 不再 reassign rodAngle；`drawRod()` 用 `hookPositionFor(rodAngle, previewLen)` 同一公式計視覺鉤位。
+- 實測所有取樣點 `rodAngle - pendulum = 0`，出鈎／視覺／回位角度完全一致，無側跳。
+
 ## 1.4.193 — 回退 rod 改動並 correct 修正 pendulum 回位跳變
 
 - 按用戶要求先**回退 1.4.192 對 rod 機制的改動**，恢復發射／瞄準原有行為（`startCast()` 用 `aimPendulum()` 設定 `rodAngle`；`drawRod()` 用 pendulum 視覺；`rodDir` swing 照舊）。
