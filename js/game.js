@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.182';
+} from './tiles.js?v=1.4.183';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.182';
+} from './rules.js?v=1.4.183';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.182';
+} from './abilities.js?v=1.4.183';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -722,10 +722,11 @@ function isEmojiAiSeat(seat) {
 }
 
 /** Floating emoji bubbles appear beside each seat's avatar on the sea. */
-function showEmojiBubble(seat, emoji) {
-  if (!ui.emojiLayer || !EMOJIS.includes(emoji) || seat < 0 || seat > 3 || !isActiveSeat(seat)) return;
+function showEmojiBubble(seat, content, text = false) {
+  if (!ui.emojiLayer || (!text && !EMOJIS.includes(content))
+    || seat < 0 || seat > 3 || !isActiveSeat(seat)) return;
   const bubble = document.createElement('div');
-  bubble.className = 'emoji-bubble';
+  bubble.className = 'emoji-bubble' + (text ? ' chat-bubble' : '');
   bubble.dataset.seat = String(seat);
   const active = ui.emojiLayer.querySelectorAll('.emoji-bubble').length;
   const stagger = active % 4;
@@ -745,8 +746,8 @@ function showEmojiBubble(seat, emoji) {
     bubble.style.top = `${rect.top + (52 + stagger * 10) * view.scale}px`;
   }
   const face = document.createElement('span');
-  face.className = 'emoji-face';
-  face.textContent = emoji;
+  face.className = 'emoji-face' + (text ? ' chat-text' : '');
+  face.textContent = content;
   const name = document.createElement('span');
   name.className = 'emoji-name';
   name.textContent = scoreSeatName(seat);
@@ -761,6 +762,14 @@ function sendEmoji(emoji) {
   showEmojiBubble(game.seat, emoji);
   closeEmojiPanel();
   maybeReplyToHumanEmoji();
+}
+
+function sendChat(text) {
+  const message = String(text ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!message) return;
+  if (game.mode === 'multi') broadcastOrSend({ t: 'chat', seat: game.seat, text: message });
+  showEmojiBubble(game.seat, message, true);
+  closeEmojiPanel();
 }
 
 function aiEmoji(seat, emoji) {
@@ -831,14 +840,35 @@ function toggleEmojiPanel(anchor = ui.emojiBtn) {
     return;
   }
   if (!ui.emojiPanel.childElementCount) {
+    const grid = document.createElement('div');
+    grid.className = 'emoji-grid';
     for (const emoji of EMOJIS) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = emoji;
-      button.setAttribute('aria-label', `送出 ${emoji}`);
+      button.setAttribute('aria-label', '送出 ' + emoji);
       button.addEventListener('click', () => sendEmoji(emoji));
-      ui.emojiPanel.appendChild(button);
+      grid.appendChild(button);
     }
+    const form = document.createElement('form');
+    form.className = 'emoji-chat-form';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'emoji-chat-input';
+    input.maxLength = 40;
+    input.placeholder = '輸入文字…';
+    input.setAttribute('aria-label', '輸入文字訊息');
+    const send = document.createElement('button');
+    send.type = 'submit';
+    send.className = 'emoji-chat-send';
+    send.textContent = '送出';
+    form.append(input, send);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      sendChat(input.value);
+      input.value = '';
+    });
+    ui.emojiPanel.append(grid, form);
   }
   ui.emojiPanel.hidden = false;
   ui.emojiBtn?.setAttribute('aria-expanded', String(anchor === ui.emojiBtn));
@@ -4712,16 +4742,7 @@ function renderRoom() {
     ui.roomPlayers.innerHTML = '';
     const players = game.players.length ? game.players : defaultRoomPlayers();
     for (const player of players) {
-      const wrap = document.createElement('div');
-      wrap.className = 'room-player-wrap';
       const guest = !isSoloRoom && !player.isEmpty && !player.isBot && player.seat !== 0;
-      if (guest) {
-        const note = document.createElement('div');
-        const ready = isSeatReady(player.seat);
-        note.className = 'room-ready-note' + (ready ? ' ready' : '');
-        note.textContent = ready ? '已準備' : '請準備';
-        wrap.appendChild(note);
-      }
       const row = document.createElement('div');
       row.className = `room-player${player.seat === game.seat ? ' you' : ''}`;
       const label = document.createElement('span');
@@ -4741,7 +4762,15 @@ function renderRoom() {
         : player.seat === game.seat ? '你'
           : isSoloRoom ? 'AI 對手'
             : player.isBot ? 'AI 補位' : player.seat === 0 ? '房主' : '好友';
-      row.append(label, role);
+      row.append(label);
+      if (guest) {
+        const ready = isSeatReady(player.seat);
+        const badge = document.createElement('span');
+        badge.className = 'room-ready-badge' + (ready ? ' ready' : '');
+        badge.textContent = ready ? '已準備' : '未準備';
+        row.appendChild(badge);
+      }
+      row.appendChild(role);
       if (isMultiHost && player.seat !== 0 && (player.isEmpty || player.isBot)) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -4751,8 +4780,7 @@ function renderRoom() {
         button.addEventListener('click', () => toggleAiSeat(player.seat));
         row.appendChild(button);
       }
-      wrap.appendChild(row);
-      ui.roomPlayers.appendChild(wrap);
+      ui.roomPlayers.appendChild(row);
     }
   }
 }
@@ -6033,6 +6061,13 @@ function wireNetEvents() {
     if (msg.seat === game.seat) return;
     showEmojiBubble(msg.seat, msg.emoji);
     if (net.isHost && !isEmojiAiSeat(msg.seat)) maybeReplyToHumanEmoji();
+  });
+
+  net.on('chat', (msg) => {
+    if (net.isHost && msg.seat !== game.seat) net.broadcast(msg);
+    if (msg.seat === game.seat || typeof msg.text !== 'string') return;
+    const text = msg.text.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (text) showEmojiBubble(msg.seat, text, true);
   });
 
   net.on('catch', (msg) => {
@@ -8797,6 +8832,12 @@ function wireInput() {
   ui.settingsMusic.addEventListener('change', applySettings);
   ui.settingsSound.addEventListener('change', applySettings);
   document.addEventListener('keydown', (event) => {
+    const typing = event.target instanceof HTMLElement
+      && event.target.closest('input, textarea, select');
+    if (typing) {
+      if (event.key === 'Escape' && ui.emojiPanel && !ui.emojiPanel.hidden) closeEmojiPanel();
+      return;
+    }
     if (event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar') {
       event.preventDefault();
       startCast();
@@ -8877,13 +8918,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.182';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.183';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.182';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.183';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8939,7 +8980,7 @@ if (new URLSearchParams(location.search).has('test')) {
     CHARACTERS, characterFor, setPlayerCharacter,
     // 1.4.171: waiting-room balloon help
     showCharacterTip, hideCharacterTip, positionCharacterTip, pinCharacterTip, wireCharacterTipEvents,
-    EMOJIS, sendEmoji, showEmojiBubble, aiEmoji, maybeAiEmoji, maybeReplyToHumanEmoji, emitAiReactions,
+    EMOJIS, sendEmoji, sendChat, showEmojiBubble, aiEmoji, maybeAiEmoji, maybeReplyToHumanEmoji, emitAiReactions,
     toggleEmojiPanel, closeEmojiPanel,
     fanInCantonese, speakCantonese, speakVoiceNow, speakRoundStart, speakAction, speakWin, speakDraw,
     showWinEnd, speechQueue,

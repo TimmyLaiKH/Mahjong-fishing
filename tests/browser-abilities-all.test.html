@@ -307,10 +307,12 @@
           readyBtn ? readyBtn.textContent : 'missing');
         check('Guest 未準備時顯示準備提示',
           waitHint.textContent.includes('準備就緒'), waitHint.textContent);
-        const notes = Array.from(doc.querySelectorAll('.room-ready-note'))
-          .map((node) => node.textContent);
-        check('未準備提示顯示在 Guest 上方',
-          notes.length === 2 && notes.every((text) => text === '請準備'), notes.join('/'));
+        const badges = Array.from(doc.querySelectorAll('.room-ready-badge'));
+        check('準備狀態顯示在名字旁',
+          badges.length === 2
+            && badges.every((node) => node.textContent === '未準備')
+            && badges.every((node) => node.previousElementSibling?.classList.contains('room-player-label')),
+          badges.map((node) => node.textContent).join('/'));
         check('未準備時 allGuestsReady 為 false', mf.allGuestsReady() === false);
         const hostUnready = mf.roomReadinessText({ isHost: true });
         check('房主看到未準備名單',
@@ -331,7 +333,20 @@
         const startBg = win.getComputedStyle(startBtn).backgroundColor;
         check('房間開始遊戲維持紅色', startBg === 'rgb(198, 40, 40)', startBg);
 
-        // 10. 離席：非莊家由電腦補位；莊家保留空位。
+        // 10. 表情面板：對話框圖示、表情格與文字輸入。
+        mf.toggleEmojiPanel(doc.getElementById('emojiBtn'));
+        const emojiInput = doc.querySelector('.emoji-chat-input');
+        const emojiButtons = doc.querySelectorAll('.emoji-grid button');
+        check('表情面板有文字輸入與完整表情',
+          Boolean(emojiInput) && emojiButtons.length === mf.EMOJIS.length,
+          emojiButtons.length + ' 個表情');
+        mf.closeEmojiPanel();
+        mf.game.mode = 'solo';
+        mf.sendChat('大家好');
+        const chatText = doc.querySelector('.emoji-bubble.chat-bubble .chat-text');
+        check('文字訊息顯示為對話泡泡', chatText?.textContent === '大家好', chatText?.textContent ?? 'missing');
+
+        // 11. 離席：非莊家由電腦補位；莊家保留空位。
         mf.game.mode = 'multi';
         mf.game.role = 'host';
         mf.game.seat = 0;

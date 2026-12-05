@@ -250,14 +250,17 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 .emoji-panel {
   position: fixed;
   z-index: 70;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
+  display: block;
   padding: 8px;
   border: 1px solid rgba(255, 235, 59, 0.8);
   border-radius: 12px;
   background: rgba(4, 32, 44, 0.96);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
 }
 .emoji-panel[hidden] { display: none; }
 .emoji-panel button {
@@ -267,6 +270,29 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
   border-radius: 8px;
 }
 .emoji-panel button:hover, .emoji-panel button:focus-visible { background: rgba(255, 255, 255, 0.16); }
+.emoji-chat-form { display: flex; gap: 4px; margin-top: 6px; }
+.emoji-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+.emoji-chat-input::placeholder { color: rgba(255, 255, 255, 0.55); }
+.emoji-chat-send {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #06384a;
+  background: #ffe58f;
+  border: 1px solid #ffe58f;
+  border-radius: 8px;
+}
 /* Test-only voice inspector, enabled by ?test=1&voice=1. */
 .voice-debug {
   position: fixed;
@@ -319,6 +345,12 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
   animation: emoji-float 2.6s ease-out forwards;
 }
 .emoji-bubble .emoji-face { font-size: clamp(26px, 4vw, 42px); line-height: 1; }
+.emoji-bubble.chat-bubble {
+  max-width: min(62vw, 260px);
+  border-radius: 12px;
+  white-space: normal;
+}
+.emoji-bubble .chat-text { font-size: 14px; line-height: 1.35; word-break: break-word; }
 .emoji-bubble .emoji-name { color: #ffe58f; font-size: clamp(11px, 1.3vw, 14px); font-weight: 700; }
 @keyframes emoji-float {
   0% { transform: translate(-50%, 12px) scale(0.6); opacity: 0; }
@@ -649,7 +681,9 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 #menuJoin:hover:not(:disabled),
 #menuStart:focus-visible:not(:disabled),
 #menuHost:focus-visible:not(:disabled),
-#menuJoin:focus-visible:not(:disabled) {
+#menuJoin:focus-visible:not(:disabled),
+.menu-actions button:hover:not(:disabled),
+.menu-actions button:focus-visible:not(:disabled) {
   background: #c62828;
   color: #fff;
   border-color: #ffcdd2;
@@ -709,17 +743,20 @@ body.waiting-room #meldPanel { visibility: hidden; }
   background: rgba(0, 0, 0, 0.06);
 }
 .room-player.you { background: rgba(140, 29, 29, 0.12); font-weight: 700; }
-.room-player-wrap { display: grid; gap: 2px; }
-.room-ready-note {
-  justify-self: start;
+.room-ready-action { display: flex; justify-content: center; margin: 8px 0 4px; }
+#roomReady { min-width: 180px; font-weight: 700; }
+#roomReady:disabled { opacity: 0.6; cursor: not-allowed; }
+.room-ready-badge {
+  margin-left: 6px;
   padding: 1px 8px;
   border-radius: 999px;
   background: #fff3e0;
   color: #8c1d1d;
   font-size: 0.75em;
   font-weight: 700;
+  white-space: nowrap;
 }
-.room-ready-note.ready { background: #e8f5e9; color: #2e7d32; }
+.room-ready-badge.ready { background: #e8f5e9; color: #2e7d32; }
 .room-player-role { color: #666; font-size: 0.85em; }
 .room-emoji-row { display: flex; justify-content: center; margin: -4px 0 10px; }
 #roomEmojiBtn, #roomHelpBtn { background: #fff; color: #8c1d1d; border-color: #8c1d1d; padding: 4px 18px; }
