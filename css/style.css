@@ -667,21 +667,15 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 .menu-tiles .tile-img img { height: clamp(22px, 5vw, 40px); width: auto; }
 .menu-actions { display: grid; gap: 8px; margin-top: 6px; }
 .menu-actions button { padding: 10px 16px; font-size: 1em; font-weight: 700; }
-.menu-actions button.primary { background: #c62828; color: #fff; border-color: #ffcdd2; }
-.menu-actions button.secondary { background: rgba(255, 255, 255, 0.9); color: #8c1d1d; border-color: #8c1d1d; }
-/* 主選單的房間選擇掣預設不是紅色；只有 hover／focus 時才轉紅。 */
-#menuStart, #menuHost, #menuJoin {
+.menu-actions button.primary { background: #fff; color: #8c1d1d; border-color: #8c1d1d; }
+.menu-actions button.secondary { background: #fff; color: #8c1d1d; border-color: #8c1d1d; }
+/* 主選單所有按鈕預設不是紅色；只有 hover／focus 時才轉紅。 */
+.menu-actions button {
   background: #fff;
   color: #8c1d1d;
   border-color: #8c1d1d;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-#menuStart:hover:not(:disabled),
-#menuHost:hover:not(:disabled),
-#menuJoin:hover:not(:disabled),
-#menuStart:focus-visible:not(:disabled),
-#menuHost:focus-visible:not(:disabled),
-#menuJoin:focus-visible:not(:disabled),
 .menu-actions button:hover:not(:disabled),
 .menu-actions button:focus-visible:not(:disabled) {
   background: #c62828;
@@ -743,8 +737,22 @@ body.waiting-room #meldPanel { visibility: hidden; }
   background: rgba(0, 0, 0, 0.06);
 }
 .room-player.you { background: rgba(140, 29, 29, 0.12); font-weight: 700; }
-.room-ready-action { display: flex; justify-content: center; margin: 8px 0 4px; }
-#roomReady { min-width: 180px; font-weight: 700; }
+.room-ready-action { display: grid; margin: 8px 0 4px; }
+/* 準備就緒掣搬出 .room-actions 之後，唔再自動繼承房間掣款式；這裡明確
+   重用 開始遊戲（primary）／離開房間（secondary）嘅同一套顏色。 */
+#roomReady {
+  padding: 10px 16px;
+  font-size: 1em;
+  font-weight: 700;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#roomReady.primary { background: #c62828; color: #fff; border-color: #ffcdd2; }
+#roomReady.secondary { background: #fff; color: #8c1d1d; border-color: #8c1d1d; }
+#roomReady.primary:hover:not(:disabled),
+#roomReady.primary:focus-visible:not(:disabled) { background: #b71c1c; border-color: #ffcdd2; }
+#roomReady.secondary:hover:not(:disabled),
+#roomReady.secondary:focus-visible:not(:disabled) { background: #c62828; color: #fff; border-color: #ffcdd2; }
 #roomReady:disabled { opacity: 0.6; cursor: not-allowed; }
 .room-ready-badge {
   margin-left: 6px;

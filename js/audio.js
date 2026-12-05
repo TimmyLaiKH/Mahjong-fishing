@@ -136,7 +136,7 @@ export function createMusic() {
   // created for this project (CC0 1.0). Both follow the effects switch and
   // the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/mahjong-tile-thud.wav?v=1.4.183';
+  const TILE_SOUND = 'assets/audio/mahjong-tile-thud.wav?v=1.4.184';
 
   function ensureContext() {
     if (context) return context;
