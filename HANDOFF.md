@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-06 · 版本 **1.4.196** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-06 · 版本 **1.4.196** · 主分支 `main`（已推送上線）
 
 ## 1. 專案是什麼
 
@@ -88,10 +88,14 @@
 
 ## 3. 工作環境與流程
 
-- 工作樹：`/home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table`（分支 `hkma-fan-table`）。
-  主 repo checkout：`/home/timmy/Mahjong-fishing`。
-- 在本工作樹開發 → commit → 回主 repo `git merge hkma-fan-table` → **直接 push `main`（不開 PR）**
-  → 用不同 cachebust 驗證線上是新程式碼。
+- **直接在 `/home/timmy/Mahjong-fishing`（`main`）改，commit 完即刻 `git push origin main`。**
+  舊 worktree `.worktrees/hkma-fan-table` 已經落後好多，**唔好再用**（要用就先 rebase 上 `main`）。
+- **每次改動都一定要 push**，唔可以只留 local commit、亦唔需要問用戶要唔要推。
+  push 後用新 cachebust 抓 `index.html`／`js/game.js` 確認線上真係新版本。
+- **每次改動都一定要同時更新 `HANDOFF.md`**（同一個 commit）：版本號、改咗乜、驗證結果、待辦。
+  用戶隨時會換 agent 接手，`HANDOFF.md` 同已推上線嘅程式碼唔一致就等於冇做完。
+- **唔好叫用戶開 localhost**：佢開唔到本機伺服器。起 server、headless Chrome 檢查係 agent 自己做，
+  用戶只會收到線上連結 `https://timmylaikh.github.io/Mahjong-fishing/?v=<版本>`。
 - Node 不在 PATH 時用 `/home/timmy/.local/node/bin/node`；Pillow 只在 `/home/timmy/miniconda3/bin/python3`。
 - push 用 `~/.git-credentials-mahjong`（如需重新設定 credential helper）。
 - 瀏覽器檢查一律用 `?test=1&v=<全新數字或版本>`，例如 `?test=1&v=1.4.164-check-1`。
@@ -190,6 +194,8 @@ git diff --check
   `房主已離開` 等）；改之前先查 `AGENTS.md`。
 - HKMA《香港麻雀總例》是最終番數依據；`自訂牌型` 標籤只出現在牌型一覽，結算與語音不出現。
 - 不使用 subagent；回覆使用者一律繁體中文。
+- **每次改動都要 push 上 `main`，並在同一個 commit 更新本文件 `HANDOFF.md`**（用戶 2026-12-06 明確要求）。
+- **不要給用戶 localhost 連結**：他開不到本機伺服器，只給 GitHub Pages 線上連結。
 
 ## 5. 檔案地圖（速查）
 

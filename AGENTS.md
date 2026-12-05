@@ -16,6 +16,9 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 ## Current state and handoff (2026-12-03)
 
 - User preference: **always reply in Traditional Chinese (繁體中文)**, including progress messages and final answers. Keep code, identifiers, file paths and test names unchanged.
+- **Always push — never leave a local-only commit (2026-12-06).** Finishing a change means: commit on `main`, `git push origin main`, then confirm GitHub Pages serves the new `?v=` pin. Do not ask the user whether to push and do not stop at "committed locally"; the user plays on the live site.
+- **Never hand the user a localhost URL (2026-12-06).** They cannot open a local server from their machine. Running the game for inspection is the agent's job (headless Chrome against files served from WSL); what the user gets is the live link `https://timmylaikh.github.io/Mahjong-fishing/?v=<version>`.
+- **Always update `HANDOFF.md` in the same commit (2026-12-06).** The user may switch to another agent at any moment, so `HANDOFF.md` must always state the current version, what just changed, the verification results and anything still pending. A change is not finished until `HANDOFF.md` matches the code that was pushed.
 - Source of truth: **make every change inside WSL at `/home/timmy/Mahjong-fishing`**. The WSL checkout is the newest version of the game; do not edit Windows copies or other directories. Use `wsl.exe -e bash -lc 'cd /home/timmy/Mahjong-fishing && ...'` for edits. Windows Chrome may only be used to run browser tests against files served from WSL.
 - Current version: **1.4.196**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
@@ -33,7 +36,7 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - 青龍 passive (1.4.174/175) is **點睛**: while any dragon is seated, every new tile — including flowers — rolls `Math.random() < KING_TILE_ODDS` (1/20) once for `king: true`; four dragons do not raise the odds. Each 王牌 held by a dragon adds +1 fan (`kingCountForSeat()` → `applyPassiveBonus()` / `applyKingBonus()`), while non-dragons get nothing. The fan also appears in `result.patterns` as `王牌（N 番）`. 碰／上／明槓／暗槓 keep flags in `meld.kings[]`; flowers use the parallel `flowerKings[]` arrays. King flags travel in sea snapshots, `fishCaught`/`hook` messages, discards, claim messages, peek replies and `compactWinResult`. Rendering uses **pre-baked** `assets/tiles/faces/king/<id>.png` via `loadKingImages()` / `king: true`; never add a DOM badge overlay again — it would not scale or rotate with the tile. The old "opponents cannot pung/kong your discard" rule was removed from `canDeclareMeld()`.
 - Characters (1.4.171): 玄武 (`assets/characters/turtle.png`) now uses the user-supplied transparent PNG directly — no luminance matte, corners alpha 0, no dark box. `CHARACTER_ASSET_VERSION = '1.4.171'`. The waiting-room picker has a body-level fixed balloon help (`#characterTip`, `showCharacterTip()` / `pinCharacterTip()` / `hideCharacterTip()`) with name + passive/active badge + skill description; hover/focus previews, a pick pins the bubble for 4 seconds. Event listeners are delegated on `#roomCharacters` because `renderRoom()` rebuilds the buttons; re-anchor an open bubble after each rebuild. 玩法說明 has a fourth tab 角色技能 (`renderHelpCharacters()` fills `#helpCharacterList`). 鳳凰→朱雀 and 神龍→青龍 are display-name only changes (ids `phoenix` / `dragon` unchanged).
 - Always re-read `game.abilityState[game.seat].cooldowns` inside click handlers: `startCooldown()` replaces the object, so captured references go stale (this was the guest-side "cooling giraffe still opens the picker" bug).
-- Working tree: `/home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table` (branch `hkma-fan-table`); main checkout: `/home/timmy/Mahjong-fishing`. Commit on the branch, merge to `main` locally, then push `main` directly (no PR).
+- Working tree: work directly in the main checkout `/home/timmy/Mahjong-fishing` on branch `main` and push it (no PR, no merge step). The old `/home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table` worktree is **stale** (branch `hkma-fan-table` is far behind `main`) — do not develop there unless you first rebase it onto `main`.
 - Recent work: character art and skill buttons (玄武 / 企鵝 / 龍 / 招財貓 etc.) are complete; the 43 tile PNGs, fixed HUD/canvas geometry, the five allowed localStorage keys and `FAN_CAP = Infinity` are unchanged.
 - **See `HANDOFF.md` at the repo root for the full handover**: workflow, version bump order, verification commands, constraints and pending ideas.
 
@@ -48,6 +51,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 `?test=1` exposes `window.__mf` for browser probes; it must not change production behaviour.
 Use a fresh cache-busting `v` for every browser check. If `node` is not on PATH use
 `/home/timmy/.local/node/bin/node`.
+That local server exists only for the agent's own headless checks — the user cannot open a
+`localhost` URL, so never send them one; push and give them the Pages link instead.
 
 Before committing, run:
 
