@@ -132,10 +132,11 @@ export function createMusic() {
     effectsEnabled = Boolean(value);
   }
 
-  // The click is synthesised; the tile strike is a short CC0 Freesound
-  // recording. Both follow the effects switch and the master volume.
+  // The click is synthesised; the tile thud is an original low-frequency WAV
+  // created for this project (CC0 1.0). Both follow the effects switch and
+  // the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/mahjong-tile-strike.mp3?v=1.4.61';
+  const TILE_SOUND = 'assets/audio/mahjong-tile-thud.wav?v=1.4.181';
 
   function ensureContext() {
     if (context) return context;
@@ -174,7 +175,7 @@ export function createMusic() {
     if (!effectsEnabled || masterVolume <= 0) return;
     try {
       const effect = new Audio(TILE_SOUND);
-      effect.volume = Math.min(1, masterVolume * 1.1);
+      effect.volume = Math.min(1, masterVolume);
       const result = effect.play();
       if (result?.catch) result.catch(() => {}); // sound is optional
     } catch { /* sound is optional */ }

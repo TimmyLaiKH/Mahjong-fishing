@@ -692,6 +692,17 @@ body.waiting-room #meldPanel { visibility: hidden; }
   background: rgba(0, 0, 0, 0.06);
 }
 .room-player.you { background: rgba(140, 29, 29, 0.12); font-weight: 700; }
+.room-player-wrap { display: grid; gap: 2px; }
+.room-ready-note {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff3e0;
+  color: #8c1d1d;
+  font-size: 0.75em;
+  font-weight: 700;
+}
+.room-ready-note.ready { background: #e8f5e9; color: #2e7d32; }
 .room-player-role { color: #666; font-size: 0.85em; }
 .room-emoji-row { display: flex; justify-content: center; margin: -4px 0 10px; }
 #roomEmojiBtn, #roomHelpBtn { background: #fff; color: #8c1d1d; border-color: #8c1d1d; padding: 4px 18px; }
@@ -770,6 +781,19 @@ input.switch:focus-visible { outline: 2px solid #ffb300; outline-offset: 2px; }
 .duration-controls b { min-width: 3.4em; }
 .duration-text { width: 4.5em; font: inherit; padding: 4px 6px; border-radius: 6px; text-align: center; }
 #roomStartingMoneyText, #matchStartingMoneyText { width: 8em; }
+/* 開始遊戲預設不是紅色；只有滑鼠移上去或鍵盤聚焦時才轉紅。 */
+#roomStart {
+  background: #fff;
+  color: #8c1d1d;
+  border-color: #8c1d1d;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#roomStart:hover:not(:disabled),
+#roomStart:focus-visible:not(:disabled) {
+  background: #c62828;
+  color: #fff;
+  border-color: #ffcdd2;
+}
 #moneyCount { color: #a5ff6b; }
 
 .match-setup {

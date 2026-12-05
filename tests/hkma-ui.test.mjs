@@ -285,12 +285,12 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.180/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.180/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.180/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.180/);
-  assert.match(readme, /\?v=1\.4\.180/);
-  assert.match(changelog, /^## 1\.4\.180/m);
+  assert.match(html, /css\/style\.css\?v=1\.4\.181/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.181/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.181/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.181/);
+  assert.match(readme, /\?v=1\.4\.181/);
+  assert.match(changelog, /^## 1\.4\.181/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
   // seated (one roll per tile, never scaled by dragon count). Each 王牌 held by
@@ -650,8 +650,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.180/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.180/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.181/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.181/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1037,6 +1037,31 @@ test('1.4.180 座位與載入畫面', () => {
   assert.match(payout, /function nextActiveDealer\(dealerSeat, seats\)/);
   assert.match(payout, /activeSeats = null/);
   assert.match(css, /#loading \{ background: #06384a; z-index: 100; \}/);
+});
+
+test('1.4.181 準備、按鈕與打牌聲', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const game = readFileSync('js/game.js', 'utf8');
+  const css = readFileSync('css/style.css', 'utf8');
+  const audio = readFileSync('js/audio.js', 'utf8');
+  const credits = readFileSync('CREDITS.md', 'utf8');
+  assert.match(html, /roomReady/);
+  assert.match(game, /readySeats: \[\]/);
+  assert.match(game, /function toggleReady\(\)/);
+  assert.match(game, /function allGuestsReady\(\)/);
+  assert.match(game, /function roomReadinessText\(/);
+  assert.match(game, /net\.on\('ready'/);
+  assert.match(game, /t: 'readyState'/);
+  assert.match(game, /仍有好友未準備/);
+  assert.match(game, /ui\.roomStart\.disabled = !isHost \|\| \(isMultiHost && !allGuestsReady\(\)\)/);
+  assert.match(css, /#roomStart \{[^}]*background: #fff;/);
+  assert.match(css, /#roomStart:hover:not\(:disabled\)[^{]*\{[^}]*background: #c62828;/);
+  assert.match(css, /\.room-ready-note/);
+  assert.match(audio, /mahjong-tile-thud\.wav\?v=1\.4\.181/);
+  assert.match(credits, /mahjong-tile-thud\.wav/);
+  const wav = readFileSync('assets/audio/mahjong-tile-thud.wav');
+  assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(wav.subarray(8, 12).toString('ascii'), 'WAVE');
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

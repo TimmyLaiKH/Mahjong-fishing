@@ -44,9 +44,9 @@
 
 ## 打牌音效
 
-- 來源：[Detective_Lemons – tiles fall on corkboard](https://freesound.org/s/785585/)，Freesound，原本為電影《mahjong cowboy》錄製的麻將牌碰撞聲。
-- 授權：**CC0 1.0**（公有領域貢獻）。
-- 處理方式：從 HQ MP3 預覽檔截取一次清晰的牌張撞擊，正規化音量並加上極短淡入淡出，輸出為 `assets/audio/mahjong-tile-strike.mp3`；按鈕點擊音仍由 WebAudio 合成。
+- 來源：**本專案原創合成**，以 Python／NumPy 產生低頻木質撞擊與短促低通噪音，不使用第三方錄音。
+- 授權：**CC0 1.0**（本專案原創素材，釋出至公有領域；可自由使用、修改與商業使用）。
+- 處理方式：峰值約 104 Hz、長度 0.24 秒，經正規化與短淡入淡出，輸出為 `assets/audio/mahjong-tile-thud.wav`；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
 
 ## 次要規則參考
 
@@ -66,7 +66,7 @@
 完整字串：
 
 ```
-Background: Olivier Dugornay / Ifremer, CC BY 4.0, via Wikimedia Commons. Tiles: FluffyStuff / Lilia Chen May Wither, CC0. Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: Detective_Lemons, CC0, via Freesound.
+Background: Olivier Dugornay / Ifremer, CC BY 4.0, via Wikimedia Commons. Tiles: FluffyStuff / Lilia Chen May Wither, CC0. Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: original low-frequency tile thud, CC0.
 ```
 - 主選單招財貓與 favicon：`assets/icons/maneki-neko-gemini.png`，由 Gemini 於 2026-11-26 生成，提示關鍵字為卡通招財貓持釣竿與發牌、繁體「招福」，透明背景；棋牌 PNG 未改動。
 - 示範用貓咪釣魚船與魚竿：`assets/icons/cat-on-boat.png`、`assets/icons/fishing-rod.png`，由 Gemini 於 2026-11-26 生成，透明背景；角色與竿分層，魚線與鉤子仍由程式繪製。

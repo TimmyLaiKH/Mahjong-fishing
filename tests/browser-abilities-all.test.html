@@ -286,6 +286,43 @@
         mf.game.match.money = [100, 50, 0, 80];
         const endMessage = mf.matchEndMessage();
         check('比賽結束不列已離開座位', !endMessage.includes('空位'), endMessage);
+
+        // 9. 房間準備狀態
+        mf.game.mode = 'multi';
+        mf.game.role = 'guest';
+        mf.game.seat = 1;
+        mf.game.players = [
+          { seat: 0, name: '房主', isBot: false, isEmpty: false, character: 'squid' },
+          { seat: 1, name: '我', isBot: false, isEmpty: false, character: 'dragon' },
+          { seat: 2, name: '好友', isBot: false, isEmpty: false, character: 'bee' },
+          { seat: 3, name: 'AI', isBot: true, isEmpty: false, character: 'pig-boat' },
+        ];
+        mf.game.readySeats = [];
+        mf.renderRoom();
+        const readyBtn = doc.getElementById('roomReady');
+        const startBtn = doc.getElementById('roomStart');
+        const waitHint = doc.getElementById('roomWaitHint');
+        check('Guest 看到準備就緒按鈕',
+          readyBtn && !readyBtn.hidden && readyBtn.textContent === '準備就緒',
+          readyBtn ? readyBtn.textContent : 'missing');
+        check('Guest 未準備時顯示準備提示',
+          waitHint.textContent.includes('準備就緒'), waitHint.textContent);
+        const notes = Array.from(doc.querySelectorAll('.room-ready-note'))
+          .map((node) => node.textContent);
+        check('未準備提示顯示在 Guest 上方',
+          notes.length === 2 && notes.every((text) => text === '請準備'), notes.join('/'));
+        check('未準備時 allGuestsReady 為 false', mf.allGuestsReady() === false);
+        const hostUnready = mf.roomReadinessText({ isHost: true });
+        check('房主看到未準備名單',
+          hostUnready.includes('好友') && hostUnready.includes('未準備'), hostUnready);
+        mf.game.readySeats = [1, 2];
+        mf.renderRoom();
+        check('全部 Guest 就緒提示',
+          mf.roomReadinessText({ isHost: true }).includes('房間所有人已就緒'));
+        check('Guest 已準備可取消', readyBtn.textContent === '取消準備');
+        check('全部就緒時 allGuestsReady 為 true', mf.allGuestsReady() === true);
+        const startBg = win.getComputedStyle(startBtn).backgroundColor;
+        check('開始遊戲按鈕預設非紅色', startBg === 'rgb(255, 255, 255)', startBg);
       } catch (error) {
         errors.push(String(error));
       }

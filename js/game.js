@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.180';
+} from './tiles.js?v=1.4.181';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.180';
+} from './rules.js?v=1.4.181';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.180';
+} from './abilities.js?v=1.4.181';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -68,7 +68,8 @@ const ui = {
   roomWinds: el('roomWinds'), roomBase: el('roomBase'), roomBaseText: el('roomBaseText'),
   roomBaseValue: el('roomBaseValue'), roomMinFan: el('roomMinFan'), roomFanCap: el('roomFanCap'),
   customPatternsToggle: el('customPatternsToggle'), customPatternsValue: el('customPatternsValue'),
-  roomStart: el('roomStart'), roomLeave: el('roomLeave'), roomMessage: el('roomMessage'),
+  roomStart: el('roomStart'), roomReady: el('roomReady'),
+  roomLeave: el('roomLeave'), roomMessage: el('roomMessage'),
   settingsMusic: el('settingsMusic'), settingsSound: el('settingsSound'),
   mainVolume: el('mainVolume'), mainVolumeValue: el('mainVolumeValue'),
   musicVolume: el('musicVolume'), musicVolumeValue: el('musicVolumeValue'),
@@ -314,6 +315,7 @@ const game = {
   declinedFlowerWin: false,
   abilityState: {},
   winStreak: [0, 0, 0, 0],   // consecutive wins per seat, for 招財貓 連勝
+  readySeats: [],           // guest seats that pressed 準備就緒 in the lobby
   seenAbilityActions: new Set(),
   pendingPeek: null,        // { seat, target, tiles, melds, until } — giraffe result
   peekKey: null,            // signature of the rendered peek card
@@ -3159,7 +3161,7 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   if (match.handNumber >= match.winds * 4 - 1
     && winner === match.dealerSeat
     && bestSeats(settled.money, activeSeatIndices()).includes(match.dealerSeat)) {
-    const nextDealer = (match.dealerSeat + 1) % 4;
+    const nextDealer = nextActiveSeat(match.dealerSeat);
     settled.dealerSeat = nextDealer;
     settled.repeatCount = 0;
     settled.handNumber = match.handNumber + 1;
@@ -4481,6 +4483,7 @@ function openSoloRoom() {
   game.seat = 0;
   game.roomCode = null;
   game.players = defaultSoloPlayers();
+  game.readySeats = [];
   game.roomSettings = {
     hookSpeed: game.hookSpeed,
     gameSeconds: game.settings.gameSeconds,
@@ -4517,6 +4520,7 @@ async function openRoom() {
   game.playerId = randomPlayerId();
   game.roomCode = makeRoomCode();
   game.players = defaultRoomPlayers();
+  game.readySeats = [];
   game.roomSettings = {
     hookSpeed: game.hookSpeed, gameSeconds: game.settings.gameSeconds,
     ...game.matchSetup,
@@ -4572,6 +4576,7 @@ async function joinRoom() {
   game.role = 'guest';
   game.playerId = randomPlayerId();
   game.roomCode = code;
+  game.readySeats = [];
   // Stay on the join screen until the host actually welcomes us. A stale
   // PeerJS id can open a data channel after the host left, and showing the
   // room screen first made an empty, unusable lobby look like a valid room.
@@ -4613,9 +4618,7 @@ function renderRoom() {
   if (ui.room) ui.room.setAttribute('aria-label', isSoloRoom ? '單機房間' : '聯機房間');
   if (ui.roomTitle) ui.roomTitle.textContent = isSoloRoom ? '單機房間' : '聯機房間';
   if (ui.roomWaitHint) {
-    ui.roomWaitHint.textContent = isSoloRoom
-      ? '三位 AI 對手已自動補位，按下「開始遊戲」即可開始。'
-      : '所有人加入後，請等待房主按下「開始遊戲」。';
+    ui.roomWaitHint.textContent = roomReadinessText({ isSoloRoom, isHost });
   }
   if (ui.roomShareBlock) ui.roomShareBlock.hidden = isSoloRoom;
   if (ui.roomCode) ui.roomCode.textContent = isSoloRoom || !game.roomCode ? '—' : game.roomCode;
@@ -4631,7 +4634,16 @@ function renderRoom() {
   }
   if (ui.roomStart) {
     ui.roomStart.hidden = false;
-    ui.roomStart.disabled = !isHost;
+    ui.roomStart.disabled = !isHost || (isMultiHost && !allGuestsReady());
+  }
+  if (ui.roomReady) {
+    const guestView = game.mode === 'multi' && game.role === 'guest';
+    const ready = isSeatReady(game.seat);
+    ui.roomReady.hidden = !guestView;
+    ui.roomReady.disabled = !guestView;
+    ui.roomReady.textContent = ready ? '取消準備' : '準備就緒';
+    ui.roomReady.classList.toggle('primary', !ready);
+    ui.roomReady.classList.toggle('secondary', ready);
   }
   if (ui.roomGuestInfo) ui.roomGuestInfo.hidden = isHost;
   if (ui.roomGameDuration) {
@@ -4700,6 +4712,16 @@ function renderRoom() {
     ui.roomPlayers.innerHTML = '';
     const players = game.players.length ? game.players : defaultRoomPlayers();
     for (const player of players) {
+      const wrap = document.createElement('div');
+      wrap.className = 'room-player-wrap';
+      const guest = !isSoloRoom && !player.isEmpty && !player.isBot && player.seat !== 0;
+      if (guest) {
+        const note = document.createElement('div');
+        const ready = isSeatReady(player.seat);
+        note.className = 'room-ready-note' + (ready ? ' ready' : '');
+        note.textContent = ready ? '已準備' : '請準備';
+        wrap.appendChild(note);
+      }
       const row = document.createElement('div');
       row.className = `room-player${player.seat === game.seat ? ' you' : ''}`;
       const label = document.createElement('span');
@@ -4729,7 +4751,8 @@ function renderRoom() {
         button.addEventListener('click', () => toggleAiSeat(player.seat));
         row.appendChild(button);
       }
-      ui.roomPlayers.appendChild(row);
+      wrap.appendChild(row);
+      ui.roomPlayers.appendChild(wrap);
     }
   }
 }
@@ -4801,6 +4824,17 @@ function commitRoomBaseText() {
   updateRoomSettings();
 }
 
+/** Guest toggles 準備就緒. The host remains authoritative and rebroadcasts. */
+function toggleReady() {
+  if (game.mode !== 'multi' || game.role !== 'guest') return;
+  const ready = !isSeatReady(game.seat);
+  game.readySeats = ready
+    ? [...new Set([...game.readySeats, game.seat])]
+    : game.readySeats.filter((seat) => seat !== game.seat);
+  net.sendToHost({ t: 'ready', seat: game.seat, ready });
+  renderRoom();
+}
+
 /** Start whichever lobby is open: solo begins locally, multiplayer broadcasts. */
 function startRoomGame() {
   if (game.mode === 'multi') {
@@ -4829,8 +4863,19 @@ function startRoomGame() {
 
 function startMultiGame() {
   if (game.mode !== 'multi' || !net.isHost) return;
+  const unready = unreadyGuestSeats();
+  if (unready.length) {
+    const names = unready.map((seat) => {
+      const player = game.players.find((item) => item?.seat === seat);
+      return playerDisplayName(player);
+    }).join('、');
+    setRoomMessage('仍有好友未準備：' + names);
+    renderRoom();
+    return;
+  }
   // A fresh match uses the settings chosen in the room, including 起糊 and 上限番數.
   if (game.match?.over) resetMatch(game.matchSetup);
+  game.readySeats = [];
   fillEmptySeatsWithBots();
   const seatWind = seatZeroWind(game.match);
   const msg = {
@@ -4867,6 +4912,7 @@ function applyMultiStart(msg) {
   game.rematchVotes = [];
   game.rematchRequired = [];
   game.rematchMessage = '';
+  game.readySeats = [];
   closeModal('joinScreen');
   closeModal('roomScreen');
   ui.overlay.classList.remove('show');
@@ -5217,6 +5263,47 @@ function nextActiveSeat(seat) {
   return active[0];
 }
 
+/** Human guests (not the host, not AI, not an empty seat) must all press
+ *  準備就緒 before the host may start a multiplayer match. */
+function guestSeatsForReady() {
+  return game.players
+    .filter((player) => player && !player.isEmpty && !player.isBot && player.seat !== 0)
+    .map((player) => player.seat);
+}
+
+function isSeatReady(seat) {
+  return Array.isArray(game.readySeats) && game.readySeats.includes(seat);
+}
+
+function unreadyGuestSeats() {
+  return guestSeatsForReady().filter((seat) => !isSeatReady(seat));
+}
+
+function allGuestsReady() {
+  return unreadyGuestSeats().length === 0;
+}
+
+/** One line in the existing #roomWaitHint slot, next to the old AI hint. */
+function roomReadinessText({ isSoloRoom = false, isHost = false } = {}) {
+  if (isSoloRoom) return '三位 AI 對手已自動補位，按下「開始遊戲」即可開始。';
+  if (!isHost) {
+    return isSeatReady(game.seat)
+      ? '你已準備，等待房主開始遊戲。'
+      : '請按下「準備就緒」，等待房主開始遊戲。';
+  }
+  const guests = guestSeatsForReady();
+  if (!guests.length) return '目前沒有好友加入；可直接開始遊戲，或等待好友加入。';
+  const unready = unreadyGuestSeats();
+  if (unready.length) {
+    const names = unready.map((seat) => {
+      const player = game.players.find((item) => item?.seat === seat);
+      return playerDisplayName(player) + '（未準備）';
+    }).join('、');
+    return '等待好友準備：' + names;
+  }
+  return '房間所有人已就緒，房主可開始遊戲。';
+}
+
 /** Shared terminal overlay for solo and 聯機 hands. Solo advances with one
  *  press; multiplayer waits for every human. A completed match swaps the next
  *  button to 開新一場 and keeps the same vote flow. */
@@ -5333,6 +5420,7 @@ function reopenMultiRoomSettings() {
   game.rematchNewMatch = false;
   game.aiStates = {};
   game.pendingMultiStart = null;
+  game.readySeats = [];
   ui.overlay.classList.remove('show');
   for (const id of ['helpPanel', 'settingsPanel', 'scorePanel']) closeModal(id);
   game.state = S.LOADING;
@@ -5590,6 +5678,7 @@ function resetMultiState() {
   game.seat = 0;
   game.roomCode = null;
   game.players = [];
+  game.readySeats = [];
   game.claimBoxes = [];
   game.claimedKeys = new Set();
   game.claimPriorities = new Map();
@@ -5678,6 +5767,7 @@ function removeGuestSeat(player) {
   delete game.inkUntil[seat];
   delete game.frozenUntil[seat];
   delete game.hookPeers[seat];
+  game.readySeats = game.readySeats.filter((value) => value !== seat);
   game.claimBoxes = game.claimBoxes.filter((box) => box.seat !== seat);
   game.pendingAiClaims = game.pendingAiClaims.filter((claim) => claim.seat !== seat);
   for (const [sourceKey, state] of game.claimPriorities) {
@@ -5689,6 +5779,7 @@ function removeGuestSeat(player) {
     if (kong.seat === seat) game.pendingKongs.delete(sourceKey);
   }
   net.broadcast({ t: 'players', players: game.players });
+  net.broadcast({ t: 'readyState', readySeats: game.readySeats });
   refreshMultiBots();
   renderRoom();
   renderMeldsPanel();
@@ -5735,8 +5826,10 @@ function wireNetEvents() {
       playerId: conn.peer,
       name: botNameForSeat(seat),
     };
+    game.readySeats = game.readySeats.filter((value) => value !== seat);
     conn.send({
       t: 'welcome', seat, players: game.players, settings: game.roomSettings,
+      readySeats: game.readySeats,
     });
     net.broadcast({ t: 'players', players: game.players });
     refreshMultiBots();
@@ -5789,6 +5882,7 @@ function wireNetEvents() {
     if (game.roomCode) deadRooms.delete(game.roomCode);
     game.seat = msg.seat;
     adoptPlayersList(msg.players);
+    game.readySeats = Array.isArray(msg.readySeats) ? [...msg.readySeats] : [];
     game.roomSettings = { ...msg.settings };
     applyMatchSetup(normalizeMatchSetup(msg.settings));
     // Only now is the room confirmed live, so reveal the lobby.
@@ -5796,6 +5890,28 @@ function wireNetEvents() {
     openModal('roomScreen');
     setWaitingRoom(true);
     setRoomMessage(`你的座位：${seatName(msg.seat)}`);
+    renderRoom();
+  });
+
+  net.on('ready', (msg, conn) => {
+    if (!net.isHost || game.mode !== 'multi') return;
+    const player = game.players.find((item) => item?.seat === msg.seat
+      && item.playerId === conn.peer && !item.isEmpty && !item.isBot);
+    if (!player) return;
+    if (msg.ready) {
+      if (!game.readySeats.includes(player.seat)) game.readySeats.push(player.seat);
+    } else {
+      game.readySeats = game.readySeats.filter((seat) => seat !== player.seat);
+    }
+    net.broadcast({ t: 'readyState', readySeats: game.readySeats });
+    renderRoom();
+  });
+
+  net.on('readyState', (msg) => {
+    if (game.mode !== 'multi' || net.isHost) return;
+    game.readySeats = Array.isArray(msg.readySeats)
+      ? msg.readySeats.filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
+      : [];
     renderRoom();
   });
 
@@ -5821,6 +5937,7 @@ function wireNetEvents() {
     game.rematchNewMatch = false;
     game.aiStates = {};
     game.pendingMultiStart = null;
+    game.readySeats = [];
     game.state = S.LOADING;
     setMultiUIVisibility(false);
     game.roomSettings = { ...msg.settings };
@@ -8551,6 +8668,7 @@ function wireInput() {
   window.addEventListener('resize', syncCharacterTip);
   document.addEventListener('scroll', syncCharacterTip, true);
   ui.roomStart.addEventListener('click', startRoomGame);
+  ui.roomReady?.addEventListener('click', toggleReady);
   ui.roomLeave.addEventListener('click', leaveRoom);
   ui.roomCopy.addEventListener('click', copyRoomLink);
   ui.roomGameDuration.addEventListener('input', updateRoomSettings);
@@ -8729,13 +8847,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.180';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.181';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.180';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.181';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -8805,7 +8923,8 @@ if (new URLSearchParams(location.search).has('test')) {
     startClaimPriority, priorityPending, priorityBlocksAction, passPriority, applyPriorityRegistration,
     applyPriorityPass, beginKongOpportunity, finishKongOpportunity, cancelKongBySource,
     scheduleAiKongRob, seatHasPendingKong, robKong,
-    commitRoomDurationText, renderRoom,
+    commitRoomDurationText, renderRoom, toggleReady, guestSeatsForReady,
+    isSeatReady, unreadyGuestSeats, allGuestsReady, roomReadinessText,
     syncHostSeaPause, stepHostSea, updateFish, broadcastSeaSnapshot, paused, simulationPaused, modalOpen, keepsSeaMoving,
     renderGhostRods, HOOK_BROADCAST_INTERVAL,
     resetMatch, cloneMatch, adoptMatch, recordRoundResult, payoutSummary,
