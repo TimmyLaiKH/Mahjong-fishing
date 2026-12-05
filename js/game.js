@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.184';
+} from './tiles.js?v=1.4.185';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.184';
+} from './rules.js?v=1.4.185';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.184';
+} from './abilities.js?v=1.4.185';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -4789,7 +4789,7 @@ function copyRoomLink() {
   const link = ui.roomLink?.value ?? '';
   if (!link) return;
   navigator.clipboard?.writeText(link).then(
-    () => setRoomMessage('分享連結已複製。'),
+    () => showToast('分享連結已複製。'),
     () => { ui.roomLink?.select(); setRoomMessage('請手動複製上方連結。'); },
   );
 }
@@ -8918,13 +8918,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.184';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.185';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.184';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.185';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
