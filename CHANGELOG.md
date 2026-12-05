@@ -1,3 +1,14 @@
+## 1.4.196 — 釣線與鉤子合併為同一個物件
+
+- 用戶指出「鉤同線而家好似兩個物件」，要求合併成一個物件再睇效果。
+- 原因：`drawRod()` 先畫一條 3px 白色 `lineTo`，再喺線尾用 `ctx.fillText('🪝')` 貼一個 56px 嘅橙色 emoji，兩者顏色、粗細、旋轉都各自獨立，所以睇落係「一條線 + 一個鉤」兩件物件。
+- 新增 `drawLineAndHook(tipX, tipY, hookX, hookY, width = 3)`：由竿尖一路畫到鉤，**同一條 path** 完成魚絲、鉤柄、U 形鉤彎、鉤尖同倒刺（`arc()` + `lineTo()`），一次過描邊，所以鉤永遠貼住線尾，任何角度都唔會分離或走位。
+- 鉤以「沿線方向」為本地 +y 旋轉（`ctx.rotate(angle - Math.PI / 2)`），所以出鈎方向改變時鉤身自動跟住線走，唔再需要另一套 `lineAngle` 計算。
+- 先描一層半透明深色 `rgba(4, 32, 44, 0.45)` 光暈（`width + 2.5`），再描白色 `#eaf6fa`，令同一個物件喺明亮天空同深色海底都睇得清，但唔會變返兩件。
+- `drawGhostRod()` 同步改用同一個 helper（沿用 `globalAlpha = 0.3`），對手幽靈竿嘅線同鉤亦一致。
+- 移除兩處 `fillText('🪝', 0, 0)` 同相關 `ctx.font` / `lineAngle` 設定；`hookPositionFor()`、`maxHookLength()`、catch 判定同聯機 hook 同步全部不變（純視覺改動）。
+- 測試：`tests/hkma-ui.test.mjs` 內 1.4.126／1.4.131 嘅靜態斷言改為檢查 `drawLineAndHook(...)` 同 helper 內容（`Math.atan2(dy, dx)`、`ctx.arc(`、無 `🪝`），版本 pin 升至 1.4.196。驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0。
+
 ## 1.4.195 — 回退 1.4.194 rod 改動（恢復 1.4.193 行為）
 
 - 用戶回報 1.4.194 嘅單一時鐘統一喺實際遊戲中「broken」，要求回退到較好嘅 1.4.193 版本。

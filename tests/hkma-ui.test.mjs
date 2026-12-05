@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.195/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.195/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.195/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.195/);
-  assert.match(readme, /\?v=1\.4\.195/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.196/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.196/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.196/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.196/);
+  assert.match(readme, /\?v=1\.4\.196/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -702,8 +702,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.195/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.195/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.196/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.196/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -927,7 +927,11 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.doesNotMatch(game, /seconds \/ 1\.2 \* motionSpeedFactor/);
   assert.match(rodDraw128, /hookX = visTipX \+ Math\.sin\(pendulum\) \* previewLen/);
   assert.match(rodDraw128, /hookY = visTipY \+ Math\.cos\(pendulum\) \* previewLen/);
-  assert.match(rodDraw128, /ctx\.moveTo\(visTipX, visTipY\)/);
+  // 1.4.196: the string and the hook are ONE object. drawRod hands the visible
+  // rod tip and the live hook point to a single path helper instead of stroking
+  // a line and pasting a separate 🪝 glyph on the end.
+  assert.match(rodDraw128, /drawLineAndHook\(visTipX, visTipY, hookX, hookY\)/);
+  assert.doesNotMatch(rodDraw128, /🪝/);
 
   // 1.4.145: rod handle shifted toward the bottom-right of the character.
   assert.match(game, /ROD_GRIP_DX = /);
@@ -959,10 +963,18 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function startCast(') + 1200,
   );
   assert.match(castFn137, /game\.rodAngle = aimPendulum\(\);/);
-  // 1.4.131: hook glyph rotates to follow the fishing line / aim direction.
-  assert.match(rodDraw128, /Math\.atan2\(hookY - visTipY, hookX - visTipX\)/);
-  assert.match(rodDraw128, /ctx\.translate\(hookX, hookY\)/);
-  assert.match(rodDraw128, /ctx\.rotate\(lineAngle - Math\.PI \/ 2\)/);
+  // 1.4.131 → 1.4.196: the hook is no longer a rotated glyph; the shared
+  // line+hook path aligns itself with the line direction (Math.atan2(dy, dx))
+  // so the hook can never sit at a different angle from the string.
+  const lineHookFn = game.slice(
+    game.indexOf('function drawLineAndHook('),
+    game.indexOf('function drawGhostRod('),
+  );
+  assert.match(lineHookFn, /Math\.atan2\(dy, dx\)/);
+  assert.match(lineHookFn, /ctx\.translate\(hookX, hookY\)/);
+  assert.match(lineHookFn, /ctx\.rotate\(angle - Math\.PI \/ 2\)/);
+  assert.match(lineHookFn, /ctx\.moveTo\(0, Math\.min\(-len, -HOOK_SHANK\)\)/);
+  assert.match(lineHookFn, /ctx\.arc\(/);
   // 1.4.142: all characters share one waterline level; room UI simplified.
   assert.doesNotMatch(game, /WATER_TOP \* 0\.55/);
   assert.doesNotMatch(html, /id="roomAvatars"/);
@@ -1028,9 +1040,10 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function drawRod('),
     game.indexOf('function draw(dt)'),
   );
-  // 1.4.126: one hook — the drawn line and the catch point are the same.
-  assert.match(rodDraw123, /ctx\.lineTo\(hookX, hookY\)/);
-  assert.match(rodDraw123, /fillText\('🪝', 0, 0\)/);
+  // 1.4.126 → 1.4.196: one hook — the drawn line and the catch point are the
+  // same, and both live in the single line+hook path.
+  assert.match(rodDraw123, /drawLineAndHook\(visTipX, visTipY, hookX, hookY\)/);
+  assert.doesNotMatch(rodDraw123, /fillText\('🪝', 0, 0\)/);
   assert.doesNotMatch(rodDraw123, /visHookX/);
   assert.doesNotMatch(rodDraw123, /hitVisualEdge/);
 
@@ -1114,7 +1127,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.195/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.196/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);

@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.195';
+} from './tiles.js?v=1.4.196';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.195';
+} from './rules.js?v=1.4.196';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.195';
+} from './abilities.js?v=1.4.196';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -7018,6 +7018,43 @@ function drawInkOnGhost(baseX, handleY, ghostW, ghostH) {
   ctx.restore();
 }
 
+/** The string and the hook are ONE object: a single path that starts at the rod
+ *  tip, runs down the shank, round the bend and back up to the barbed point, so
+ *  they are stroked together and can never drift apart at any cast angle. */
+const HOOK_SHANK = 13;
+const HOOK_BEND_R = 14;
+const HOOK_BARB = 6;
+function drawLineAndHook(tipX, tipY, hookX, hookY, width = 3) {
+  const dx = hookX - tipX;
+  const dy = hookY - tipY;
+  const len = Math.max(0, Math.hypot(dx, dy));
+  const angle = Math.atan2(dy, dx);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.translate(hookX, hookY);
+  // Local +y runs along the line away from the rod, so the hook always hangs on
+  // the end of the string instead of being pasted on at a fixed rotation.
+  ctx.rotate(angle - Math.PI / 2);
+  ctx.beginPath();
+  ctx.moveTo(0, Math.min(-len, -HOOK_SHANK));
+  ctx.lineTo(0, -HOOK_SHANK);                                  // eye at the line's end
+  ctx.lineTo(0, HOOK_BEND_R * 0.25);                           // shank
+  ctx.arc(HOOK_BEND_R, HOOK_BEND_R * 0.25, HOOK_BEND_R,        // bend
+    Math.PI, 0, true);
+  ctx.lineTo(HOOK_BEND_R * 2, -HOOK_SHANK + 2);                // point
+  ctx.lineTo(HOOK_BEND_R * 2 - HOOK_BARB, -HOOK_SHANK + 2 + HOOK_BARB); // barb
+  // A soft dark halo keeps the one white object readable over both the bright
+  // sky and the dark sea without splitting it back into two pieces.
+  ctx.strokeStyle = 'rgba(4, 32, 44, 0.45)';
+  ctx.lineWidth = width + 2.5;
+  ctx.stroke();
+  ctx.strokeStyle = '#eaf6fa';
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caughtKing = false) {
   // Opponents ride the same cat-on-boat and hold the same rod as the player,
   // drawn transparent. Their boat rides the seat's own host-clock drift, so
@@ -7043,13 +7080,9 @@ function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caug
   ctx.save();
   ctx.globalAlpha = 0.3;
   ctx.lineCap = 'round';
-  // Line from the visible rod tip straight to this seat's live hook position.
-  ctx.strokeStyle = '#e8f4f8';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(visTipX, visTipY);
-  ctx.lineTo(position.hookX, position.hookY);
-  ctx.stroke();
+  // One object: the line and its hook are a single stroked path from this
+  // seat's visible rod tip to the live hook position.
+  drawLineAndHook(visTipX, visTipY, position.hookX, position.hookY);
   if (rodImage?.complete && rodImage.naturalWidth) {
     const w = 110 * rodScale;
     const h = rodImage.naturalHeight * s;
@@ -7076,15 +7109,6 @@ function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caug
     ctx.drawImage(ghostCharacter, baseX - cw / 2, handleY - ch / 2, cw, ch);
     if (isInkedGhostForSquid(seat)) drawInkOnGhost(baseX, handleY, cw, ch);
   }
-  ctx.font = '56px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const lineAngle = Math.atan2(position.hookY - visTipY, position.hookX - visTipX);
-  ctx.save();
-  ctx.translate(position.hookX, position.hookY);
-  ctx.rotate(lineAngle - Math.PI / 2);
-  ctx.fillText('🪝', 0, 0);
-  ctx.restore();
   // Show the grabbed tile riding the hook back up, just like the player's rod.
   if (caughtTile && phase === 'reeling') {
     const tileY = Math.min(position.hookY + 100, WORLD_H - TILE_H / 2 - 8);
@@ -7176,19 +7200,12 @@ function drawRod() {
     hookX = visTipX + Math.sin(pendulum) * previewLen;
     hookY = visTipY + Math.cos(pendulum) * previewLen;
   }
-  // One hook only: the line is drawn straight to the same (hookX, hookY) that
-  // catch detection and multiplayer sync use, so it always tracks hookLen and
-  // never flips sides when the rod swings through vertical.
+  // One object: the line runs straight from the visible rod tip into its own
+  // hook at the same (hookX, hookY) that catch detection and multiplayer sync
+  // use, so it tracks hookLen and never flips sides when the rod swings.
   ctx.save();
   ctx.lineCap = 'round';
-  // The fishing line runs from the visible rod tip to the hook; during aiming
-  // the hook sways like a pendulum on its own clock, independent of the rod.
-  ctx.strokeStyle = '#e8f4f8';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(visTipX, visTipY);
-  ctx.lineTo(hookX, hookY);
-  ctx.stroke();
+  drawLineAndHook(visTipX, visTipY, hookX, hookY);
   if (rodImage?.complete && rodImage.naturalWidth) {
     const w = 110 * rodScale;
     const h = rodImage.naturalHeight * s;
@@ -7214,15 +7231,6 @@ function drawRod() {
     const ch = cw * localCharacter.naturalHeight / localCharacter.naturalWidth;
     ctx.drawImage(localCharacter, baseX - cw / 2, handleY - ch / 2, cw, ch);
   }
-  ctx.font = '56px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const lineAngle = Math.atan2(hookY - visTipY, hookX - visTipX);
-  ctx.save();
-  ctx.translate(hookX, hookY);
-  ctx.rotate(lineAngle - Math.PI / 2);
-  ctx.fillText('🪝', 0, 0);
-  ctx.restore();
   // Show whatever the hook has caught, including flowers and kong replacements.
   if (game.lastDraw && (game.state === S.REELING || game.state === S.RESOLVE_DRAW)) {
     const tileY = Math.min(hookY + 100, WORLD_H - TILE_H / 2 - 8);
@@ -9040,13 +9048,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.195';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.196';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.195';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.196';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
