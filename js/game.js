@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.196';
+} from './tiles.js?v=1.4.197';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.196';
+} from './rules.js?v=1.4.197';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.196';
+} from './abilities.js?v=1.4.197';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -7018,13 +7018,30 @@ function drawInkOnGhost(baseX, handleY, ghostW, ghostH) {
   ctx.restore();
 }
 
-/** The string and the hook are ONE object: a single path that starts at the rod
- *  tip, runs down the shank, round the bend and back up to the barbed point, so
- *  they are stroked together and can never drift apart at any cast angle. */
-const HOOK_SHANK = 13;
-const HOOK_BEND_R = 14;
-const HOOK_BARB = 6;
-function drawLineAndHook(tipX, tipY, hookX, hookY, width = 3) {
+/** The string and the hook are ONE object: the line runs into the hook's eye,
+ *  and the hook body (shank, bend, barbed point) hangs off that same eye, so
+ *  the two can never drift apart at any cast angle. The hook is dressed like
+ *  real tackle — brass eyelet, red snell wrap, steel sheen and rim light — so
+ *  it reads as hardware rather than a curl of the string. */
+const HOOK_EYE_Y = -11;       // eye sits above the synced hook point
+const HOOK_SHANK = 19;        // eye centre → start of the bend
+const HOOK_BEND_R = 13;
+const HOOK_EYE_R = 5.5;
+const HOOK_LINE_W = 3;
+const HOOK_BEND_Y = HOOK_EYE_Y + HOOK_SHANK;
+const HOOK_POINT_X = HOOK_BEND_R * 2 - 1.4;
+const HOOK_POINT_Y = HOOK_EYE_Y - 3;
+
+function hookBodyPath() {
+  ctx.beginPath();
+  ctx.moveTo(0, HOOK_EYE_Y + HOOK_EYE_R);          // just under the eye
+  ctx.lineTo(0, HOOK_BEND_Y);                      // shank
+  ctx.arc(HOOK_BEND_R, HOOK_BEND_Y, HOOK_BEND_R, Math.PI, 0, true);
+  // The point leans back toward the shank, the way a real hook closes.
+  ctx.quadraticCurveTo(HOOK_BEND_R * 2 + 1.4, HOOK_BEND_Y - 7, HOOK_POINT_X, HOOK_POINT_Y);
+}
+
+function drawLineAndHook(tipX, tipY, hookX, hookY, width = HOOK_LINE_W) {
   const dx = hookX - tipX;
   const dy = hookY - tipY;
   const len = Math.max(0, Math.hypot(dx, dy));
@@ -7036,22 +7053,79 @@ function drawLineAndHook(tipX, tipY, hookX, hookY, width = 3) {
   // Local +y runs along the line away from the rod, so the hook always hangs on
   // the end of the string instead of being pasted on at a fixed rotation.
   ctx.rotate(angle - Math.PI / 2);
+
+  // 1. The string: one thin line that stops at the hook's eye.
   ctx.beginPath();
-  ctx.moveTo(0, Math.min(-len, -HOOK_SHANK));
-  ctx.lineTo(0, -HOOK_SHANK);                                  // eye at the line's end
-  ctx.lineTo(0, HOOK_BEND_R * 0.25);                           // shank
-  ctx.arc(HOOK_BEND_R, HOOK_BEND_R * 0.25, HOOK_BEND_R,        // bend
-    Math.PI, 0, true);
-  ctx.lineTo(HOOK_BEND_R * 2, -HOOK_SHANK + 2);                // point
-  ctx.lineTo(HOOK_BEND_R * 2 - HOOK_BARB, -HOOK_SHANK + 2 + HOOK_BARB); // barb
-  // A soft dark halo keeps the one white object readable over both the bright
-  // sky and the dark sea without splitting it back into two pieces.
+  ctx.moveTo(0, Math.min(-len, HOOK_EYE_Y));
+  ctx.lineTo(0, HOOK_EYE_Y);
   ctx.strokeStyle = 'rgba(4, 32, 44, 0.45)';
   ctx.lineWidth = width + 2.5;
   ctx.stroke();
   ctx.strokeStyle = '#eaf6fa';
   ctx.lineWidth = width;
   ctx.stroke();
+
+  // 2. Hook body: a dark outline first so the steel keeps its shape over both
+  //    the bright sky and the dark sea, then a sheen lit from the upper left.
+  hookBodyPath();
+  ctx.strokeStyle = 'rgba(4, 32, 44, 0.75)';
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  const sheen = ctx.createLinearGradient(-4, HOOK_EYE_Y, HOOK_BEND_R * 2, HOOK_BEND_Y + HOOK_BEND_R);
+  sheen.addColorStop(0, '#ffffff');
+  sheen.addColorStop(0.38, '#dbe9f1');
+  sheen.addColorStop(0.74, '#9cb2c0');
+  sheen.addColorStop(1, '#6d8595');
+  hookBodyPath();
+  ctx.strokeStyle = sheen;
+  ctx.lineWidth = 6.5;
+  ctx.stroke();
+  // Rim light down the left edge makes it read as round metal, not a flat line.
+  ctx.save();
+  ctx.translate(-1.8, 0);
+  hookBodyPath();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. Barb: a spike on the inside of the point, angled back toward the shank.
+  ctx.beginPath();
+  ctx.moveTo(HOOK_POINT_X, HOOK_POINT_Y);
+  ctx.lineTo(HOOK_POINT_X - 6.5, HOOK_POINT_Y + 5.5);
+  ctx.lineTo(HOOK_POINT_X - 2, HOOK_POINT_Y + 8);
+  ctx.closePath();
+  ctx.fillStyle = '#d5e4ec';
+  ctx.strokeStyle = 'rgba(4, 32, 44, 0.75)';
+  ctx.lineWidth = 1.4;
+  ctx.fill();
+  ctx.stroke();
+
+  // 4. Eyelet: a brass ring the line is tied through, with an open hole.
+  ctx.beginPath();
+  ctx.arc(0, HOOK_EYE_Y, HOOK_EYE_R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(4, 32, 44, 0.75)';
+  ctx.lineWidth = 4.5;
+  ctx.stroke();
+  ctx.strokeStyle = '#e8c06a';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // 5. Red snell wrap under the eye — the dressing that stops the hook from
+  //    reading as a plain continuation of the string.
+  const wrapTop = HOOK_EYE_Y + HOOK_EYE_R + 3.5;
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.rect(-4.8, wrapTop, 9.6, 6.4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 3; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(-4.8, wrapTop + i * 1.6);
+    ctx.lineTo(4.8, wrapTop + i * 1.6);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -7111,7 +7185,7 @@ function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caug
   }
   // Show the grabbed tile riding the hook back up, just like the player's rod.
   if (caughtTile && phase === 'reeling') {
-    const tileY = Math.min(position.hookY + 100, WORLD_H - TILE_H / 2 - 8);
+    const tileY = Math.min(position.hookY + 112, WORLD_H - TILE_H / 2 - 8);
     drawTile(ctx, caughtTile, position.hookX, tileY, TILE_W, TILE_H, {
       images: game.images, shadow: true, king: caughtKing,
     });
@@ -7233,7 +7307,7 @@ function drawRod() {
   }
   // Show whatever the hook has caught, including flowers and kong replacements.
   if (game.lastDraw && (game.state === S.REELING || game.state === S.RESOLVE_DRAW)) {
-    const tileY = Math.min(hookY + 100, WORLD_H - TILE_H / 2 - 8);
+    const tileY = Math.min(hookY + 112, WORLD_H - TILE_H / 2 - 8);
     drawTile(ctx, game.lastDraw.id, hookX, tileY, TILE_W, TILE_H, {
       images: game.images, shadow: true, king: Boolean(game.lastDraw.king),
     });
@@ -9048,13 +9122,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.196';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.197';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.196';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.197';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

@@ -20,7 +20,7 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - **Never hand the user a localhost URL (2026-12-06).** They cannot open a local server from their machine. Running the game for inspection is the agent's job (headless Chrome against files served from WSL); what the user gets is the live link `https://timmylaikh.github.io/Mahjong-fishing/?v=<version>`.
 - **Always update `HANDOFF.md` in the same commit (2026-12-06).** The user may switch to another agent at any moment, so `HANDOFF.md` must always state the current version, what just changed, the verification results and anything still pending. A change is not finished until `HANDOFF.md` matches the code that was pushed.
 - Source of truth: **make every change inside WSL at `/home/timmy/Mahjong-fishing`**. The WSL checkout is the newest version of the game; do not edit Windows copies or other directories. Use `wsl.exe -e bash -lc 'cd /home/timmy/Mahjong-fishing && ...'` for edits. Windows Chrome may only be used to run browser tests against files served from WSL.
-- Current version: **1.4.196**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.197**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
 - Giraffe peek (1.4.166/167): skill opens a compact modal target picker (icons + 門風) that does NOT pause the sea; the result card is docked at the top, shows hand + 副露, follows hand changes during the five seconds, and closes itself. The peeked seat gets a `peekNotice` toast. Human opponents' hands live only on their own device, so the host asks for them with `peekAsk` / `peekReply` / `peekFeed`.
 - Penguin freeze (1.4.169): the caster picks a sea tile; `fish.frozenUntil` / `fish.frozenBy` hold the tile still for `FREEZE_SECONDS = 8`, and `canHookFish()` allows **only the caster**, never another penguin. A hook that touches someone else's frozen tile switches to REELING immediately via `retractFromFrozenFish()` / `retractAiFromFrozenFish()`; `handleCatchRequest()` still rejects authoritatively and `catchRejected.reason = 'frozen'` retracts guests. Deadlines travel with `abilityResult` and sea snapshots; `drawFrozenOverlay(f, rotation)` paints the ice shell at the tile's own orientation. Cooldown is 20 seconds in `js/abilities.js` (giraffe 20, squid 40, monkey 120).
@@ -499,13 +499,17 @@ T1–T13. Keep the seeded simulation meaningful: no exceptions, `wins > 0`, and 
   comes first: the floor (`WORLD_H`) or the nearest side (`view.width / 2 - TILE_W / 2`), and
   `hookPositionFor()` clamps only at half a tile so the hook still reaches the edge without
   leaving the canvas.
-- **The string and the hook are one object (1.4.196).** `drawLineAndHook(tipX, tipY, hookX, hookY)`
-  draws the line, shank, U bend, point and barb as a single `beginPath()` stroked once, so the hook
-  can never detach from the line at any cast angle. Both `drawRod()` and `drawGhostRod()` call it
-  (the ghost passes its `globalAlpha = 0.3` through); the hook is rotated by the line's own
-  `Math.atan2(dy, dx)`. Never restore the old `ctx.fillText('🪝', 0, 0)` glyph: it rendered as a
-  separate orange object with its own colour, weight and rotation. `hookPositionFor()`,
-  `maxHookLength()`, catch detection and hook network sync are untouched by this drawing change.
+- **The string and the hook are one object, and the hook is dressed like tackle (1.4.196/197).**
+  `drawLineAndHook(tipX, tipY, hookX, hookY)` runs the line into the hook's eye and draws the body
+  (`hookBodyPath()`: shank, bend, point) from that same eye, rotated by the line's own
+  `Math.atan2(dy, dx)`, so the two can never detach at any cast angle. Both `drawRod()` and
+  `drawGhostRod()` call it (the ghost passes its `globalAlpha = 0.3` through). The dressing is
+  deliberate — brass eyelet (`#e8c06a`), red snell wrap (`#c0392b`, three white thread lines), steel
+  gradient body with a dark outline plus a left-edge rim light, and a filled barb at the point — because
+  a plain white curl reads as "more string", not as a hook. Never restore the old
+  `ctx.fillText('🪝', 0, 0)` glyph either: it rendered as a separate orange object with its own colour,
+  weight and rotation. A caught tile hangs at `hookY + 112` so the whole hook stays visible above it.
+  `hookPositionFor()`, `maxHookLength()`, catch detection and hook network sync are untouched.
 - Tile faces are 43 runtime PNGs at 120×181 RGBA with `TILE_ASSET_VERSION = 8`; only the two smooth
   green/grey edge layers and rounded corners are baked into the PNGs by `scripts/restyle_tiles.py`
   (called by `scripts/process_assets.py`) — there is no baked shadow and no face recolour. There is

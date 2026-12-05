@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.196/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.196/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.196/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.196/);
-  assert.match(readme, /\?v=1\.4\.196/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.197/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.197/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.197/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.197/);
+  assert.match(readme, /\?v=1\.4\.197/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -702,8 +702,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.196/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.196/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.197/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.197/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -973,8 +973,25 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(lineHookFn, /Math\.atan2\(dy, dx\)/);
   assert.match(lineHookFn, /ctx\.translate\(hookX, hookY\)/);
   assert.match(lineHookFn, /ctx\.rotate\(angle - Math\.PI \/ 2\)/);
-  assert.match(lineHookFn, /ctx\.moveTo\(0, Math\.min\(-len, -HOOK_SHANK\)\)/);
+  assert.match(lineHookFn, /ctx\.moveTo\(0, Math\.min\(-len, HOOK_EYE_Y\)\)/);
   assert.match(lineHookFn, /ctx\.arc\(/);
+  // 1.4.197: the hook is dressed like real tackle — brass eyelet ring, red
+  // snell wrap, steel sheen + rim light, barbed point — so it stops reading as
+  // a plain curl of the string. The line still ends at that same eye.
+  const hookBodyFn = game.slice(
+    game.indexOf('function hookBodyPath('),
+    game.indexOf('function drawLineAndHook('),
+  );
+  assert.match(hookBodyFn, /ctx\.arc\(HOOK_BEND_R, HOOK_BEND_Y/);
+  assert.match(hookBodyFn, /quadraticCurveTo\(/);
+  assert.match(game, /const HOOK_EYE_R = /);
+  assert.match(lineHookFn, /ctx\.arc\(0, HOOK_EYE_Y, HOOK_EYE_R, 0, Math\.PI \* 2\)/);
+  assert.match(lineHookFn, /#e8c06a/);   // brass eyelet
+  assert.match(lineHookFn, /#c0392b/);   // red snell wrap
+  assert.match(lineHookFn, /createLinearGradient\(/); // steel sheen
+  assert.match(lineHookFn, /ctx\.rect\(-4\.8, wrapTop, 9\.6, 6\.4\)/);
+  assert.match(lineHookFn, /HOOK_POINT_X - 6\.5, HOOK_POINT_Y \+ 5\.5/); // barb
+  assert.doesNotMatch(lineHookFn, /fillText/);
   // 1.4.142: all characters share one waterline level; room UI simplified.
   assert.doesNotMatch(game, /WATER_TOP \* 0\.55/);
   assert.doesNotMatch(html, /id="roomAvatars"/);
@@ -1127,7 +1144,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.196/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.197/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
