@@ -1,3 +1,9 @@
+## 1.4.191 — 聽牌提示番數差距修正
+
+- 「差 N 番」而家直接用實際食糊計算 `claimWinResultFor()`（ron context），即係「即刻從其他玩家攞到嗰張牌」嘅真實番數。之前用簡化版 `hintWinResult()`，對麻雀 WILD 唔做 substitution，顯示差 3 番但實際已夠 3 番胡牌。
+- `hintWinResult()` 嘅 WILD substitution 同時擴展至自摸與 ron，保持一致。
+- 合併分組仍然按相同番數差距歸類。
+
 ## 1.4.190 — 聽牌提示、企鵝公告、起始資金與房間代碼
 
 - 修復聽牌提示喺 hooking／釣牌階段消失：`renderTarget()` 原本對 14 張手牌直接 `findWaits()`（等於加第 15 張），永遠搵唔到聽牌；改為用 `claimReadyTiles()` 去掉 lastDraw 後交 `waitsForHand()`，並支援麻雀 WILD substitute，兩階段一致。

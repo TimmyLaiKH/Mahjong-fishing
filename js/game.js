@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.190';
+} from './tiles.js?v=1.4.191';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.190';
+} from './rules.js?v=1.4.191';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.190';
+} from './abilities.js?v=1.4.191';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -8242,9 +8242,9 @@ function hintWinResult(concealed, waitId, { selfDraw = false } = {}) {
   const candidates = [];
   const normal = evaluateCandidate([...ids, waitId]);
   if (normal?.isWin) candidates.push(normal);
-  // A wildcard only substitutes on a self-draw; a claim win with WILD still in
-  // hand is not offered by the game, so the ron hint must not invent one.
-  if (selfDraw && ids.includes('WILD')) {
+  // The sparrow's WILD substitutes on both paths. hintRawFan() now uses the
+  // authoritative claimWinResultFor(); this stays for the self-draw hint.
+  if (ids.includes('WILD')) {
     for (const substitute of wildcardWaitTiles(ids, game.melds, context)) {
       const replaced = ids.map((id) => (id === 'WILD' ? substitute : id));
       const result = evaluateCandidate([...replaced, waitId]);
@@ -8266,7 +8266,12 @@ function hintWinResult(concealed, waitId, { selfDraw = false } = {}) {
 }
 
 function hintRawFan(concealed, waitId) {
-  return hintWinResult(concealed, waitId, { selfDraw: false })?.totalFan ?? 0;
+  // 1.4.191: the displayed shortfall must be exactly what the player would get
+  // by claiming this tile from another player right now. hintWinResult() was
+  // a simplified copy that did not substitute the sparrow's WILD on a ron, so
+  // it reported fan 0 / short 3 while the real claim scored 3 and was a win.
+  // Use the authoritative claim scoring path so the two can never diverge.
+  return claimWinResultFor(game.seat, waitId, concealed, {})?.totalFan ?? 0;
 }
 
 function hintSelfDrawResult(concealed, waitId) {
@@ -9025,13 +9030,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.190';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.191';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.190';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.191';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
