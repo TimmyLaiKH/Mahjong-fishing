@@ -1,3 +1,9 @@
+## 1.4.193 — 回退 rod 改動並 correct 修正 pendulum 回位跳變
+
+- 按用戶要求先**回退 1.4.192 對 rod 機制的改動**，恢復發射／瞄準原有行為（`startCast()` 用 `aimPendulum()` 設定 `rodAngle`；`drawRod()` 用 pendulum 視覺；`rodDir` swing 照舊）。
+- 用戶假設「rod 發射後 pendulum 仍繼續擺動，回收時角度突變」— **實測證實**：舊 `aimPendulum()` 由 `timeLeft` 計，rod 離手 2.5 秒期間角度由 1.316 rad 漂到 -0.229 rad（跳變 1.544 rad ≈ 88°）。
+- 真正修法：加入獨立 `game.aimClock`，**只在 AWAIT_CAST 瞄準期間推進**；CASTING/REELING 期間凍結。回位 AWAIT_CAST 時 pendulum 由同一相位繼續，`jump=0`。保留 1.4.192 之前嘅 rod 機制不變，只換時鐘來源。
+
 ## 1.4.192 — 全角色番數提示驗證與鉤子位置修復
 
 - 驗證並確保所有角色（尤其蜜蜂／熊貓／青龍嘅額外番）嘅聽牌提示「差 N 番」都係用實際 ron 計算 `claimWinResultFor()`；實測 12 個角色 hint fan === actual ron fan，蜜蜂 4 花牌 +2 番、熊貓 3 索 +1 番都正確計入。

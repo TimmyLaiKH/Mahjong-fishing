@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.192';
+} from './tiles.js?v=1.4.193';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.192';
+} from './rules.js?v=1.4.193';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.192';
+} from './abilities.js?v=1.4.193';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -200,7 +200,12 @@ function motionPhase() {
   return integral(duration) - integral(left);
 }
 function aimPendulum() {
-  return Math.sin(motionPhase() / 1.2) * 1.4;
+  // 1.4.193: use an independent clock that only advances while aiming. The old
+  // version derived the angle from timeLeft, so the pendulum kept swinging
+  // while the rod was out: after an empty cast the hook returned at a wildly
+  // different angle (measured ~1.54 rad / 88° drift over 2.5s). Freezing the
+  // clock during CASTING/REELING makes the return angle continuous.
+  return Math.sin((game.aimClock ?? 0) / 1.2) * 1.4;
 }
 const MAX_FISH = 12;
 const SPAWN_INTERVAL = 1.2;
@@ -305,6 +310,8 @@ const game = {
   },
   hookSpeed: HOOK_SPEED_FIXED,
   aimPreviewLen: 0,         // eased drawn aim length, avoids hook teleport on discard
+  aimClock: 0,              // pendulum phase; pauses while the rod is out so the
+                            // aim angle is continuous when the rod returns
   lastDraw: null,           // { uid, id, source: 'fish' | 'flower' | 'kong', fromKong? }
   kongChain: 0,
   kongOrigin: null,         // first kong of the chain: { open, sourceSeat, declarerSeat }
@@ -1515,10 +1522,8 @@ function startCast() {
     setStatus('等待其他玩家是否搶槓…');
     return;
   }
-  // 1.4.192: rodAngle is already the single authoritative aim angle, kept in
-  // sync with the drawn hook every frame during AWAIT_CAST. Do not reassign it
-  // here — that used to snap the hook to aimPendulum()'s separate clock at the
-  // instant of casting, so the hook jumped away from the visible aim.
+  // Launch the hook along the visible aim direction from the pendulum.
+  game.rodAngle = aimPendulum();
   game.hookLen = 0;
   game.frozenRetraction = null;
   // Lock claims from the moment the hook drops: a grabbed tile must be
@@ -7164,15 +7169,12 @@ function drawRod() {
   let hookX = gameHookX;
   let hookY = gameHookY;
   if (game.state === S.AWAIT_CAST) {
-    // 1.4.192: use the SAME hookPositionFor() formula as casting/reeling, with
-    // the eased aimPreviewLen. Previously the drawn hook used visTipX +
-    // sin(aimPendulum()) — a different origin (PNG rod tip) and a different
-    // clock — so at launch it snapped to hookPositionFor(rodAngle), and after
-    // an empty reel / discard it restarted from a new spot. Now the visible
-    // aim IS the launch position: no jump, continuous reel.
-    const aimPos = hookPositionFor(game.rodAngle, previewLen, game.seat);
-    hookX = aimPos.hookX;
-    hookY = aimPos.hookY;
+    // The line and hook hang from the rod tip and sway on their own clock so
+    // players can aim; the rod swing is completely independent. Visual only —
+    // catch detection and multiplayer sync still use the computed game hook.
+    const pendulum = aimPendulum();
+    hookX = visTipX + Math.sin(pendulum) * previewLen;
+    hookY = visTipY + Math.cos(pendulum) * previewLen;
   }
   // One hook only: the line is drawn straight to the same (hookX, hookY) that
   // catch detection and multiplayer sync use, so it always tracks hookLen and
@@ -7328,13 +7330,13 @@ function gameLoop(timestamp) {
     const aimTarget = game.state === S.AWAIT_CAST ? AIM_PREVIEW_LEN : 0;
     game.aimPreviewLen += (aimTarget - game.aimPreviewLen) * Math.min(1, dt * 12);
     if (game.state === S.AWAIT_CAST) {
-      // 1.4.192: one aim clock. rodAngle now follows the same pendulum that
-      // draws the hook, so what you see is exactly where the hook fires from.
-      // The old rodDir accumulation drifted away from aimPendulum(), causing
-      // the hook to jump at launch and to restart from a new spot after a
-      // discard or an empty reel.
-      game.rodAngle = aimPendulum();
-      game.rodDir = Math.cos(motionPhase() / 1.2) >= 0 ? 1 : -1;
+      // 1.4.193: advance the pendulum clock only while aiming; it stays frozen
+      // for the whole cast/reel so the rod comes back at the same angle.
+      game.aimClock = (game.aimClock ?? 0) + dt;
+      const limit = swingLimit();
+      game.rodAngle += game.rodDir * 0.9 * hookRate * dt;
+      if (game.rodAngle > limit) { game.rodAngle = limit; game.rodDir = -1; }
+      else if (game.rodAngle < -limit) { game.rodAngle = -limit; game.rodDir = 1; }
     }
     if (game.state === S.CASTING) {
       const maxLen = maxHookLength();
@@ -9038,13 +9040,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.192';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.193';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.192';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.193';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

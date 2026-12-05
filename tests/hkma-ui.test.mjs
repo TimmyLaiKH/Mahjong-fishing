@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.192/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.192/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.192/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.192/);
-  assert.match(readme, /\?v=1\.4\.192/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.193/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.193/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.193/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.193/);
+  assert.match(readme, /\?v=1\.4\.193/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -480,11 +480,13 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(inkCss156, /\.ability-buttons[^}]*bottom/);
 
 
-  // 1.4.192: hook aim and launch share one angle clock — no snap at cast,
-  // no restart-from-new-position after an empty reel / discard.
-  assert.doesNotMatch(game, /game\.rodAngle = aimPendulum\(\);\s*\n\s*game\.hookLen = 0;/);
-  assert.match(game, /game\.rodAngle = aimPendulum\(\);\s*\n\s*game\.rodDir =/);
-  assert.match(game, /const aimPos = hookPositionFor\(game\.rodAngle, previewLen, game\.seat\)/);
+  // 1.4.193: rod mechanism reverted to pre-1.4.192 (rodAngle = aimPendulum at
+  // launch, drawRod pendulum visual, rodDir swing). The real fix is a frozen
+  // aim clock so the pendulum does not drift while the rod is out.
+  assert.match(game, /game\.rodAngle = aimPendulum\(\);\s*\n\s*game\.hookLen = 0;/);
+  assert.match(game, /const pendulum = aimPendulum\(\);/);
+  assert.match(game, /game\.aimClock = \(game\.aimClock \?\? 0\) \+ dt;/);
+  assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
 
   // 1.4.191: the displayed fan shortfall must come from authoritative ron
   // scoring (claimWinResultFor), not the simplified hintWinResult copy.
@@ -699,8 +701,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.192/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.192/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.193/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.193/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -920,14 +922,10 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /motionSpeedFactor\(\)/);
   assert.match(game, /function motionPhase\(\)/);
   assert.match(game, /MOTION_RAMP_SECONDS = 60/);
-  assert.match(game, /Math\.sin\(motionPhase\(\) \/ 1\.2\) \* 1\.4/);
+  assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
   assert.doesNotMatch(game, /seconds \/ 1\.2 \* motionSpeedFactor/);
-  // 1.4.192: aim now uses the same hookPositionFor() formula as launch, so
-  // no jump at cast / after an empty reel. (Old pendulum-visual assertions
-  // were removed when the two angle clocks were unified.)
-  assert.match(rodDraw128, /const aimPos = hookPositionFor\(game\.rodAngle, previewLen, game\.seat\)/);
-  assert.match(rodDraw128, /hookX = aimPos\.hookX/);
-  assert.match(rodDraw128, /hookY = aimPos\.hookY/);
+  assert.match(rodDraw128, /hookX = visTipX \+ Math\.sin\(pendulum\) \* previewLen/);
+  assert.match(rodDraw128, /hookY = visTipY \+ Math\.cos\(pendulum\) \* previewLen/);
   assert.match(rodDraw128, /ctx\.moveTo\(visTipX, visTipY\)/);
 
   // 1.4.145: rod handle shifted toward the bottom-right of the character.
@@ -950,18 +948,16 @@ test('玩家版本與 cachebust 已更新', () => {
   );
   assert.match(game, /ROD_HOLD_ANGLE = /);
   assert.match(rodDraw136, /ROD_HOLD_ANGLE/);
-  // 1.4.192: rodDraw now deliberately uses rodAngle as the single aim clock.
-  assert.match(rodDraw136, /hookPositionFor\(game\.rodAngle, previewLen, game\.seat\)/);
+  assert.doesNotMatch(rodDraw136, /game\.rodAngle/);
   // 1.4.137: rod held higher; cast launches along the visible aim direction.
   assert.match(game, /ROD_HOLD_ANGLE = \(60 \* Math\.PI\) \/ 180/);
   assert.match(game, /function aimPendulum\(/);
-  assert.match(rodDraw136, /hookPositionFor\(game\.rodAngle, previewLen, game\.seat\)/);
+  assert.match(rodDraw136, /const pendulum = aimPendulum\(\);/);
   const castFn137 = game.slice(
     game.indexOf('function startCast('),
     game.indexOf('function startCast(') + 1200,
   );
-  // 1.4.192: startCast must NOT reassign rodAngle (caused launch jump).
-  assert.doesNotMatch(castFn137, /game\.rodAngle = aimPendulum\(\);/);
+  assert.match(castFn137, /game\.rodAngle = aimPendulum\(\);/);
   // 1.4.131: hook glyph rotates to follow the fishing line / aim direction.
   assert.match(rodDraw128, /Math\.atan2\(hookY - visTipY, hookX - visTipX\)/);
   assert.match(rodDraw128, /ctx\.translate\(hookX, hookY\)/);
@@ -1093,7 +1089,7 @@ test('1.4.180 座位與載入畫面', () => {
   assert.match(css, /#loading \{ background: #06384a; z-index: 100; \}/);
 });
 
-test('1.4.181~192 準備、按鈕與打牌聲', () => {
+test('1.4.181~193 準備、按鈕與打牌聲', () => {
   const html = readFileSync('index.html', 'utf8');
   const game = readFileSync('js/game.js', 'utf8');
   const css = readFileSync('css/style.css', 'utf8');
@@ -1117,7 +1113,7 @@ test('1.4.181~192 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.192/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.193/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
