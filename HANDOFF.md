@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-05 · 版本 **1.4.187** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-05 · 版本 **1.4.188** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,8 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.187**：打牌音效改用用戶提供嘅 mahjong_playing.m4a 原檔；修復複製連結成功氣泡喺房間被 `body.waiting-room #hud` 嘅 visibility:hidden 遺傳遮蔽；修復麻雀因 WILD guard 而永久不能上碰槓；承襲 1.4.186 嘅百搭牌胡牌修復。驗證：abilities 17/0、hkma-ui 12/0、rules 64/0、payout 14/0、net 2/0、custom-patterns 10/0；browser 四套 49/0、28/0、40/0、31/0。
+- 目前版本 **1.4.188**：更快音效 faster_mahjong_playing.m4a＋Audio pool 即時播放；複製提示強化（inline visibility＋按鈕「已複製 ✓」）；角色圖片啟動預載；聊天氣泡置中偏右；上碰槓食糊經真實瀏覽器核實正常。
+- 1.4.187：打牌音效改用用戶提供嘅 mahjong_playing.m4a 原檔；修復複製連結成功氣泡喺房間被 `body.waiting-room #hud` 嘅 visibility:hidden 遺傳遮蔽；修復麻雀因 WILD guard 而永久不能上碰槓；承襲 1.4.186 嘅百搭牌胡牌修復。驗證：abilities 17/0、hkma-ui 12/0、rules 64/0、payout 14/0、net 2/0、custom-patterns 10/0；browser 四套 49/0、28/0、40/0、31/0。
 - 1.4.186：修復複製連結 toast（clipboard 唔存在／被拒時 fallback execCommand，成功必彈氣泡）；修復麻雀百搭牌食唔到糊（evaluateWithWildcard 對 14 張手牌直接試 34 種 substitute，唔再用 13 張用嘅 wildcardWaitTiles）。打牌音效待用戶確認 Pond5 原檔授權。
 - 1.4.185：按下「複製連結」後彈出 toast 通知「分享連結已複製。」；非房主玩家在房間看到的提示由「(由房主設定)」改為「以下由房主設定」；打牌音效維持 1.4.184 的原創木質撞擊聲（0.18 秒、峰值約 1678 Hz、CC0 1.0）。驗證：abilities 16/0、custom-patterns 10/0、hkma-ui 12/0、payout 14/0、net 2/0、rules 64/0、browser-abilities-all 49/0、browser-character-tip 28/0、browser-giraffe-peek 40/0、browser-king-tiles 31/0。
 - 1.4.184：打牌音效重製為更明亮、更清脆的木質撞擊聲（0.18 秒、峰值約 1678 Hz，CC0 1.0）；主選單**所有**按鈕（包括「單機遊戲」primary 掣）預設白底紅字，只在 hover／focus 變紅；房間「準備就緒」掣改為同「開始遊戲」／「離開房間」一樣的按鈕設計，未準備時紅底、已準備白底，不再隱形。驗證：abilities 16/0、custom-patterns 10/0、hkma-ui 12/0、payout 14/0、net 2/0、rules 64/0、browser-abilities-all 49/0、browser-character-tip 28/0、browser-giraffe-peek 40/0、browser-king-tiles 31/0。

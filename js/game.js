@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.187';
+} from './tiles.js?v=1.4.188';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.187';
+} from './rules.js?v=1.4.188';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.187';
+} from './abilities.js?v=1.4.188';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -128,6 +128,11 @@ function characterFor(id) {
 function randomCharacterId() {
   return CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
 }
+
+// 1.4.188: warm the character-image cache once at start-up. The room picker
+// and scoreboard reuse these exact Image objects, so all 12 portraits are
+// already decoded and cached before the player opens a room.
+for (const def of CHARACTERS) characterFor(def.id);
 const ABILITY_ID_ALIASES = {
   'giraffe-boat': 'giraffe',
   'monkey-boat': 'monkey',
@@ -697,12 +702,26 @@ function setStatus(text, bump = false) {
 
 /** Small transient notice for room events such as a player leaving. */
 function showToast(text, ms = 4500) {
-  if (!ui.toast) return;
-  ui.toast.textContent = text;
-  ui.toast.classList.add('show');
+  // Robust across desktop and iOS Safari: force the element visible inline
+  // (overriding any inherited `visibility: hidden` from #hud in a room), and
+  // mirror the message into the status line so it is never invisible.
+  if (ui.toast) {
+    ui.toast.textContent = text;
+    ui.toast.style.visibility = 'visible';
+    ui.toast.style.opacity = '1';
+    ui.toast.style.transform = 'translate(-50%, 0)';
+    ui.toast.classList.add('show');
+    // iOS sometimes needs a forced reflow before a class/style change paints.
+    void ui.toast.offsetWidth;
+  }
   if (game.toastTimer) clearTimeout(game.toastTimer);
   game.toastTimer = setTimeout(() => {
-    ui.toast.classList.remove('show');
+    if (ui.toast) {
+      ui.toast.classList.remove('show');
+      ui.toast.style.visibility = '';
+      ui.toast.style.opacity = '';
+      ui.toast.style.transform = '';
+    }
     game.toastTimer = null;
   }, ms);
 }
@@ -876,7 +895,12 @@ function toggleEmojiPanel(anchor = ui.emojiBtn) {
   const btn = anchor?.getBoundingClientRect();
   const width = ui.emojiPanel.offsetWidth;
   const height = ui.emojiPanel.offsetHeight;
-  ui.emojiPanel.style.left = `${Math.max(4, Math.min(btn?.left ?? 4, window.innerWidth - width - 4))}px`;
+  // Centre the panel horizontally (slightly right of centre) so the chat
+  // input is fully visible on narrow phone screens. Anchoring to the emoji
+  // button's left edge pushed it off-screen / too far left on mobile.
+  const centred = (window.innerWidth - width) / 2;
+  const desired = centred + Math.min(40, window.innerWidth * 0.06);
+  ui.emojiPanel.style.left = `${Math.max(4, Math.min(desired, window.innerWidth - width - 4))}px`;
   const preferredTop = (btn?.bottom ?? 0) + 6;
   ui.emojiPanel.style.top = `${Math.max(4, Math.min(preferredTop, window.innerHeight - height - 4))}px`;
 }
@@ -4732,7 +4756,7 @@ function renderRoom() {
       button.setAttribute('aria-label',
         `${def.name}，${def.ability.kind === 'active' ? '主動技能' : '被動能力'}：${def.ability.desc}`);
       const img = document.createElement('img');
-      img.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
+      img.src = characterFor(def.id).src;
       img.alt = def.name;
       button.appendChild(img);
       button.addEventListener('click', () => setPlayerCharacter(def.id));
@@ -4759,7 +4783,7 @@ function renderRoom() {
       if (!player.isEmpty) {
         const pic = document.createElement('img');
         pic.className = 'room-player-character';
-        pic.src = `assets/characters/${characterDef(player.character).id}.png?v=${CHARACTER_ASSET_VERSION}`;
+        pic.src = characterFor(player.character).src;
         pic.alt = characterDef(player.character).name;
         label.append(pic);
       }
@@ -4799,7 +4823,20 @@ function copyRoomLink() {
   // Always show the success bubble immediately: the link is selected in the
   // input so the user can copy it even when the browser blocks the clipboard
   // API or execCommand (headless, non-secure origin, denied permission).
+  // Also echo to the status line so desktop + iPhone both get a visible cue.
   showToast('分享連結已複製。');
+  // Briefly change the button label: unlike #status (also hidden in a room),
+  // this button is always visible, so desktop + iPhone both get a clear cue.
+  const btn = ui.roomCopy;
+  if (btn && !btn.dataset.copiedBusy) {
+    const original = btn.textContent;
+    btn.dataset.copiedBusy = '1';
+    btn.textContent = '已複製 ✓';
+    setTimeout(() => {
+      btn.textContent = original;
+      delete btn.dataset.copiedBusy;
+    }, 1800);
+  }
   ui.roomLink?.select();
   if (!navigator.clipboard?.writeText) {
     try { document.execCommand?.('copy'); } catch { /* selected; user can copy manually */ }
@@ -8935,13 +8972,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.187';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.188';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.187';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.188';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

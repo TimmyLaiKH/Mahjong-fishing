@@ -44,9 +44,9 @@
 
 ## 打牌音效
 
-- 來源：**由專案擁有者提供**的錄音檔 `assets/audio/mahjong_playing.m4a`（AAC-LC、48 kHz、約 1.48 秒），原檔逐位元沿用，未經任何合成、剪接或替換。
+- 來源：**由專案擁有者提供**的錄音檔 `assets/audio/faster_mahjong_playing.m4a`（AAC-LC、約 1.01 秒），原檔逐位元沿用，未經任何合成、剪接或替換。
 - 授權：由專案擁有者提供並授權用於本遊戲。
-- 處理方式：遊戲直接播放上述 m4a 原檔；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong-tile-thud.wav` 與 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
+- 處理方式：遊戲直接播放上述 m4a 原檔；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong_playing.m4a`、`mahjong-tile-thud.wav` 與 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
 
 ## 次要規則參考
 

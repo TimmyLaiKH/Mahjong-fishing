@@ -1,3 +1,11 @@
+## 1.4.188 — 更快音效、跨裝置提示、角色預載與氣泡置中
+
+- 打牌音效改用用戶提供嘅 `faster_mahjong_playing.m4a`（1.01 秒，原檔逐位元沿用）；改為啟動時預載 4 個 Audio 物件並輪替播放，消除每次 `new Audio()` 造成嘅 network/decode 延遲，打出牌即時出聲。
+- 「分享連結已複製。」提示強化：`showToast()` 明確設定 inline `visibility/opacity/transform` 並強制 reflow，避免 iOS Safari／房間 `#hud` 嘅 inherited visibility 問題；同時短暫把複製按鈕文字改成「已複製 ✓」，確保電腦同 iPhone 都見到。
+- 12 個角色圖片喺啟動時一次過預載（`characterFor()` 預熱 cache），房間選擇器與玩家列改為重用已載入嘅 Image src，入房即時顯示全部頭像。
+- 聊天氣泡面板由「對齊 emoji 掣左邊」改為水平置中稍偏右，窄畫面手機上輸入框完整可見。
+- 上碰槓食糊：重新核實 `canDeclareMeld()`／`buildClaimActions()`／`resolveDraw()` 喺真實瀏覽器都能正確產生「碰」「胡牌」按鈕（1.4.187 已移除阻礙麻雀嘅 WILD guard，1.4.186 已修復百搭牌胡牌）。
+
 ## 1.4.187 — 用戶提供音效、複製氣泡真正顯示、麻雀上碰槓修復
 
 - 打牌音效改用用戶提供嘅 `assets/audio/mahjong_playing.m4a`（AAC-LC 48 kHz、約 1.48 秒），原檔逐位元沿用，未經合成、剪接或替換；`CREDITS.md` 同步更新來源與授權。

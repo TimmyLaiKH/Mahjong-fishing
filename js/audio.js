@@ -133,10 +133,22 @@ export function createMusic() {
   }
 
   // The click is synthesised; the tile sound is the user-provided recording
-  // (assets/audio/mahjong_playing.m4a). Both follow the effects switch and
-  // the master volume.
+  // (assets/audio/faster_mahjong_playing.m4a). Both follow the effects switch
+  // and the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/mahjong_playing.m4a?v=1.4.187';
+  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.188';
+  // Pre-create a small pool so a tile play never pays a fresh network fetch +
+  // decode cost. Each element is loaded once at start-up; tile() just resets
+  // currentTime and calls play(), so the sound begins instantly.
+  const TILE_POOL_SIZE = 4;
+  const tilePool = [];
+  let tilePoolIndex = 0;
+  for (let i = 0; i < TILE_POOL_SIZE; i += 1) {
+    const a = new Audio(TILE_SOUND);
+    a.preload = 'auto';
+    a.load();
+    tilePool.push(a);
+  }
 
   function ensureContext() {
     if (context) return context;
@@ -174,7 +186,10 @@ export function createMusic() {
   function tile() {
     if (!effectsEnabled || masterVolume <= 0) return;
     try {
-      const effect = new Audio(TILE_SOUND);
+      const effect = tilePool[tilePoolIndex % tilePool.length];
+      tilePoolIndex += 1;
+      effect.pause();
+      effect.currentTime = 0;
       effect.volume = Math.min(1, masterVolume);
       const result = effect.play();
       if (result?.catch) result.catch(() => {}); // sound is optional
