@@ -154,6 +154,7 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   opacity: 0;
   pointer-events: none;
+  visibility: visible; /* stay visible even inside body.waiting-room #hud (visibility is inherited) */
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
 #toast.show { transform: translate(-50%, 0); opacity: 1; }

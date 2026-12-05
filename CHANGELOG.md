@@ -1,3 +1,10 @@
+## 1.4.187 — 用戶提供音效、複製氣泡真正顯示、麻雀上碰槓修復
+
+- 打牌音效改用用戶提供嘅 `assets/audio/mahjong_playing.m4a`（AAC-LC 48 kHz、約 1.48 秒），原檔逐位元沿用，未經合成、剪接或替換；`CREDITS.md` 同步更新來源與授權。
+- 修復「分享連結已複製。」氣泡喺房間內完全睇唔到嘅根本原因：`#toast` 位於 `#hud` 之內，而 `body.waiting-room #hud { visibility: hidden }` 會遺傳落 toast；加上 `#toast { visibility: visible }` 明確覆蓋。同時簡化 `copyRoomLink()`，成功氣泡即時彈出，clipboard API／execCommand 只作背景複製最好努力。
+- 修復麻雀（sparrow）任何情況都上碰槓唔到：`canDeclareMeld()` 入面 `hand.some(id === 'WILD') => false` 嘅舊 guard 因為麻雀開局必有 WILD 而永久停用曬所有上碰槓；碰槓材料本來就只用具體牌 ID、WILD 從不被 substitute 進 meld，故移除該 guard。百搭牌仍可用於胡牌。
+- 承襲 1.4.186 嘅百搭牌胡牌修復：`evaluateWithWildcard()` 對 14 張完整手牌直接試 34 種 substitute。
+
 ## 1.4.186 — 複製連結通知修復與百搭牌胡牌 bug
 
 - 修復「複製連結」按鈕：`navigator.clipboard` 不存在或 `writeText()` 被拒時不再 throw，改為 fallback 到 `document.execCommand('copy')`，成功時必定彈出「分享連結已複製。」氣泡提示；失敗時同時以 toast 提示手動複製。

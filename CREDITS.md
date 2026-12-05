@@ -44,9 +44,9 @@
 
 ## 打牌音效
 
-- 來源：**本專案原創合成**，以 Python／NumPy 產生低頻木質撞擊與短促低通噪音，不使用第三方錄音。
-- 授權：**CC0 1.0**（本專案原創素材，釋出至公有領域；可自由使用、修改與商業使用）。
-- 處理方式：峰值約 1678 Hz、長度 0.18 秒，經正規化與短淡入淡出，輸出為 `assets/audio/mahjong-tile-thud.wav`；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
+- 來源：**由專案擁有者提供**的錄音檔 `assets/audio/mahjong_playing.m4a`（AAC-LC、48 kHz、約 1.48 秒），原檔逐位元沿用，未經任何合成、剪接或替換。
+- 授權：由專案擁有者提供並授權用於本遊戲。
+- 處理方式：遊戲直接播放上述 m4a 原檔；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong-tile-thud.wav` 與 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
 
 ## 次要規則參考
 

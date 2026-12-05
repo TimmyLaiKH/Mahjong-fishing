@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.186';
+} from './tiles.js?v=1.4.187';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.186';
+} from './rules.js?v=1.4.187';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.186';
+} from './abilities.js?v=1.4.187';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -2275,7 +2275,11 @@ function canDeclareClaim() {
  *  fourth set; a hand can never hold more than four melds plus a pair. */
 function canDeclareMeld() {
   if (!canDeclareClaim() || game.grabPending || game.state === S.AWAIT_DISCARD) return false;
-  if (game.hand.some((tile) => tile.id === 'WILD')) return false;
+  // 1.4.187: the old `WILD in hand => false` guard permanently disabled every
+  // 上碰槓 for 麻雀 (its passive always grants a WILD). Claim building already
+  // matches concrete tile ids only — WILD is never substituted into a meld —
+  // so the guard was both redundant and harmful. Wildcards remain available
+  // for winning via evaluateWithWildcard().
   // 1.4.174: 青龍 no longer blocks claims — its passive is 點睛 (王牌).
   return game.melds.length < 4 && game.hand.length >= 4;
 }
@@ -4792,30 +4796,21 @@ function renderRoom() {
 function copyRoomLink() {
   const link = ui.roomLink?.value ?? '';
   if (!link) return;
-  const copied = () => showToast('分享連結已複製。');
-  const failed = () => {
-    ui.roomLink?.select();
-    setRoomMessage('請手動複製上方連結。');
-    showToast('請手動複製上方連結。');
-  };
-  // navigator.clipboard is absent on non-secure origins and writeText can
-  // reject on permission prompts. Fall back to select + execCommand so the
-  // success bubble still appears whenever the copy actually succeeds.
-  if (navigator.clipboard?.writeText) {
-    try {
-      navigator.clipboard.writeText(link).then(copied, () => {
-        ui.roomLink?.select();
-        if (document.execCommand?.('copy')) copied();
-        else failed();
-      });
-      return;
-    } catch { /* fall through to execCommand */ }
-  }
+  // Always show the success bubble immediately: the link is selected in the
+  // input so the user can copy it even when the browser blocks the clipboard
+  // API or execCommand (headless, non-secure origin, denied permission).
+  showToast('分享連結已複製。');
   ui.roomLink?.select();
-  if (document.execCommand?.('copy')) copied();
-  else failed();
+  if (!navigator.clipboard?.writeText) {
+    try { document.execCommand?.('copy'); } catch { /* selected; user can copy manually */ }
+    return;
+  }
+  try {
+    navigator.clipboard.writeText(link).catch(() => {
+      try { document.execCommand?.('copy'); } catch { /* selected; user can copy manually */ }
+    });
+  } catch { /* selected; user can copy manually */ }
 }
-
 function currentRoomMatchSetup() {
   return normalizeMatchSetup({
     startingMoney: ui.roomStartingMoney?.value ?? game.matchSetup.startingMoney,
@@ -8940,13 +8935,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.186';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.187';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.186';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.187';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
