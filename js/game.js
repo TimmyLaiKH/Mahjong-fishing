@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.200';
+} from './tiles.js?v=1.4.201';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.200';
+} from './rules.js?v=1.4.201';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.200';
+} from './abilities.js?v=1.4.201';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -7677,6 +7677,35 @@ function updateFish(dt) {
  * HUD
  * ------------------------------------------------------------------ */
 
+/** Rolled passive percentage beside a settled purse delta. The payout summary
+ *  already spells out the money moved; the 計分 board must also show which
+ *  percentage produced it, so the roll never looks like a bare cash gift. */
+function abilityPercentNote(log, seat, delta) {
+  const abilities = log?.abilities;
+  if (!abilities) return '';
+  const change = Array.isArray(abilities.changes)
+    ? abilities.changes.find((entry) => entry?.seat === seat)
+    : null;
+  const character = change?.character ?? abilities[seat]?.character;
+  if (character === 'cat-boat' && delta > 0) {
+    const parts = [];
+    const earn = Number(abilities.earnPct);
+    if (Number.isFinite(earn) && earn > 0) {
+      parts.push(`招財貓 +${Math.round(earn * 100)}%`);
+    }
+    const streak = Number(abilities.catStreakPct);
+    if ((abilities.winStreak?.[seat] ?? 0) >= 2 && Number.isFinite(streak) && streak > 0) {
+      parts.push(`連勝 +${Math.round(streak * 100)}%`);
+    }
+    return parts.join('・');
+  }
+  if (character === 'turtle' && delta < 0) {
+    const lose = Number(abilities.losePct);
+    if (Number.isFinite(lose) && lose > 0) return `玄武 -${Math.round(lose * 100)}%`;
+  }
+  return '';
+}
+
 /** Ranked four-seat purse board, shared by the 計分 panel and hand-end overlay.
  *  A finished-hand log adds this 小局's win/loss beside each purse. */
 function renderStandings(container, log = null) {
@@ -7718,7 +7747,8 @@ function renderStandings(container, log = null) {
       if (delta) {
         const change = document.createElement('span');
         change.className = `score-delta ${delta > 0 ? 'gain' : 'loss'}`;
-        change.textContent = ` (${delta > 0 ? '+' : '-'}${moneyText(Math.abs(delta))})`;
+        const percentNote = abilityPercentNote(log, seat, delta);
+        change.textContent = ` (${delta > 0 ? '+' : '-'}${moneyText(Math.abs(delta))}${percentNote ? `・${percentNote}` : ''})`;
         money.appendChild(change);
       }
     }
@@ -9164,13 +9194,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.200';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.201';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.200';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.201';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-06 · 版本 **1.4.200** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-07 · 版本 **1.4.201** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,11 +16,14 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.200**：按用戶要求先把 code 回退到 1.4.197（移除 1.4.198／1.4.199 嘅竿尖／世界座標錨定），再修三項計分：招財貓胡牌收益、玄武輸錢減免、每張正花疊 1 番；夠番聽牌提示唔再顯示「已夠番」。
+- 目前版本 **1.4.201**：用戶要求招財貓／玄武要顯示**每局骰出嘅百分比**，唔好淨係顯示多得／少輸嘅金額。計分板小局盈虧後面直接寫 `招財貓 +30%`／`連勝 +60%`／`玄武 -30%`，同 `payoutSummary()` 用同一局骰出嘅 `earnPct`／`catStreakPct`／`losePct`。
+  - 新增 `abilityPercentNote(log, seat, delta)`，`renderStandings()` 喺 `(+$10)`／`(-$6)` 後面接 `・招財貓 +30%`／`・玄武 -30%`；連勝時同時列出兩段百分比。
+  - `payoutSummary()` 原本已有 `招財貓胡牌收益 +30%，多得 $2`／`玄武輸錢減免 30%，少輸 $2`，1.4.201 只係將百分比带到計分板，唔使再展開 breakdown 先睇到。
+  - `tests/browser-scoring-fixes.test.html` 新增三個計分板百分比斷言；驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0。
+- 1.4.200：按用戶要求先把 code 回退到 1.4.197（移除 1.4.198／1.4.199 嘅竿尖／世界座標錨定），再修三項計分：招財貓胡牌收益、玄武輸錢減免、每張正花疊 1 番；夠番聽牌提示唔再顯示「已夠番」。
   - 根因：`recordRoundResult()` 擲出單一 `earnPct`／`losePct`／`catStreakPct` 數字，但 `applyAbilityMoney()` 用 `[seat]` 索引，數字索引攞到 `undefined`，所以被動完全冇生效；現在轉成四座位陣列傳入。
   - 結算 log 之前只保存被動前嘅 `after`，計分板減 `before` 時睇唔到加成；現在保存 `rawAfter`，再將 `after` 設為被動後實際資金，並喺派彩摘要列出招財貓／玄武嘅實際金額。
-  - 驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0；新增 `tests/browser-scoring-fixes.test.html`。
-  - commit `12277a0` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/rules.js`／`js/audio.js`，確認全部係 1.4.200 新程式碼。
+  - commit `12277a0`、`4f3ecee` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/rules.js`／`js/audio.js`，確認全部係 1.4.200 新程式碼。
 - 1.4.197（本次回退起點）：鉤子加上真正釣具裝飾（黃銅鉤眼、紅色綁線、鋼質漸變鉤身＋左緣高光、鉤尖倒刺），鉤柄加長、鉤彎縮細；魚絲仍然入鉤眼，兩者係同一個物件。收線時釣到的牌改掛在 `hookY + 112`，整個鉤保持可見。
 - 目前版本 **1.4.196**：釣線同鉤子合併成同一個物件（`drawLineAndHook()` 一條 path 畫完魚絲＋鉤柄＋鉤彎＋倒刺，`drawRod()` / `drawGhostRod()` 共用），唔再係「白線 + 橙色 🪝 emoji」兩件物件。
 - 目前版本 **1.4.195**：按用戶要求回退 1.4.194 嘅 rod 單一時鐘統一（實際遊戲 broken），完整恢復 1.4.193 rod 機制（rodAngle=aimPendulum 發射、pendulum 視覺、rodDir swing）+ 保留 aimClock 凍結。
@@ -167,9 +170,9 @@ git diff --cached --check
   無 DOM 徽章、打出訊息帶標記、胡牌畫面與聯機結果逐張保留王牌旗標、舊封碰已移除、
   開派牌前的角色指派回歸、聽牌預期番數與即時胡牌一致。
   `--virtual-time-budget=9000`。
-- `tests/browser-scoring-fixes.test.html`（1.4.200）：15 項——招財貓胡牌 +30% 入帳／摘要／計分板、
-  招財貓連勝 +60% 入帳／摘要／計分板、玄武輸錢 -30% 入帳／摘要／計分板、兩張正花共 2 番、
-  一檯花仍只計一次、胡牌 totalFan +2、夠番提示不出現「已夠番」。
+- `tests/browser-scoring-fixes.test.html`（1.4.201）：15 項——招財貓胡牌 +30% 入帳／摘要／計分板（含 `招財貓 +30%`）、
+  招財貓連勝 +60% 入帳／摘要／計分板（含 `連勝 +60%`）、玄武輸錢 -30% 入帳／摘要／計分板（含 `玄武 -30%`）、
+  兩張正花共 2 番、一檯花仍只計一次、胡牌 totalFan +2、夠番提示不出現「已夠番」。
   `--virtual-time-budget=9000`。
 
 ### 素材替換流程（角色圖）

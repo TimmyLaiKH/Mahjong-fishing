@@ -1,3 +1,11 @@
+## 1.4.201 — 結算板直接顯示被動骰到的百分比
+
+- 用戶指出結算畫面只見到多得／少輸嘅金額，要求同時顯示招財貓同玄武**每局骰出嘅百分比**（例如 `+30%`、`-30%`），唔好淨係顯示金錢。
+- `renderStandings()` 加入 `abilityPercentNote()`：計分板嘅小局盈虧後面直接寫 `招財貓 +X%`、`連勝 +X%`、`玄武 -X%`；百分比由 `log.abilities.earnPct`／`catStreakPct`／`losePct` 讀取，與 `payoutSummary()` 用同一局骰出的值。
+- `payoutSummary()` 原本已經有 `招財貓胡牌收益 +30%，多得 $2`／`玄武輸錢減免 30%，少輸 $2`，現在計分板亦同步顯示，唔使再撳開 breakdown 先睇到百分比。
+- 新增 `tests/browser-scoring-fixes.test.html` 三個斷言：招財貓胡牌 `(+$10・招財貓 +30%)`、連勝 `(+$16・招財貓 +30%・連勝 +60%)`、玄武 `(-$6・玄武 -30%)`。
+- 驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0。
+
 ## 1.4.200 — 修正招財貓／玄武收益、正花疊番與夠番提示
 
 - 按用戶要求先把程式碼回退到 **1.4.197**（移除 1.4.198／1.4.199 的竿尖／世界座標錨定改動），再處理三項計分問題。

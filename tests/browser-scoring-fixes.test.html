@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-scoring-fixes-1.4.200-3" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-scoring-fixes-1.4.201-1" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -37,7 +37,7 @@
       };
 
       try {
-        const rules = await import('../js/rules.js?v=browser-scoring-fixes-1.4.200-3');
+        const rules = await import('../js/rules.js?v=browser-scoring-fixes-1.4.201-1');
         win.Math.random = () => 0.5; // earn 30%, turtle saving 30%, cat streak 60%
 
         const freshTable = (characters) => {
@@ -79,8 +79,9 @@
         let summary = mf.payoutSummary(log);
         check('招財貓：派彩摘要顯示多得 $2',
           summary.includes('招財貓胡牌收益 +30%，多得 $2'), summary);
-        check('招財貓：計分板顯示 +$10',
-          boardText(log).includes('+$10'), boardText(log));
+        check('招財貓：計分板顯示骰到的 +30%',
+          boardText(log).includes('+$10') && boardText(log).includes('招財貓 +30%'),
+          boardText(log));
 
         // 2. 招財貓連勝：第 2 場起再 +20~100%，兩段加成都要顯示。
         freshTable(['cat-boat', 'dragon', 'dragon', 'dragon']);
@@ -93,8 +94,9 @@
         summary = mf.payoutSummary(log);
         check('招財貓：派彩摘要顯示連勝再多得 $6',
           summary.includes('招財貓連勝 +60%，再多得 $6'), summary);
-        check('招財貓：計分板顯示 +$16',
-          boardText(log).includes('+$16'), boardText(log));
+        check('招財貓：計分板顯示兩段骰到的百分比',
+          boardText(log).includes('+$16') && boardText(log).includes('招財貓 +30%')
+            && boardText(log).includes('連勝 +60%'), boardText(log));
 
         // 3. 玄武輸牌：-10~50% 減免要入帳，亦要在派彩與計分板反映。
         freshTable(['turtle', 'dragon', 'dragon', 'dragon']);
@@ -109,8 +111,9 @@
         summary = mf.payoutSummary(log);
         check('玄武：派彩摘要顯示少輸 $2',
           summary.includes('玄武輸錢減免 30%，少輸 $2'), summary);
-        check('玄武：計分板顯示 -$6',
-          boardText(log).includes('-$6'), boardText(log));
+        check('玄武：計分板顯示骰到的 -30%',
+          boardText(log).includes('-$6') && boardText(log).includes('玄武 -30%'),
+          boardText(log));
 
         // 4. 每張正花都堆疊：同一隻花釣到兩次仍然是兩番。
         const doubled = rules.evaluateFlowers(['H1', 'H1'], 'E');
