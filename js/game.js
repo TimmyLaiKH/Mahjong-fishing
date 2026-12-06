@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.197';
+} from './tiles.js?v=1.4.198';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.197';
+} from './rules.js?v=1.4.198';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.197';
+} from './abilities.js?v=1.4.198';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -172,7 +172,8 @@ const WATER_BOTTOM = 1030;
 const TILE_W = 132;
 const HOOK_EDGE_MARGIN = 20;
 const TILE_H = 176;
-const ROD_BASE_Y = 4;
+// Fallback rod length for the pre-load straight stick; the real tip comes from
+// the PNG (see rodTip()).
 const ROD_LENGTH = 86;
 const AIM_PREVIEW_LEN = 80;
 const HOOK_SPEED_FIXED = 1;
@@ -181,6 +182,10 @@ const ROD_HOLD_ANGLE = (60 * Math.PI) / 180;
 // The rod handle sits at the character's lower-right, so it looks held in hand.
 const ROD_GRIP_DX = 30;
 const ROD_GRIP_DY = 30;
+// Rotation applied to the rod PNG: the hold angle plus the 0.62 rad correction
+// that lines the painted tip up with the hand. Fixed, because the rod is held
+// still and only the line swings.
+const ROD_THETA = Math.atan2(-Math.cos(ROD_HOLD_ANGLE), Math.sin(ROD_HOLD_ANGLE)) + 0.62;
 // Motion speeds up only in the final fixed window, independent of match length.
 // Phase is the integral of that speed so multiplying an epoch timestamp can
 // never produce a runaway jitter.
@@ -315,7 +320,7 @@ const game = {
   lastDraw: null,           // { uid, id, source: 'fish' | 'flower' | 'kong', fromKong? }
   kongChain: 0,
   kongOrigin: null,         // first kong of the chain: { open, sourceSeat, declarerSeat }
-  rodAngle: 0, rodDir: 1, hookLen: 0,
+  rodAngle: 0, hookLen: 0,
   spawnTimer: 0,
   selectedDiscard: 0,
   touchArmedUid: null,      // tile awaiting the second tap on touch screens
@@ -1522,9 +1527,11 @@ function startCast() {
     setStatus('等待其他玩家是否搶槓…');
     return;
   }
-  // Launch the hook along the visible aim direction from the pendulum.
+  // Launch the hook along the visible aim direction from the pendulum, and
+  // start it at the length it is already drawn at, so the first cast frame is
+  // continuous with the last aim frame instead of snapping back to the tip.
   game.rodAngle = aimPendulum();
-  game.hookLen = 0;
+  game.hookLen = game.aimPreviewLen;
   game.frozenRetraction = null;
   // Lock claims from the moment the hook drops: a grabbed tile must be
   // discarded before 碰／上／明槓, even while it is still on the line.
@@ -6691,15 +6698,16 @@ const MAX_SWING_ANGLE = (85 * Math.PI) / 180;
 
 /** Line length at which the hook reaches the floor or the nearest side edge,
  *  whichever comes first. Keeping both caps lets a nearly sideways cast stop
- *  near the top of the sea instead of shooting off screen. */
+ *  near the top of the sea instead of shooting off screen. Measured from the
+ *  rod tip, because that is where the line actually starts. */
 function maxHookLength(angle = game.rodAngle, seat = game.seat) {
-  const toFloor = (WORLD_H - ROD_BASE_Y) / Math.max(Math.cos(angle), 0.01) - ROD_LENGTH;
-  const baseX = view.width / 2 + boatOffset(seat);
+  const tip = rodTip(seat);
+  const toFloor = (WORLD_H - tip.tipY) / Math.max(Math.cos(angle), 0.01);
   const sideways = Math.sin(angle) >= 0
-    ? Math.max(0, view.width - HOOK_EDGE_MARGIN - baseX)
-    : Math.max(0, baseX - HOOK_EDGE_MARGIN);
+    ? Math.max(0, view.width - HOOK_EDGE_MARGIN - tip.tipX)
+    : Math.max(0, tip.tipX - HOOK_EDGE_MARGIN);
   const toSide = Math.abs(Math.sin(angle)) > 0.001
-    ? sideways / Math.abs(Math.sin(angle)) - ROD_LENGTH
+    ? sideways / Math.abs(Math.sin(angle))
     : Infinity;
   return Math.max(0, Math.min(toFloor, toSide));
 }
@@ -6714,28 +6722,65 @@ function boatOffset(seat = game.seat) {
   return Math.sin(motionPhase() / 2 + seat * 1.7) * view.width * 0.42;
 }
 
-function hookPositionFor(angle, hookLen, seat = game.seat) {
+/** The rod tip in world space — the ONE origin for every hook path: the aim
+ *  preview, the cast, the reel, catch detection, the caught tile and the ghost
+ *  rods. The rod PNG is drawn at a fixed hold angle, so its tip is a fixed
+ *  offset from the grip. drawRod() and drawGhostRod() used to recompute this
+ *  locally while hookPositionFor() guessed a second tip from ROD_BASE_Y, and the
+ *  hook therefore came to rest ~160px left of the tip it was aimed from; the
+ *  next aim frame snapped it back to the drawn tip. One tip, one hook. */
+function rodTip(seat = game.seat) {
   const baseX = view.width / 2 + boatOffset(seat);
-  const tipX = baseX + Math.sin(angle) * ROD_LENGTH;
-  const tipY = ROD_BASE_Y + Math.cos(angle) * ROD_LENGTH;
+  const gripX = baseX + ROD_GRIP_DX;
+  const gripY = WATER_TOP + ROD_GRIP_DY;
+  const rodScale = 200 / 110;
+  if (rodImage?.complete && rodImage.naturalWidth) {
+    const s = (110 * rodScale) / rodImage.naturalWidth;
+    const lx = (1180 - 323) * s;
+    const ly = (54 - 727) * s;
+    return {
+      baseX, gripX, gripY, theta: ROD_THETA, scale: s,
+      tipX: gripX + lx * Math.cos(ROD_THETA) - ly * Math.sin(ROD_THETA),
+      tipY: gripY + lx * Math.sin(ROD_THETA) + ly * Math.cos(ROD_THETA),
+    };
+  }
+  // Before the PNG loads: the same straight stick the fallback drawing uses.
+  const rodLen = ROD_LENGTH * rodScale;
+  return {
+    baseX, gripX, gripY, theta: ROD_THETA, scale: 0,
+    tipX: gripX + Math.sin(ROD_HOLD_ANGLE) * rodLen,
+    tipY: gripY - Math.cos(ROD_HOLD_ANGLE) * rodLen,
+  };
+}
+
+function hookPositionFor(angle, hookLen, seat = game.seat) {
+  const tip = rodTip(seat);
   // Safety net after a resize; maxHookLength() normally stops at the edge so
   // the hook reaches it without leaving the canvas.
   const hookX = Math.max(HOOK_EDGE_MARGIN, Math.min(
     view.width - HOOK_EDGE_MARGIN,
-    tipX + Math.sin(angle) * hookLen,
+    tip.tipX + Math.sin(angle) * hookLen,
   ));
-  // Keep the hook at or below the water surface; with the rod lifted above the
-  // cat, the old raw tip could otherwise put the hook floating in the sky while
-  // the rod swings. Fish live below WATER_TOP, so in-water catches are unchanged.
+  // Keep the hook at or below the water surface: the rod tip is held above the
+  // waterline, so a short line still has to hang into the sea instead of
+  // floating in the sky. Fish live below WATER_TOP, so catches are unchanged.
   const hookY = Math.max(WATER_TOP, Math.min(
     WORLD_H - TILE_H / 2,
-    tipY + Math.cos(angle) * hookLen,
+    tip.tipY + Math.cos(angle) * hookLen,
   ));
-  return { baseX, tipX, tipY, hookX, hookY };
+  return { baseX: tip.baseX, tipX: tip.tipX, tipY: tip.tipY, hookX, hookY };
 }
 
 function hookPosition() {
   return hookPositionFor(game.rodAngle, game.hookLen, game.seat);
+}
+
+/** The hook the player is looking at. While aiming it hangs at the eased
+ *  preview length on the same tip and the same angle the cast will use, so the
+ *  aim, the launch and the return are the same point on screen. */
+function hookPose() {
+  if (game.state !== S.AWAIT_CAST) return hookPosition();
+  return hookPositionFor(game.rodAngle, game.aimPreviewLen, game.seat);
 }
 
 /** Distant mountain ridges above the waterline. */
@@ -7132,47 +7177,35 @@ function drawLineAndHook(tipX, tipY, hookX, hookY, width = HOOK_LINE_W) {
 function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caughtKing = false) {
   // Opponents ride the same cat-on-boat and hold the same rod as the player,
   // drawn transparent. Their boat rides the seat's own host-clock drift, so
-  // every device agrees on where it is without a new network message.
-  const baseX = view.width / 2 + boatOffset(seat);
+  // every device agrees on where it is without a new network message. The tip
+  // comes from the same rodTip() the host uses for that seat's hook, so a ghost
+  // line is never drawn from one tip to a hook measured from another.
+  const tip = rodTip(seat);
+  const baseX = tip.baseX;
   const handleY = WATER_TOP;
-  const gripX = baseX + ROD_GRIP_DX;
-  const gripY = handleY + ROD_GRIP_DY;
-  const rodScale = 200 / 110;
-  const rodLen = ROD_LENGTH * rodScale;
-  const angle = Math.atan2(-Math.cos(ROD_HOLD_ANGLE), Math.sin(ROD_HOLD_ANGLE)) - Math.PI;
-  const theta = angle + Math.PI + 0.62;
-  let visTipX = gripX + Math.sin(ROD_HOLD_ANGLE) * rodLen;
-  let visTipY = gripY - Math.cos(ROD_HOLD_ANGLE) * rodLen;
-  let s = 0;
-  if (rodImage?.complete && rodImage.naturalWidth) {
-    s = (110 * rodScale) / rodImage.naturalWidth;
-    const lx = (1180 - 323) * s;
-    const ly = (54 - 727) * s;
-    visTipX = gripX + lx * Math.cos(theta) - ly * Math.sin(theta);
-    visTipY = gripY + lx * Math.sin(theta) + ly * Math.cos(theta);
-  }
   ctx.save();
   ctx.globalAlpha = 0.3;
   ctx.lineCap = 'round';
   // One object: the line and its hook are a single stroked path from this
   // seat's visible rod tip to the live hook position.
-  drawLineAndHook(visTipX, visTipY, position.hookX, position.hookY);
+  drawLineAndHook(tip.tipX, tip.tipY, position.hookX, position.hookY);
   if (rodImage?.complete && rodImage.naturalWidth) {
+    const rodScale = 200 / 110;
     const w = 110 * rodScale;
-    const h = rodImage.naturalHeight * s;
-    const hx = 323 * s;
-    const hy = 727 * s;
+    const h = rodImage.naturalHeight * tip.scale;
+    const hx = 323 * tip.scale;
+    const hy = 727 * tip.scale;
     ctx.save();
-    ctx.translate(gripX, gripY);
-    ctx.rotate(theta);
+    ctx.translate(tip.gripX, tip.gripY);
+    ctx.rotate(tip.theta);
     ctx.drawImage(rodImage, -hx, -hy, w, h);
     ctx.restore();
   } else {
     ctx.strokeStyle = seat % 2 ? '#ffd27f' : '#a9e5ff';
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(gripX, gripY);
-    ctx.lineTo(visTipX, visTipY);
+    ctx.moveTo(tip.gripX, tip.gripY);
+    ctx.lineTo(tip.tipX, tip.tipY);
     ctx.stroke();
   }
   // Draw the chosen character last so the rod appears tucked into its paws.
@@ -7240,62 +7273,34 @@ function renderGhostRods() {
 }
 
 function drawRod() {
-  const { baseX, hookX: gameHookX, hookY: gameHookY } = hookPosition();
-  const previewLen = game.state === S.AWAIT_CAST ? game.aimPreviewLen : game.hookLen;
-  // The cat holds the handle at the waterline; only the drawing moves, while
-  // hook/tip/catch geometry and host sync stay exactly as before.
+  // One origin, one hook: the tip comes from rodTip() and the hook from
+  // hookPose(), which is the same pair the cast, the reel, catch detection and
+  // the multiplayer broadcast use. Nothing here is recomputed locally any more,
+  // so the hook can only ever rest where it was aimed from.
+  const tip = rodTip(game.seat);
+  const { hookX, hookY } = hookPose();
+  // The cat holds the handle at the waterline; only the drawing moves.
   const handleY = WATER_TOP;
-  const gripX = baseX + ROD_GRIP_DX;
-  const gripY = handleY + ROD_GRIP_DY;
-  const rodScale = 200 / 110;
-  const rodLen = ROD_LENGTH * rodScale;
-  const angle = Math.atan2(-Math.cos(ROD_HOLD_ANGLE), Math.sin(ROD_HOLD_ANGLE)) - Math.PI;
-  const theta = angle + Math.PI + 0.62;
-  // Compute where the PNG rod tip actually renders so the line starts at the
-  // visible tip instead of an off-screen approximation. Gameplay hook/catch
-  // geometry is untouched; only the string's start point follows the rod.
-  let visTipX = gripX + Math.sin(ROD_HOLD_ANGLE) * rodLen;
-  let visTipY = gripY - Math.cos(ROD_HOLD_ANGLE) * rodLen;
-  let s = 0;
-  if (rodImage?.complete && rodImage.naturalWidth) {
-    s = (110 * rodScale) / rodImage.naturalWidth;
-    const lx = (1180 - 323) * s;
-    const ly = (54 - 727) * s;
-    visTipX = gripX + lx * Math.cos(theta) - ly * Math.sin(theta);
-    visTipY = gripY + lx * Math.sin(theta) + ly * Math.cos(theta);
-  }
-  let hookX = gameHookX;
-  let hookY = gameHookY;
-  if (game.state === S.AWAIT_CAST) {
-    // The line and hook hang from the rod tip and sway on their own clock so
-    // players can aim; the rod swing is completely independent. Visual only —
-    // catch detection and multiplayer sync still use the computed game hook.
-    const pendulum = aimPendulum();
-    hookX = visTipX + Math.sin(pendulum) * previewLen;
-    hookY = visTipY + Math.cos(pendulum) * previewLen;
-  }
-  // One object: the line runs straight from the visible rod tip into its own
-  // hook at the same (hookX, hookY) that catch detection and multiplayer sync
-  // use, so it tracks hookLen and never flips sides when the rod swings.
   ctx.save();
   ctx.lineCap = 'round';
-  drawLineAndHook(visTipX, visTipY, hookX, hookY);
+  drawLineAndHook(tip.tipX, tip.tipY, hookX, hookY);
   if (rodImage?.complete && rodImage.naturalWidth) {
+    const rodScale = 200 / 110;
     const w = 110 * rodScale;
-    const h = rodImage.naturalHeight * s;
-    const hx = 323 * s;
-    const hy = 727 * s;
+    const h = rodImage.naturalHeight * tip.scale;
+    const hx = 323 * tip.scale;
+    const hy = 727 * tip.scale;
     ctx.save();
-    ctx.translate(gripX, gripY);
-    ctx.rotate(theta);
+    ctx.translate(tip.gripX, tip.gripY);
+    ctx.rotate(tip.theta);
     ctx.drawImage(rodImage, -hx, -hy, w, h);
     ctx.restore();
   } else {
     ctx.strokeStyle = '#8d5524';
     ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.moveTo(gripX, gripY);
-    ctx.lineTo(visTipX, visTipY);
+    ctx.moveTo(tip.gripX, tip.gripY);
+    ctx.lineTo(tip.tipX, tip.tipY);
     ctx.stroke();
   }
   // Draw the chosen character last so the rod appears tucked into its paws.
@@ -7303,7 +7308,7 @@ function drawRod() {
   if (localCharacter?.complete && localCharacter.naturalWidth) {
     const cw = 150;
     const ch = cw * localCharacter.naturalHeight / localCharacter.naturalWidth;
-    ctx.drawImage(localCharacter, baseX - cw / 2, handleY - ch / 2, cw, ch);
+    ctx.drawImage(localCharacter, tip.baseX - cw / 2, handleY - ch / 2, cw, ch);
   }
   // Show whatever the hook has caught, including flowers and kong replacements.
   if (game.lastDraw && (game.state === S.REELING || game.state === S.RESOLVE_DRAW)) {
@@ -7412,13 +7417,15 @@ function gameLoop(timestamp) {
     const aimTarget = game.state === S.AWAIT_CAST ? AIM_PREVIEW_LEN : 0;
     game.aimPreviewLen += (aimTarget - game.aimPreviewLen) * Math.min(1, dt * 12);
     if (game.state === S.AWAIT_CAST) {
-      // 1.4.193: advance the pendulum clock only while aiming; it stays frozen
-      // for the whole cast/reel so the rod comes back at the same angle.
+      // One clock. The aim angle IS the pendulum the hook is drawn with, so the
+      // launch, the reel and the next aim all share one angle; the old rodDir
+      // sweep was a second clock that drifted up to 0.63 rad away from the drawn
+      // hook, which is why the hook came back on the wrong side. The clock only
+      // runs while aiming, so it is frozen for the whole cast and the rod
+      // returns to exactly the angle it left from.
       game.aimClock = (game.aimClock ?? 0) + dt;
       const limit = swingLimit();
-      game.rodAngle += game.rodDir * 0.9 * hookRate * dt;
-      if (game.rodAngle > limit) { game.rodAngle = limit; game.rodDir = -1; }
-      else if (game.rodAngle < -limit) { game.rodAngle = -limit; game.rodDir = 1; }
+      game.rodAngle = Math.max(-limit, Math.min(limit, aimPendulum()));
     }
     if (game.state === S.CASTING) {
       const maxLen = maxHookLength();
@@ -7537,7 +7544,9 @@ function broadcastHookState(dt) {
   game.hookClock += dt;
   if (game.hookClock < HOOK_BROADCAST_INTERVAL) return;
   game.hookClock = 0;
-  const own = hookPosition();
+  // Broadcast the hook the player is actually looking at, aim preview included,
+  // so a ghost rod sways on everyone's screen exactly like the owner's does.
+  const own = hookPose();
   // A guest cannot broadcast to other guests — `net.broadcast` only iterates
   // the host's inbound connections. Send the guest's rod to the host, which
   // applies it locally and relays it to every other seat.
@@ -9122,13 +9131,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.197';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.198';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.197';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.198';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9170,7 +9179,7 @@ if (new URLSearchParams(location.search).has('test')) {
     handEndTitle, handEndTiles, showOverlay, matchEndMessage, isTouchOnly, selectDiscard,
     roundInfoText, getHudRoundInfo: () => hudRoundInfo, moneyText, renderStandings,
     requestRestart, startRestartVote, voteRestart, cancelRestart,
-    updateClaimTimer, maxHookLength, swingLimit, spawnFish,
+    updateClaimTimer, maxHookLength, swingLimit, spawnFish, rodTip, hookPose,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
     applyPassiveBonus, applyKingBonus, applyAbilityMoney, attachKingTiles, flowerWinForSeat,

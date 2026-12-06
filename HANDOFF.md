@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-06 · 版本 **1.4.197** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-06 · 版本 **1.4.198** · 主分支 `main`（已推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,8 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.197**：鉤子加上真正釣具裝飾（黃銅鉤眼、紅色綁線、鋼質漸變鉤身＋左緣高光、鉤尖倒刺），鉤柄加長、鉤彎縮細；魚絲仍然入鉤眼，兩者係同一個物件。收線時釣到的牌改掛在 `hookY + 112`，整個鉤保持可見。
+- 目前版本 **1.4.198**：修正「鉤子返嚟停低偏左、之後突然彈返右」。根因係**兩個竿尖**——畫面用 PNG 竿尖（`visTip`，約 baseX+163、y≈35），`hookPositionFor()` 用幾何竿尖（baseX、y=90），相距約 160px，所以收線到底停左、一轉瞄準又跳右；另外 `rodDir` 同 `aimPendulum()` 係兩個角度時鐘。現在 `rodTip(seat)` 係唯一竿尖、`hookPose()` 係唯一「見到嘅鉤」，`rodAngle` 直接跟 `aimPendulum()`，`startCast()` 由 `aimPreviewLen` 起鈎（唔再跳返竿尖）。新增 `tests/browser-rod-return.test.html` 守住。
+- 1.4.197：鉤子加上真正釣具裝飾（黃銅鉤眼、紅色綁線、鋼質漸變鉤身＋左緣高光、鉤尖倒刺），鉤柄加長、鉤彎縮細；魚絲仍然入鉤眼，兩者係同一個物件。收線時釣到的牌改掛在 `hookY + 112`，整個鉤保持可見。
 - 目前版本 **1.4.196**：釣線同鉤子合併成同一個物件（`drawLineAndHook()` 一條 path 畫完魚絲＋鉤柄＋鉤彎＋倒刺，`drawRod()` / `drawGhostRod()` 共用），唔再係「白線 + 橙色 🪝 emoji」兩件物件。
 - 目前版本 **1.4.195**：按用戶要求回退 1.4.194 嘅 rod 單一時鐘統一（實際遊戲 broken），完整恢復 1.4.193 rod 機制（rodAngle=aimPendulum 發射、pendulum 視覺、rodDir swing）+ 保留 aimClock 凍結。
 - 1.4.194：修復鉤子回位方向 — rodAngle 與 pendulum 兩時鐘漂移 0.63rad 导致回位偏左彈右；統一為 rodAngle=aimPendulum 單一時鐘（配合 1.4.193 aimClock 凍結），實測 gap=0，方向一致。
@@ -141,6 +142,8 @@ git diff --check
 雖然 1.4.166 只跑上述其中的 `hkma-ui`，另有兩個瀏覽器回歸頁可用（不必每次都跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
+- `tests/browser-rod-return.test.html`（1.4.198）：鉤子回位一致性——回位點等於竿尖、瞄準點與回位點同一射線、
+  向左瞄準時鉤必在左、出鈎第一格不跳位、收線後角度不變。用 `--dump-dom` 看 `#result` 是否「測試通過」。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
@@ -215,6 +218,7 @@ git diff --check
 | `assets/tiles/*.png` | 43 張牌面（不可改）。 |
 | `tests/*.test.mjs` | abilities / hkma-ui / custom-patterns / rules / payout / net 六套測試。 |
 | `tests/browser-ai-discard.test.html` | 瀏覽器回歸頁：強制 AI 出牌，檢查例外與河牌。 |
+| `tests/browser-rod-return.test.html` | 瀏覽器回歸頁：鉤子回位點＝竿尖、瞄準／出鈎同一射線、左右方向一致。 |
 | `tests/browser-giraffe-peek.test.html` | 瀏覽器回歸頁：長頸鹿選目標、偷看卡片、5 秒關閉、被偷看提示、冷卻提示。 |
 | `README.md` / `CHANGELOG.md` / `CREDITS.md` / `AGENTS.md` / `HANDOFF.md` | 玩家文件、變更歷史、授權來源、完整規格、本交接文件。 |
 

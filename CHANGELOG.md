@@ -1,3 +1,29 @@
+## 1.4.198 — 鉤子回位位置與回彈方向一致（單一竿尖、單一時鐘）
+
+- 用戶回報：出鈎後（無論鉤到牌定鉤唔到牌）鉤子返嚟停低時都偏左，之後有時會突然彈返右邊。
+- **根本原因：兩個竿尖。** `drawRod()` / `drawGhostRod()` 各自計一次「畫面竿尖」（PNG 的
+  `1180,54` 經 `ROD_THETA` 轉出來的 `visTip`），但 `hookPositionFor()` 用另一個幾何竿尖
+  `ROD_BASE_Y + ROD_LENGTH = (baseX, 90)`。兩者相距約 160px（右）同 55px（上）：
+  - 收線到底時鉤子按幾何竿尖停在船中間（即係「停喺偏左手邊」）；
+  - 一轉返 `AWAIT_CAST`，畫面鉤子改用 `visTip`，即刻跳返去右邊（即係「突然彈返右手邊」）；
+  - 鉤到牌時同樣停左，打完牌再回 `AWAIT_CAST` 又再彈一次。
+- **另一個時鐘**：`gameLoop` 用 `rodDir` 累積 `rodAngle`（撞 ±85° 反彈），而畫面用
+  `aimPendulum()`，兩者可以差 0.63rad。1.4.194 曾試過只統一角度而無統一竿尖，畫面變成
+  「線由竿尖出發、鉤卻在貓頭」，所以當時被回退。
+- 修正：
+  - 新增 `rodTip(seat)`，係唯一計算竿尖的地方（PNG 未載入時用直竿 fallback）。`hookPositionFor()`、
+    `maxHookLength()`、`drawRod()`、`drawGhostRod()` 全部讀它，所以線、鉤、判定、聯機同步同一個原點。
+  - 新增 `hookPose()`＝玩家見到的鉤（瞄準時用 `aimPreviewLen`，其餘用 `hookLen`）；`drawRod()`
+    同 `broadcastHookState()` 都用它，幽靈竿亦會見到對方瞄準時的擺動。
+  - `game.rodAngle` 每格直接跟 `aimPendulum()`（`swingLimit()` 仍然做 ±85° 上限），刪除 `rodDir`
+    累積；`aimClock` 照舊只在瞄準時推進，所以出鈎／收線／下一次瞄準同一個角度。
+  - `startCast()` 由 `hookLen = 0` 改為 `hookLen = aimPreviewLen`，出鈎第一格就接住瞄準位置，唔會先縮返竿尖再射出去。
+  - `ROD_BASE_Y` 已無用處，刪除；`ROD_THETA` 提升為常數。
+- 驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、
+  `net` 2/0、`git diff --check` 乾淨；新增 `tests/browser-rod-return.test.html`（回位點＝竿尖、
+  瞄準與出鈎同一射線、向左瞄準鉤必在左、收線後角度不變、出鈎第一格不跳位）並通過；
+  headless Chrome 截圖核對瞄準／回位／深水出鈎三個狀態。
+
 ## 1.4.197 — 鉤子加上真正的釣具裝飾
 
 - 用戶指 1.4.196 之後「個鉤睇落只係條線嘅延伸」，要求鉤子更有裝飾、似真實釣具。
