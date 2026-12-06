@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.198/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.198/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.198/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.198/);
-  assert.match(readme, /\?v=1\.4\.198/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.199/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.199/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.199/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.199/);
+  assert.match(readme, /\?v=1\.4\.199/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -491,6 +491,17 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.doesNotMatch(game, /const ROD_BASE_Y = /);
   assert.match(game, /game\.aimClock = \(game\.aimClock \?\? 0\) \+ dt;/);
   assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
+
+  // 1.4.199: the boat keeps drifting while the rod is out, but the hook is
+  // anchored to the world point it was cast from; the reel blends that anchor
+  // back to the rod's live tip so the return is still seamless.
+  assert.match(game, /hookAnchor: null, reelStartLen: 0/);
+  assert.match(game, /function hookAnchorFor\(anchor, hookLen, reelStartLen, seat, phase\)/);
+  assert.match(game, /const originX = anchor \? anchor\.x : tip\.tipX;/);
+  assert.match(game, /const originY = anchor \? anchor\.y : tip\.tipY;/);
+  assert.match(game, /game\.hookAnchor = \{ x: castTip\.tipX, y: castTip\.tipY \};/);
+  assert.match(game, /rod\.castAnchor = \{ x: castTip\.tipX, y: castTip\.tipY \};/);
+  assert.match(game, /if \(next === S\.REELING && game\.state !== S\.REELING\) game\.reelStartLen = game\.hookLen;/);
 
   // 1.4.191: the displayed fan shortfall must come from authoritative ron
   // scoring (claimWinResultFor), not the simplified hintWinResult copy.
@@ -705,8 +716,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.198/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.198/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.199/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.199/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1170,7 +1181,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.198/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.199/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);

@@ -20,7 +20,7 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - **Never hand the user a localhost URL (2026-12-06).** They cannot open a local server from their machine. Running the game for inspection is the agent's job (headless Chrome against files served from WSL); what the user gets is the live link `https://timmylaikh.github.io/Mahjong-fishing/?v=<version>`.
 - **Always update `HANDOFF.md` in the same commit (2026-12-06).** The user may switch to another agent at any moment, so `HANDOFF.md` must always state the current version, what just changed, the verification results and anything still pending. A change is not finished until `HANDOFF.md` matches the code that was pushed.
 - Source of truth: **make every change inside WSL at `/home/timmy/Mahjong-fishing`**. The WSL checkout is the newest version of the game; do not edit Windows copies or other directories. Use `wsl.exe -e bash -lc 'cd /home/timmy/Mahjong-fishing && ...'` for edits. Windows Chrome may only be used to run browser tests against files served from WSL.
-- Current version: **1.4.198**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.199**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
 - Giraffe peek (1.4.166/167): skill opens a compact modal target picker (icons + 門風) that does NOT pause the sea; the result card is docked at the top, shows hand + 副露, follows hand changes during the five seconds, and closes itself. The peeked seat gets a `peekNotice` toast. Human opponents' hands live only on their own device, so the host asks for them with `peekAsk` / `peekReply` / `peekFeed`.
 - Penguin freeze (1.4.169): the caster picks a sea tile; `fish.frozenUntil` / `fish.frozenBy` hold the tile still for `FREEZE_SECONDS = 8`, and `canHookFish()` allows **only the caster**, never another penguin. A hook that touches someone else's frozen tile switches to REELING immediately via `retractFromFrozenFish()` / `retractAiFromFrozenFish()`; `handleCatchRequest()` still rejects authoritatively and `catchRejected.reason = 'frozen'` retracts guests. Deadlines travel with `abilityResult` and sea snapshots; `drawFrozenOverlay(f, rotation)` paints the ice shell at the tile's own orientation. Cooldown is 20 seconds in `js/abilities.js` (giraffe 20, squid 40, monkey 120).
@@ -498,6 +498,15 @@ T1–T13. Keep the seeded simulation meaningful: no exceptions, `wins > 0`, and 
   comes first: the floor (`WORLD_H`) or the nearest side, both measured from the rod tip, and
   `hookPositionFor()` clamps only at the edge margin so the hook still reaches the edge without
   leaving the canvas.
+- **The boat drifts, the hook does not (1.4.199).** `motionPhase()` follows `game.timeLeft` and the rod
+  tip is derived from `boatOffset(seat)`, so during a 2.5s cast the boat can move ~765px. `startCast()`
+  records `game.hookAnchor` (the tip at launch) and `hookPositionFor(angle, len, seat, anchor)` measures
+  the hook from that world point instead of the live tip; the line is still drawn from the live tip, so
+  it stretches as the boat moves. `hookAnchorFor()` blends the anchor toward the live tip while reeling
+  (`t = 1 - hookLen / reelStartLen`) so `hookLen = 0` lands exactly on the rod and the next aim is
+  seamless. Non-cast/reel phases never use an anchor. AI rods use the same `rod.castAnchor` /
+  `rod.reelStartLen` pair; `resetAiRod()` clears it. No protocol change is needed — peers receive the
+  world-space hook position and compute the ghost tip locally from the shared clock.
 - **One rod tip, one aim clock (1.4.198).** `rodTip(seat)` is the only place the tip is computed:
   the PNG rod is drawn at a fixed hold angle, so its painted tip is a fixed offset from the grip,
   and `hookPositionFor()`, `maxHookLength()`, `drawRod()`, `drawGhostRod()` and `hookPose()` all read

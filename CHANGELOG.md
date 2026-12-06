@@ -1,3 +1,21 @@
+## 1.4.199 — 船照郁，但鉤唔再被拖行
+
+- 用戶指出：出鈎之後架船仍然跟住 `motionPhase()`／`game.timeLeft` 橫移，而竿尖係由船 x 計出嚟，
+  所以鉤喺水入面會被船一路拖住走。實計：一局 5 分鐘，2.5 秒出鈎期間船可以橫移 **~765px**（約四成畫面寬）。
+  呢個同 1.4.198 修嘅「兩個竿尖」係兩件獨立問題。
+- 修正（用戶要求「船照郁，但 hookPositionFor 修正返船郁咗嘅距離」）：
+  - `startCast()` 記低出鈎一刻嘅竿尖做 `game.hookAnchor`；`hookPositionFor(angle, len, seat, anchor)`
+    由呢個世界座標原點計鉤位，而唔係即時竿尖。船繼續漂移，**線由而家嘅竿尖拉去錨定嘅鉤**，所以線會随船拉斜，
+    但鉤留喺落水嗰點。
+  - `hookAnchorFor()` 喺收線期間把錨點平滑插值返去而家嘅竿尖（`t = 1 - hookLen / reelStartLen`），
+    所以 `hookLen = 0` 時鉤啱啱回到竿尖，入返 `AWAIT_CAST` 冇跳位；其他 phase 一律唔用錨點。
+  - `setState()` 入 `REELING` 時記 `reelStartLen`、返 `AWAIT_CAST` 時清錨點；AI 竿用同一機制
+    （`rod.castAnchor` / `rod.reelStartLen`，`resetAiRod()` 清返），幽靈竿同判定一致。
+  - 聯機唔使改協定：`broadcastHookState()` 傳嘅係世界座標鉤位，各機嘅幽靈竿尖照樣由共享 clock 計出嚟。
+- 驗證：`tests/browser-rod-return.test.html` 加咗「船漂移 2 秒但鉤位置不變、收線完回到而家竿尖」；
+  node 六套 18/12/10/64/14/2 全綠；headless 截圖對比 t=0／t+2s，船橫移約 625px 而鉤 pixel 位置不變，
+  線由船拉返去鉤。
+
 ## 1.4.198 — 鉤子回位位置與回彈方向一致（單一竿尖、單一時鐘）
 
 - 用戶回報：出鈎後（無論鉤到牌定鉤唔到牌）鉤子返嚟停低時都偏左，之後有時會突然彈返右邊。

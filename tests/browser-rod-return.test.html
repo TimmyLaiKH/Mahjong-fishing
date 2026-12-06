@@ -117,8 +117,40 @@
         fails.push(`回位後鉤子不在竿尖：back=${fmt(back)} rest=${fmt(rest)}`);
       }
 
+      // 5. Boat drift compensation (1.4.199): the boat keeps moving while the
+      // hook is out, but hookPositionFor() subtracts that drift so the hook
+      // stays at the world point it was cast from. The reel blends it back to
+      // the rod's live tip, so there is still no jump when the rod returns.
+      g.state = mf.S.AWAIT_CAST;
+      g.aimClock = 0.9;
+      g.aimPreviewLen = 80;
+      g.rodAngle = Math.sin(0.9 / 1.2) * 1.4;
+      g.hookLen = 0;
+      g.lastDraw = null;
+      mf.startCast();
+      const tipAtCast = mf.rodTip(g.seat);
+      const hookAtCast = mf.hookPosition();
+      g.timeLeft -= 2; // ~2s of boat drift
+      const tipLater = mf.rodTip(g.seat);
+      const hookLater = mf.hookPosition();
+      if (Math.abs(tipLater.tipX - tipAtCast.tipX) < 100) {
+        fails.push(`測試前提失效：船冇郁（${tipAtCast.tipX.toFixed(1)} → ${tipLater.tipX.toFixed(1)}）`);
+      }
+      if (!near(hookLater.hookX, hookAtCast.hookX, 1)
+        || !near(hookLater.hookY, hookAtCast.hookY, 1)) {
+        fails.push(`船郁咗但鉤被拖走：cast=${fmt(hookAtCast)} later=${fmt(hookLater)}`);
+      }
+      g.state = mf.S.REELING;
+      g.reelStartLen = 800;
+      g.hookLen = 0;
+      const reeledHome = mf.hookPosition();
+      if (!near(reeledHome.hookX, tipLater.tipX, 1)
+        || !near(reeledHome.hookY, Math.max(90, tipLater.tipY), 1)) {
+        fails.push(`收線完鉤子冇返去而家嘅竿尖：hook=${fmt(reeledHome)} tip=(${tipLater.tipX.toFixed(1)},${tipLater.tipY.toFixed(1)})`);
+      }
+
       output.textContent = fails.length === 0
-        ? '測試通過：鉤子回位點等於竿尖、瞄準與出鈎同一條射線、左右方向一致、收線後角度不變、出鈎不跳位。'
+        ? '測試通過：鉤子回位點等於竿尖、瞄準與出鈎同一條射線、左右方向一致、收線後角度不變、出鈎不跳位、船漂移時鉤留原地。'
         : '測試失敗：\n' + fails.join('\n');
     }
   </script>

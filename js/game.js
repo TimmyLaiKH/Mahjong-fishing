@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.198';
+} from './tiles.js?v=1.4.199';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.198';
+} from './rules.js?v=1.4.199';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.198';
+} from './abilities.js?v=1.4.199';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -321,6 +321,10 @@ const game = {
   kongChain: 0,
   kongOrigin: null,         // first kong of the chain: { open, sourceSeat, declarerSeat }
   rodAngle: 0, hookLen: 0,
+  // The hook is anchored in world space when the rod is cast, so the boat's
+  // drift cannot drag it through the sea. The reel blends this anchor back to
+  // the rod's current tip so the hook finishes where the line ends.
+  hookAnchor: null, reelStartLen: 0,
   spawnTimer: 0,
   selectedDiscard: 0,
   touchArmedUid: null,      // tile awaiting the second tap on touch screens
@@ -683,6 +687,8 @@ function openingWinContext() {
 }
 
 function setState(next) {
+  if (next === S.REELING && game.state !== S.REELING) game.reelStartLen = game.hookLen;
+  if (next === S.AWAIT_CAST && game.state !== S.AWAIT_CAST) game.hookAnchor = null;
   game.state = next;
   // Discard analysis only applies while choosing a discard. Clearing it on
   // every state change stops stale tiles bouncing after a discard, win or 流局.
@@ -1532,6 +1538,11 @@ function startCast() {
   // continuous with the last aim frame instead of snapping back to the tip.
   game.rodAngle = aimPendulum();
   game.hookLen = game.aimPreviewLen;
+  // Anchor the hook to the world point it was cast from. The boat can keep
+  // drifting; the hook will stay here until the reel blends it back.
+  const castTip = rodTip(game.seat);
+  game.hookAnchor = { x: castTip.tipX, y: castTip.tipY };
+  game.reelStartLen = 0;
   game.frozenRetraction = null;
   // Lock claims from the moment the hook drops: a grabbed tile must be
   // discarded before 碰／上／明槓, even while it is still on the line.
@@ -2513,6 +2524,8 @@ function resetAiRod(state, minWait = 0.35) {
   rod.targetAngle = aiCastTarget();
   rod.dir = rod.targetAngle >= rod.angle ? 1 : -1;
   rod.hookLen = 0;
+  rod.castAnchor = null;
+  rod.reelStartLen = 0;
   rod.phase = 'swing';
   rod.wait = minWait + Math.random() * 0.9;
 }
@@ -2658,7 +2671,11 @@ function swingAiRod(rod, dt) {
 }
 
 function aiHookPosition(state) {
-  return hookPositionFor(state.rod.angle, state.rod.hookLen, state.seat);
+  const anchor = hookAnchorFor(
+    state.rod.castAnchor, state.rod.hookLen, state.rod.reelStartLen,
+    state.seat, state.rod.phase,
+  );
+  return hookPositionFor(state.rod.angle, state.rod.hookLen, state.seat, anchor);
 }
 
 function aiCheckCatch(state) {
@@ -3140,6 +3157,9 @@ function aiTick(dt) {
       if (Math.abs(rod.targetAngle - rod.angle) >= 0.002) continue;
       rod.phase = 'casting';
       rod.hookLen = 0;
+      const castTip = rodTip(state.seat);
+      rod.castAnchor = { x: castTip.tipX, y: castTip.tipY };
+      rod.reelStartLen = 0;
     }
     if (rod.phase === 'casting') {
       // Check for contact on every frame on the way down (just like the
@@ -3153,6 +3173,7 @@ function aiTick(dt) {
         rod.phase = 'reeling';
       }
     } else if (rod.phase === 'reeling') {
+      if (!rod.reelStartLen) rod.reelStartLen = rod.hookLen;
       aiCheckCatch(state);
       if (rod.phase === 'reeling') {
         rod.hookLen -= 820 * hookRate * dt;
@@ -6753,26 +6774,51 @@ function rodTip(seat = game.seat) {
   };
 }
 
-function hookPositionFor(angle, hookLen, seat = game.seat) {
+function hookPositionFor(angle, hookLen, seat = game.seat, anchor = null) {
   const tip = rodTip(seat);
+  // While the rod is out the line is tied to the world point where the hook
+  // was cast, not to the boat's current position. The boat keeps drifting;
+  // only the drawn line follows it, exactly as a real line would.
+  const originX = anchor ? anchor.x : tip.tipX;
+  const originY = anchor ? anchor.y : tip.tipY;
   // Safety net after a resize; maxHookLength() normally stops at the edge so
   // the hook reaches it without leaving the canvas.
   const hookX = Math.max(HOOK_EDGE_MARGIN, Math.min(
     view.width - HOOK_EDGE_MARGIN,
-    tip.tipX + Math.sin(angle) * hookLen,
+    originX + Math.sin(angle) * hookLen,
   ));
   // Keep the hook at or below the water surface: the rod tip is held above the
   // waterline, so a short line still has to hang into the sea instead of
   // floating in the sky. Fish live below WATER_TOP, so catches are unchanged.
   const hookY = Math.max(WATER_TOP, Math.min(
     WORLD_H - TILE_H / 2,
-    tip.tipY + Math.cos(angle) * hookLen,
+    originY + Math.cos(angle) * hookLen,
   ));
   return { baseX: tip.baseX, tipX: tip.tipX, tipY: tip.tipY, hookX, hookY };
 }
 
+/** Blend the cast anchor back toward the rod's live tip while reeling, so the
+ *  hook finishes exactly at the tip even though the boat kept moving. Any phase
+ *  other than casting/reeling has no anchor — the hook is back on the rod. */
+function hookAnchorFor(anchor, hookLen, reelStartLen, seat, phase) {
+  if (!anchor || (phase !== 'casting' && phase !== 'reeling')) return null;
+  const tip = rodTip(seat);
+  if (phase !== 'reeling') return anchor;
+  const span = reelStartLen || hookLen || 1;
+  const t = Math.max(0, Math.min(1, 1 - hookLen / span));
+  return {
+    x: anchor.x + (tip.tipX - anchor.x) * t,
+    y: anchor.y + (tip.tipY - anchor.y) * t,
+  };
+}
+
 function hookPosition() {
-  return hookPositionFor(game.rodAngle, game.hookLen, game.seat);
+  const phase = game.state === S.CASTING ? 'casting'
+    : game.state === S.REELING ? 'reeling' : null;
+  const anchor = hookAnchorFor(
+    game.hookAnchor, game.hookLen, game.reelStartLen, game.seat, phase,
+  );
+  return hookPositionFor(game.rodAngle, game.hookLen, game.seat, anchor);
 }
 
 /** The hook the player is looking at. While aiming it hangs at the eased
@@ -9131,13 +9177,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.198';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.199';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.198';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.199';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
