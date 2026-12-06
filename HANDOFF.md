@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-06 · 版本 **1.4.200** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-06 · 版本 **1.4.200** · 主分支 `main`（已推送上線）
 
 ## 1. 專案是什麼
 
@@ -20,6 +20,7 @@
   - 根因：`recordRoundResult()` 擲出單一 `earnPct`／`losePct`／`catStreakPct` 數字，但 `applyAbilityMoney()` 用 `[seat]` 索引，數字索引攞到 `undefined`，所以被動完全冇生效；現在轉成四座位陣列傳入。
   - 結算 log 之前只保存被動前嘅 `after`，計分板減 `before` 時睇唔到加成；現在保存 `rawAfter`，再將 `after` 設為被動後實際資金，並喺派彩摘要列出招財貓／玄武嘅實際金額。
   - 驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0；新增 `tests/browser-scoring-fixes.test.html`。
+  - commit `12277a0` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/rules.js`／`js/audio.js`，確認全部係 1.4.200 新程式碼。
 - 1.4.197（本次回退起點）：鉤子加上真正釣具裝飾（黃銅鉤眼、紅色綁線、鋼質漸變鉤身＋左緣高光、鉤尖倒刺），鉤柄加長、鉤彎縮細；魚絲仍然入鉤眼，兩者係同一個物件。收線時釣到的牌改掛在 `hookY + 112`，整個鉤保持可見。
 - 目前版本 **1.4.196**：釣線同鉤子合併成同一個物件（`drawLineAndHook()` 一條 path 畫完魚絲＋鉤柄＋鉤彎＋倒刺，`drawRod()` / `drawGhostRod()` 共用），唔再係「白線 + 橙色 🪝 emoji」兩件物件。
 - 目前版本 **1.4.195**：按用戶要求回退 1.4.194 嘅 rod 單一時鐘統一（實際遊戲 broken），完整恢復 1.4.193 rod 機制（rodAngle=aimPendulum 發射、pendulum 視覺、rodDir swing）+ 保留 aimClock 凍結。
