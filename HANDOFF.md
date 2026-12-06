@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-06 · 版本 **1.4.199** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-06 · 版本 **1.4.200** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,9 +16,11 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.199**：船照鬱但鉤唔再被拖行。出鈎一刻記低 `game.hookAnchor`，`hookPositionFor()` 用呢個世界座標做原點，船繼續漂移、條線拉斜但鉤留喺落水點；收線用 `hookAnchorFor()` 平滑插值返去而家嘅竿尖，所以回位冇跳。AI 竿同一機制，聯機協定唔使改。`browser-rod-return.test.html` 加咗船漂移 2 秒而鉤位置不變嘅斷言。
-- 目前版本 **1.4.198**：修正「鉤子返嚟停低偏左、之後突然彈返右」。根因係**兩個竿尖**——畫面用 PNG 竿尖（`visTip`，約 baseX+163、y≈35），`hookPositionFor()` 用幾何竿尖（baseX、y=90），相距約 160px，所以收線到底停左、一轉瞄準又跳右；另外 `rodDir` 同 `aimPendulum()` 係兩個角度時鐘。現在 `rodTip(seat)` 係唯一竿尖、`hookPose()` 係唯一「見到嘅鉤」，`rodAngle` 直接跟 `aimPendulum()`，`startCast()` 由 `aimPreviewLen` 起鈎（唔再跳返竿尖）。新增 `tests/browser-rod-return.test.html` 守住。
-- 1.4.197：鉤子加上真正釣具裝飾（黃銅鉤眼、紅色綁線、鋼質漸變鉤身＋左緣高光、鉤尖倒刺），鉤柄加長、鉤彎縮細；魚絲仍然入鉤眼，兩者係同一個物件。收線時釣到的牌改掛在 `hookY + 112`，整個鉤保持可見。
+- 目前版本 **1.4.200**：按用戶要求先把 code 回退到 1.4.197（移除 1.4.198／1.4.199 嘅竿尖／世界座標錨定），再修三項計分：招財貓胡牌收益、玄武輸錢減免、每張正花疊 1 番；夠番聽牌提示唔再顯示「已夠番」。
+  - 根因：`recordRoundResult()` 擲出單一 `earnPct`／`losePct`／`catStreakPct` 數字，但 `applyAbilityMoney()` 用 `[seat]` 索引，數字索引攞到 `undefined`，所以被動完全冇生效；現在轉成四座位陣列傳入。
+  - 結算 log 之前只保存被動前嘅 `after`，計分板減 `before` 時睇唔到加成；現在保存 `rawAfter`，再將 `after` 設為被動後實際資金，並喺派彩摘要列出招財貓／玄武嘅實際金額。
+  - 驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0；新增 `tests/browser-scoring-fixes.test.html`。
+- 1.4.197（本次回退起點）：鉤子加上真正釣具裝飾（黃銅鉤眼、紅色綁線、鋼質漸變鉤身＋左緣高光、鉤尖倒刺），鉤柄加長、鉤彎縮細；魚絲仍然入鉤眼，兩者係同一個物件。收線時釣到的牌改掛在 `hookY + 112`，整個鉤保持可見。
 - 目前版本 **1.4.196**：釣線同鉤子合併成同一個物件（`drawLineAndHook()` 一條 path 畫完魚絲＋鉤柄＋鉤彎＋倒刺，`drawRod()` / `drawGhostRod()` 共用），唔再係「白線 + 橙色 🪝 emoji」兩件物件。
 - 目前版本 **1.4.195**：按用戶要求回退 1.4.194 嘅 rod 單一時鐘統一（實際遊戲 broken），完整恢復 1.4.193 rod 機制（rodAngle=aimPendulum 發射、pendulum 視覺、rodDir swing）+ 保留 aimClock 凍結。
 - 1.4.194：修復鉤子回位方向 — rodAngle 與 pendulum 兩時鐘漂移 0.63rad 导致回位偏左彈右；統一為 rodAngle=aimPendulum 單一時鐘（配合 1.4.193 aimClock 凍結），實測 gap=0，方向一致。
@@ -124,28 +126,25 @@
 ### 驗證指令（commit 前必跑）
 
 ```sh
-cd /home/timmy/Mahjong-fishing/.worktrees/hkma-fan-table
+cd /home/timmy/Mahjong-fishing
 NODE=/home/timmy/.local/node/bin/node
 $NODE --check js/rules.js && $NODE --check js/payout.js && \
-$NODE --check js/game.js && $NODE --check js/net.js
-$NODE tests/abilities.test.mjs     # 16 通過，0 失敗
-$NODE tests/hkma-ui.test.mjs       # 10 通過，0 失敗
+$NODE --check js/game.js && $NODE --check js/net.js && $NODE --check js/abilities.js
+$NODE tests/abilities.test.mjs     # 18 通過，0 失敗
+$NODE tests/hkma-ui.test.mjs       # 12 通過，0 失敗
 $NODE tests/custom-patterns.test.mjs # 10 通過，0 失敗
 $NODE tests/rules.test.mjs         # 64 通過，0 失敗
-$NODE tests/payout.test.mjs        # 12 通過，0 失敗
+$NODE tests/payout.test.mjs        # 14 通過，0 失敗
 $NODE tests/net.test.mjs           # 2 通過，0 失敗
-git diff --check
+git diff --cached --check
 ```
 
 注意：`npm test` 只跑 `tests/rules.test.mjs`，其餘 suites 必須手動執行。
 所有測試用極簡本地 harness + `process.exitCode`，沒有外部測試框架。
 
-雖然 1.4.166 只跑上述其中的 `hkma-ui`，另有兩個瀏覽器回歸頁可用（不必每次都跑）：
+下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-rod-return.test.html`（1.4.198／1.4.199）：鉤子回位一致性——回位點等於竿尖、瞄準點與回位點同一射線、
-  向左瞄準時鉤必在左、出鈎第一格不跳位、收線後角度不變；1.4.199 再加船漂移 2 秒但鉤留原地、
-  收線完回到而家竿尖。用 `--dump-dom` 看 `#result` 是否「測試通過」。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
@@ -166,6 +165,10 @@ git diff --check
   牌型「王牌（N 番）」、非青龍無加成、手牌／副露／花牌計數、烘焙王牌圖（含花牌）、
   無 DOM 徽章、打出訊息帶標記、胡牌畫面與聯機結果逐張保留王牌旗標、舊封碰已移除、
   開派牌前的角色指派回歸、聽牌預期番數與即時胡牌一致。
+  `--virtual-time-budget=9000`。
+- `tests/browser-scoring-fixes.test.html`（1.4.200）：15 項——招財貓胡牌 +30% 入帳／摘要／計分板、
+  招財貓連勝 +60% 入帳／摘要／計分板、玄武輸錢 -30% 入帳／摘要／計分板、兩張正花共 2 番、
+  一檯花仍只計一次、胡牌 totalFan +2、夠番提示不出現「已夠番」。
   `--virtual-time-budget=9000`。
 
 ### 素材替換流程（角色圖）
@@ -220,7 +223,6 @@ git diff --check
 | `assets/tiles/*.png` | 43 張牌面（不可改）。 |
 | `tests/*.test.mjs` | abilities / hkma-ui / custom-patterns / rules / payout / net 六套測試。 |
 | `tests/browser-ai-discard.test.html` | 瀏覽器回歸頁：強制 AI 出牌，檢查例外與河牌。 |
-| `tests/browser-rod-return.test.html` | 瀏覽器回歸頁：鉤子回位點＝竿尖、瞄準／出鈎同一射線、左右方向一致。 |
 | `tests/browser-giraffe-peek.test.html` | 瀏覽器回歸頁：長頸鹿選目標、偷看卡片、5 秒關閉、被偷看提示、冷卻提示。 |
 | `README.md` / `CHANGELOG.md` / `CREDITS.md` / `AGENTS.md` / `HANDOFF.md` | 玩家文件、變更歷史、授權來源、完整規格、本交接文件。 |
 

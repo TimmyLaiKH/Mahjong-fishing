@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>計分修正回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-scoring-fixes-1.4.200-3" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    async function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      const originalRandom = win.Math.random;
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+      };
+
+      try {
+        const rules = await import('../js/rules.js?v=browser-scoring-fixes-1.4.200-3');
+        win.Math.random = () => 0.5; // earn 30%, turtle saving 30%, cat streak 60%
+
+        const freshTable = (characters) => {
+          mf.game.seat = 0;
+          mf.game.mode = 'solo';
+          mf.game.players = characters.map((character, seat) => ({
+            seat, name: ['幼羚', '允行', '一心', '念慈'][seat],
+            isBot: seat !== 0, isEmpty: false, character,
+          }));
+          mf.game.match = {
+            active: true, startingMoney: 1000, money: [1000, 1000, 1000, 1000],
+            winds: 1, base: 1, minFan: 0, fanCapTen: true, customPatterns: false,
+            dealerSeat: 0, repeatCount: 0, handNumber: 0, history: [], lastPayout: null,
+            over: false, winner: null, startingGoldApplied: false,
+          };
+          mf.game.abilityState = {};
+          mf.game.winStreak = [0, 0, 0, 0];
+          mf.game.state = mf.S.AWAIT_CAST;
+        };
+        const boardText = (log) => {
+          const board = doc.createElement('div');
+          doc.body.appendChild(board);
+          mf.renderStandings(board, log);
+          const text = board.textContent;
+          board.remove();
+          return text;
+        };
+
+        // 1. 招財貓赢牌：+10~50% 收益要入帳，亦要寫入結算與計分板。
+        freshTable(['cat-boat', 'dragon', 'dragon', 'dragon']);
+        let log = mf.recordRoundResult({
+          winner: 0, discarder: 1, result: { totalFan: 3 }, selfDraw: false,
+        });
+        check('招財貓：胡牌 +30% 收益已入帳',
+          mf.game.match.money[0] === 1010, String(mf.game.match.money[0]));
+        check('招財貓：log.after 是加成後資金',
+          log.after[0] === 1010 && log.before[0] === 1000,
+          `${log.before[0]} → ${log.after[0]}`);
+        let summary = mf.payoutSummary(log);
+        check('招財貓：派彩摘要顯示多得 $2',
+          summary.includes('招財貓胡牌收益 +30%，多得 $2'), summary);
+        check('招財貓：計分板顯示 +$10',
+          boardText(log).includes('+$10'), boardText(log));
+
+        // 2. 招財貓連勝：第 2 場起再 +20~100%，兩段加成都要顯示。
+        freshTable(['cat-boat', 'dragon', 'dragon', 'dragon']);
+        mf.game.winStreak = [1, 0, 0, 0];
+        log = mf.recordRoundResult({
+          winner: 0, discarder: 1, result: { totalFan: 3 }, selfDraw: false,
+        });
+        check('招財貓：連勝 +60% 收益已入帳',
+          mf.game.match.money[0] === 1016, String(mf.game.match.money[0]));
+        summary = mf.payoutSummary(log);
+        check('招財貓：派彩摘要顯示連勝再多得 $6',
+          summary.includes('招財貓連勝 +60%，再多得 $6'), summary);
+        check('招財貓：計分板顯示 +$16',
+          boardText(log).includes('+$16'), boardText(log));
+
+        // 3. 玄武輸牌：-10~50% 減免要入帳，亦要在派彩與計分板反映。
+        freshTable(['turtle', 'dragon', 'dragon', 'dragon']);
+        log = mf.recordRoundResult({
+          winner: 1, discarder: 0, result: { totalFan: 3 }, selfDraw: false,
+        });
+        check('玄武：輸錢 -30% 後只輸 $6',
+          mf.game.match.money[0] === 994, String(mf.game.match.money[0]));
+        check('玄武：log.after 是減免後資金',
+          log.after[0] === 994 && log.before[0] === 1000,
+          `${log.before[0]} → ${log.after[0]}`);
+        summary = mf.payoutSummary(log);
+        check('玄武：派彩摘要顯示少輸 $2',
+          summary.includes('玄武輸錢減免 30%，少輸 $2'), summary);
+        check('玄武：計分板顯示 -$6',
+          boardText(log).includes('-$6'), boardText(log));
+
+        // 4. 每張正花都堆疊：同一隻花釣到兩次仍然是兩番。
+        const doubled = rules.evaluateFlowers(['H1', 'H1'], 'E');
+        check('兩張正花計 2 番', doubled.fan === 2
+          && doubled.patterns.filter((p) => p.id === '正花').length === 2,
+        JSON.stringify(doubled.patterns));
+        const doubledWithTable = rules.evaluateFlowers(['H1', 'H1', 'H5', 'H6', 'H7', 'H8'], 'E');
+        check('一檯花只計一次，另外兩張正花照計', doubledWithTable.fan === 4
+          && doubledWithTable.patterns.filter((p) => p.id === '一檯花').length === 1
+          && doubledWithTable.patterns.filter((p) => p.id === '正花').length === 2,
+        JSON.stringify(doubledWithTable.patterns));
+        const hand = rules.evaluateHand({
+          concealed: 'C C C F F F B B B m1 m2 m3 m9 m9'.split(' '),
+        });
+        const withDoubled = rules.withFlowers(hand, ['H1', 'H1'], 'E');
+        check('胡牌 totalFan 因兩張正花 +2',
+          withDoubled.totalFan === hand.totalFan + 2,
+          `${hand.totalFan} → ${withDoubled.totalFan}`);
+
+        // 5. 夠番的聽牌提示不再顯示（已夠番）。
+        freshTable(['dragon', 'dragon', 'dragon', 'dragon']);
+        mf.game.hand = mf.handFrom([
+          'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9',
+          'p1', 'p1', 'p2', 'p2', 'p3',
+        ]);
+        mf.game.selectedDiscard = 13;
+        mf.game.state = mf.S.AWAIT_DISCARD;
+        mf.analyzeDiscards();
+        mf.renderTarget();
+        const hintText = doc.getElementById('target').textContent;
+        check('夠番時不再顯示（已夠番）',
+          hintText.includes('聽') && !hintText.includes('已夠番'), hintText);
+      } catch (error) {
+        errors.push(String(error));
+      } finally {
+        win.Math.random = originalRandom;
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>

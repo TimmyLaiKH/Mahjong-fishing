@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.199/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.199/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.199/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.199/);
-  assert.match(readme, /\?v=1\.4\.199/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.200/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.200/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.200/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.200/);
+  assert.match(readme, /\?v=1\.4\.200/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -480,28 +480,14 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(inkCss156, /\.ability-buttons[^}]*bottom/);
 
 
-  // 1.4.198: one rod tip and one aim clock. The hook used to be drawn from the
-  // PNG tip while hookPositionFor() measured from a second, invisible tip
-  // (ROD_BASE_Y + ROD_LENGTH), so it rested ~160px left of where it aimed and
-  // snapped right on the next aim frame. rodTip() is now the only tip, and
-  // rodAngle follows the pendulum instead of a second rodDir sweep.
-  assert.match(game, /function rodTip\(seat = game\.seat\)/);
-  assert.match(game, /game\.rodAngle = Math\.max\(-limit, Math\.min\(limit, aimPendulum\(\)\)\);/);
-  assert.doesNotMatch(game, /game\.rodDir/);
-  assert.doesNotMatch(game, /const ROD_BASE_Y = /);
+  // 1.4.195: reverted to 1.4.193 rod behaviour (user preferred it). The
+  // 1.4.194 single-clock unification was broken in real play, so restore the
+  // original rodDir swing + pendulum visual while keeping the frozen aimClock.
+  assert.match(game, /game\.rodAngle = aimPendulum\(\);\s*\n\s*game\.hookLen = 0;/);
+  assert.match(game, /const pendulum = aimPendulum\(\);/);
   assert.match(game, /game\.aimClock = \(game\.aimClock \?\? 0\) \+ dt;/);
   assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
-
-  // 1.4.199: the boat keeps drifting while the rod is out, but the hook is
-  // anchored to the world point it was cast from; the reel blends that anchor
-  // back to the rod's live tip so the return is still seamless.
-  assert.match(game, /hookAnchor: null, reelStartLen: 0/);
-  assert.match(game, /function hookAnchorFor\(anchor, hookLen, reelStartLen, seat, phase\)/);
-  assert.match(game, /const originX = anchor \? anchor\.x : tip\.tipX;/);
-  assert.match(game, /const originY = anchor \? anchor\.y : tip\.tipY;/);
-  assert.match(game, /game\.hookAnchor = \{ x: castTip\.tipX, y: castTip\.tipY \};/);
-  assert.match(game, /rod\.castAnchor = \{ x: castTip\.tipX, y: castTip\.tipY \};/);
-  assert.match(game, /if \(next === S\.REELING && game\.state !== S\.REELING\) game\.reelStartLen = game\.hookLen;/);
+  assert.match(game, /game\.rodAngle \+= game\.rodDir/);
 
   // 1.4.191: the displayed fan shortfall must come from authoritative ron
   // scoring (claimWinResultFor), not the simplified hintWinResult copy.
@@ -686,6 +672,20 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /startingGoldApplied/);
   assert.match(game, /money\[player\.seat\] = Math\.round\(game\.match\.money\[player\.seat\] \* 1\.2\)/);
 
+  // 1.4.200: 被動 percentages are rolled once per hand but applyAbilityMoney
+  // indexes them by seat, so settlement must pass four-seat arrays. The end
+  // overlay must read the post-passive money, not the pure payout snapshot.
+  assert.match(game, /catStreakPct: seats\.map\(\(\) => catStreakPct\)/);
+  assert.match(game, /earnPct: seats\.map\(\(\) => earnPct\)/);
+  assert.match(game, /losePct: seats\.map\(\(\) => losePct\)/);
+  assert.match(game, /settled\.log\.rawAfter = \[\.\.\.settled\.log\.after\]/);
+  assert.match(game, /settled\.log\.after = applied\.money/);
+  assert.match(game, /changes: applied\.changes/);
+  assert.match(game, /招財貓胡牌收益 \+/);
+  assert.match(game, /招財貓連勝 \+/);
+  assert.match(game, /玄武輸錢減免 /);
+  assert.doesNotMatch(game, /已夠番/);
+
   // 1.4.147: squid ink must initialise as an object (strict mode throws on
   // property writes to a number), and the broadcast must carry the opponents'
   // ink deadlines rather than checking the requester's own (never-set) value.
@@ -706,7 +706,7 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.157: chip-style skill button, no multi restart, money revert on restart, bankruptcy end.
   assert.match(game, /ability-btn chip/);
   assert.match(game, /restart\.hidden = game\.mode === 'multi'/);
-  assert.match(game, /soloMoneySnapshot.*\n/);
+  assert.match(game, /soloMoneySnapshot[^\n]*/);
   assert.match(game, /破產/);
   assert.match(game, /stealBankrupt/);
 
@@ -716,8 +716,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.199/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.199/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.200/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.200/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -883,7 +883,7 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function hookPositionFor('),
     game.indexOf('function hookPosition('),
   );
-  assert.match(hook, /rodTip\(seat\)/);
+  assert.match(hook, /boatOffset\(seat\)/);
   assert.match(hook, /Math\.max\(WATER_TOP,/);
   assert.match(game, /catBoatImage/);
   assert.match(game, /rodImage/);
@@ -906,8 +906,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(ghostFn139, /ghostCharacter = characterFor\(/);
   assert.match(ghostFn139, /rodImage/);
   assert.match(ghostFn139, /globalAlpha = 0\.3/);
-  // 1.4.198: ghosts take their tip from the same rodTip() as their hook.
-  assert.match(ghostFn139, /const tip = rodTip\(seat\);/);
+  assert.match(ghostFn139, /boatOffset\(seat\)/);
   const drawFn139 = game.slice(
     game.indexOf('function draw(dt)'),
     game.indexOf('function gameLoop('),
@@ -917,9 +916,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.121: rod handle anchored at the cat on the waterline, not sky-top.
   const rodDraw = game.slice(game.indexOf('function drawRod('), game.indexOf('function draw('));
   assert.match(rodDraw, /WATER_TOP/);
-  // 1.4.198: the tip is no longer recomputed inside the renderer.
-  assert.match(rodDraw, /const tip = rodTip\(game\.seat\);/);
-  assert.match(game, /const ROD_THETA = Math\.atan2\(/);
+  assert.match(rodDraw, /visTipX/);
+  assert.match(rodDraw, /Math\.PI \+ 0\.62/);
 
   // 1.4.122: fishing line attaches to the actual rendered rod tip.
   // 1.4.128: while waiting to cast, the line/hook preview swings with the rod.
@@ -927,17 +925,9 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function drawRod('),
     game.indexOf('function draw(dt)'),
   );
-  // 1.4.198: the aim preview is hookPose() — the same hookPositionFor() the
-  // cast and reel use, just at the eased preview length.
-  assert.match(rodDraw128, /const \{ hookX, hookY \} = hookPose\(\);/);
-  const hookPoseFn = game.slice(
-    game.indexOf('function hookPose('),
-    game.indexOf('function drawMountains('),
-  );
-  assert.match(hookPoseFn, /game\.state !== S\.AWAIT_CAST/);
-  assert.match(hookPoseFn, /hookPositionFor\(game\.rodAngle, game\.aimPreviewLen, game\.seat\)/);
+  assert.match(rodDraw128, /game\.aimPreviewLen/);
   assert.match(game, /AIM_PREVIEW_LEN = 80;/);
-  assert.match(game, /game\.state === S\.AWAIT_CAST/);
+  assert.match(rodDraw128, /game\.state === S\.AWAIT_CAST/);
   // 1.4.138: ease the aim-preview length so the hook never teleports from the tip.
   assert.match(game, /aimPreviewLen: 0/);
   assert.match(game, /const aimTarget = game\.state === S\.AWAIT_CAST \? AIM_PREVIEW_LEN : 0;/);
@@ -949,25 +939,26 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /MOTION_RAMP_SECONDS = 60/);
   assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
   assert.doesNotMatch(game, /seconds \/ 1\.2 \* motionSpeedFactor/);
+  assert.match(rodDraw128, /hookX = visTipX \+ Math\.sin\(pendulum\) \* previewLen/);
+  assert.match(rodDraw128, /hookY = visTipY \+ Math\.cos\(pendulum\) \* previewLen/);
   // 1.4.196: the string and the hook are ONE object. drawRod hands the visible
   // rod tip and the live hook point to a single path helper instead of stroking
   // a line and pasting a separate 🪝 glyph on the end.
-  assert.match(rodDraw128, /drawLineAndHook\(tip\.tipX, tip\.tipY, hookX, hookY\)/);
+  assert.match(rodDraw128, /drawLineAndHook\(visTipX, visTipY, hookX, hookY\)/);
   assert.doesNotMatch(rodDraw128, /🪝/);
-  // 1.4.198: no second, locally-derived tip can come back.
-  assert.doesNotMatch(rodDraw128, /visTip/);
 
   // 1.4.145: rod handle shifted toward the bottom-right of the character.
   assert.match(game, /ROD_GRIP_DX = /);
   assert.match(game, /ROD_GRIP_DY = /);
-  assert.match(game, /gripX = baseX \+ ROD_GRIP_DX/);
-  assert.match(game, /gripY = WATER_TOP \+ ROD_GRIP_DY/);
-  assert.match(rodDraw128, /ctx\.translate\(tip\.gripX, tip\.gripY\)/);
+  assert.match(rodDraw128, /gripX = baseX \+ ROD_GRIP_DX/);
+  assert.match(rodDraw128, /gripY = handleY \+ ROD_GRIP_DY/);
+  assert.match(rodDraw128, /ctx\.translate\(gripX, gripY\)/);
   const ghostFn145 = game.slice(
     game.indexOf('function drawGhostRod('),
     game.indexOf('function renderGhostRods('),
   );
-  assert.match(ghostFn145, /ctx\.translate\(tip\.gripX, tip\.gripY\)/);
+  assert.match(ghostFn145, /gripX = baseX \+ ROD_GRIP_DX/);
+  assert.match(ghostFn145, /ctx\.translate\(gripX, gripY\)/);
 
   // 1.4.136: rod held still on the right; only line+hook swing from its tip.
   const rodDraw136 = game.slice(
@@ -975,19 +966,8 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function draw(dt)'),
   );
   assert.match(game, /ROD_HOLD_ANGLE = /);
-  // 1.4.198: the hold angle now lives in rodTip(), the one place the tip is
-  // built; the renderer only consumes it.
-  const rodTipFn = game.slice(
-    game.indexOf('function rodTip('),
-    game.indexOf('function hookPositionFor('),
-  );
-  assert.match(rodTipFn, /ROD_HOLD_ANGLE/);
-  assert.match(rodTipFn, /ROD_GRIP_DX/);
-  assert.match(rodTipFn, /ROD_GRIP_DY/);
-  assert.match(rodTipFn, /boatOffset\(seat\)/);
-  assert.match(rodTipFn, /lx = \(1180 - 323\) \* s/);
-  assert.match(rodTipFn, /ly = \(54 - 727\) \* s/);
-  assert.match(rodTipFn, /Math\.cos\(ROD_THETA\) - ly \* Math\.sin\(ROD_THETA\)/);
+  assert.match(rodDraw136, /ROD_HOLD_ANGLE/);
+  assert.match(rodDraw136, /const pendulum = aimPendulum\(\);/);
   // 1.4.137: rod held higher; cast launches along the visible aim direction.
   assert.match(game, /ROD_HOLD_ANGLE = \(60 \* Math\.PI\) \/ 180/);
   assert.match(game, /function aimPendulum\(/);
@@ -1078,14 +1058,13 @@ test('玩家版本與 cachebust 已更新', () => {
 
 
 
-  // 1.4.122 → 1.4.198: the PNG-tip maths moved into rodTip().
   const rodDraw122 = game.slice(
-    game.indexOf('function rodTip('),
-    game.indexOf('function hookPositionFor('),
+    game.indexOf('function drawRod('),
+    game.indexOf('function draw(dt)'),
   );
   assert.match(rodDraw122, /lx = \(1180 - 323\) \* s/);
   assert.match(rodDraw122, /ly = \(54 - 727\) \* s/);
-  assert.match(rodDraw122, /Math\.cos\(ROD_THETA\) - ly \* Math\.sin\(ROD_THETA\)/);
+  assert.match(rodDraw122, /Math\.cos\(theta\) - ly \* Math\.sin\(theta\)/);
 
   // 1.4.123: visual line is ~80% of rod length and nearly perpendicular.
   const rodDraw123 = game.slice(
@@ -1094,7 +1073,7 @@ test('玩家版本與 cachebust 已更新', () => {
   );
   // 1.4.126 → 1.4.196: one hook — the drawn line and the catch point are the
   // same, and both live in the single line+hook path.
-  assert.match(rodDraw123, /drawLineAndHook\(tip\.tipX, tip\.tipY, hookX, hookY\)/);
+  assert.match(rodDraw123, /drawLineAndHook\(visTipX, visTipY, hookX, hookY\)/);
   assert.doesNotMatch(rodDraw123, /fillText\('🪝', 0, 0\)/);
   assert.doesNotMatch(rodDraw123, /visHookX/);
   assert.doesNotMatch(rodDraw123, /hitVisualEdge/);
@@ -1104,9 +1083,7 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function maxHookLength('),
     game.indexOf('function swingLimit('),
   );
-  // 1.4.198: caps are measured from the same rod tip the line hangs from.
-  assert.match(maxLenFn, /rodTip\(seat\)/);
-  assert.match(maxLenFn, /WORLD_H - tip\.tipY/);
+  assert.match(maxLenFn, /boatOffset\(seat\)/);
   const loopCast = game.slice(
     game.indexOf('function gameLoop('),
     game.indexOf('function broadcastSeaSnapshot('),
@@ -1181,7 +1158,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.199/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.200/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);

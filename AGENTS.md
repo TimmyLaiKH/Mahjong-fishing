@@ -20,7 +20,7 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - **Never hand the user a localhost URL (2026-12-06).** They cannot open a local server from their machine. Running the game for inspection is the agent's job (headless Chrome against files served from WSL); what the user gets is the live link `https://timmylaikh.github.io/Mahjong-fishing/?v=<version>`.
 - **Always update `HANDOFF.md` in the same commit (2026-12-06).** The user may switch to another agent at any moment, so `HANDOFF.md` must always state the current version, what just changed, the verification results and anything still pending. A change is not finished until `HANDOFF.md` matches the code that was pushed.
 - Source of truth: **make every change inside WSL at `/home/timmy/Mahjong-fishing`**. The WSL checkout is the newest version of the game; do not edit Windows copies or other directories. Use `wsl.exe -e bash -lc 'cd /home/timmy/Mahjong-fishing && ...'` for edits. Windows Chrome may only be used to run browser tests against files served from WSL.
-- Current version: **1.4.199**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.200**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
 - Giraffe peek (1.4.166/167): skill opens a compact modal target picker (icons + 門風) that does NOT pause the sea; the result card is docked at the top, shows hand + 副露, follows hand changes during the five seconds, and closes itself. The peeked seat gets a `peekNotice` toast. Human opponents' hands live only on their own device, so the host asks for them with `peekAsk` / `peekReply` / `peekFeed`.
 - Penguin freeze (1.4.169): the caster picks a sea tile; `fish.frozenUntil` / `fish.frozenBy` hold the tile still for `FREEZE_SECONDS = 8`, and `canHookFish()` allows **only the caster**, never another penguin. A hook that touches someone else's frozen tile switches to REELING immediately via `retractFromFrozenFish()` / `retractAiFromFrozenFish()`; `handleCatchRequest()` still rejects authoritatively and `catchRejected.reason = 'frozen'` retracts guests. Deadlines travel with `abilityResult` and sea snapshots; `drawFrozenOverlay(f, rotation)` paints the ice shell at the tile's own orientation. Cooldown is 20 seconds in `js/abilities.js` (giraffe 20, squid 40, monkey 120).
@@ -31,7 +31,7 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - Tile sound (1.4.183): `discard()` uses the original synthesized `assets/audio/mahjong-tile-thud.wav` (0.18s, peak ~1678 Hz, brighter crisper wooden clack, CC0 1.0). Do not restore the old crisp `mahjong-tile-strike.mp3`.
 - Emoji panel (1.4.183): `#emojiBtn`/`#roomEmojiBtn` show a 💬 dialog-bubble icon. The panel holds a 6-column `.emoji-grid` plus a `.emoji-chat-form` text input (max 40 chars); `sendChat()` broadcasts `t: 'chat'` and every device renders it as a `.chat-bubble` via `showEmojiBubble(seat, text, true)`. The document keydown handler ignores game shortcuts while the focus is inside an input/textarea/select.
 - Room ready UI (1.4.183): the `#roomReady` button sits directly under the player list (`.room-ready-action`) so no scrolling is needed; readiness is a `.room-ready-badge` (「已準備」／「未準備」) beside each guest's name instead of a note above the row. Every `.menu-actions` button turns red on hover/focus, not just the room-choice ones.
-- Money passives (1.4.177/178/179): 朱雀 revives to $1 and arms `phoenixDoublePending`; the next positive settlement delta is doubled and the flag is consumed. 小豬 credits `round(settledMoney * 0.10)` after the round's win/loss is already reflected. 招財貓 keeps its random +10~50% win boost and adds a host-rolled random +20~100% bonus from the 2nd consecutive win (`game.winStreak` / `catStreakPct`). 玄武 keeps 輸錢 -10~50% and additionally starts a fresh match with `round(startingMoney * 1.2)`; `match.startingGoldApplied` prevents re-applying on later hands.
+- Money passives (1.4.177/178/179): 朱雀 revives to $1 and arms `phoenixDoublePending`; the next positive settlement delta is doubled and the flag is consumed. 小豬 credits `round(settledMoney * 0.10)` after the round's win/loss is already reflected. 招財貓 keeps its random +10~50% win boost and adds a host-rolled random +20~100% bonus from the 2nd consecutive win (`game.winStreak` / `catStreakPct`). 玄武 keeps 輸錢 -10~50% and additionally starts a fresh match with `round(startingMoney * 1.2)`; `match.startingGoldApplied` prevents re-applying on later hands. Since 1.4.200, `recordRoundResult()` rolls one percentage per hand but passes a **four-seat array** for `earnPct` / `losePct` / `catStreakPct` into `applyAbilityMoney()` (it indexes by seat); the scalars stay on `log.abilities` for display. `log.rawAfter` holds the pure payout snapshot and `log.after` holds the post-passive purse, so `renderStandings()` shows the real gain/loss, and `payoutSummary()` names the Cat/Turtle bonus amount.
 - Squid ink (1.4.178/179): `.ink-splash` pulses between scale 0.86 and 1.14 every 1.2s; on the victim's screen the PNG is 116% wide/high at left/top -8% so it nearly covers the viewport. The caster also sees `inkSplashImage` painted over inked opponent ghosts via `isInkedGhostForSquid()` inside `drawGhostRod()`; opponents still get the full-screen DOM `#inkOverlay`.
 - 青龍 passive (1.4.174/175) is **點睛**: while any dragon is seated, every new tile — including flowers — rolls `Math.random() < KING_TILE_ODDS` (1/20) once for `king: true`; four dragons do not raise the odds. Each 王牌 held by a dragon adds +1 fan (`kingCountForSeat()` → `applyPassiveBonus()` / `applyKingBonus()`), while non-dragons get nothing. The fan also appears in `result.patterns` as `王牌（N 番）`. 碰／上／明槓／暗槓 keep flags in `meld.kings[]`; flowers use the parallel `flowerKings[]` arrays. King flags travel in sea snapshots, `fishCaught`/`hook` messages, discards, claim messages, peek replies and `compactWinResult`. Rendering uses **pre-baked** `assets/tiles/faces/king/<id>.png` via `loadKingImages()` / `king: true`; never add a DOM badge overlay again — it would not scale or rotate with the tile. The old "opponents cannot pung/kong your discard" rule was removed from `canDeclareMeld()`.
 - Characters (1.4.171): 玄武 (`assets/characters/turtle.png`) now uses the user-supplied transparent PNG directly — no luminance matte, corners alpha 0, no dark box. `CHARACTER_ASSET_VERSION = '1.4.171'`. The waiting-room picker has a body-level fixed balloon help (`#characterTip`, `showCharacterTip()` / `pinCharacterTip()` / `hideCharacterTip()`) with name + passive/active badge + skill description; hover/focus previews, a pick pins the bubble for 4 seconds. Event listeners are delegated on `#roomCharacters` because `renderRoom()` rebuilds the buttons; re-anchor an open bubble after each rebuild. 玩法說明 has a fourth tab 角色技能 (`renderHelpCharacters()` fills `#helpCharacterList`). 鳳凰→朱雀 and 神龍→青龍 are display-name only changes (ids `phoenix` / `dragon` unchanged).
@@ -62,9 +62,9 @@ node --check js/payout.js
 node --check js/game.js
 node --check js/net.js
 node tests/rules.test.mjs        # must print 64 通過，0 失敗
-node tests/payout.test.mjs       # must print 12 通過，0 失敗
+node tests/payout.test.mjs       # must print 14 通過，0 失敗
 node tests/net.test.mjs          # must print 2 通過，0 失敗
-node tests/hkma-ui.test.mjs      # must print 10 通過，0 失敗
+node tests/hkma-ui.test.mjs      # must print 12 通過，0 失敗
 git diff --check
 ```
 
@@ -105,10 +105,11 @@ or tile drawing helpers change so players do not keep stale sounds, scoring or t
 | `assets/` | Runtime tile faces, underwater background, five MP3s. Source originals live under `assets/tiles/raw/` and `assets/bg/underwater.source.jpg`. |
 | `scripts/` | Asset download and processing scripts. Not part of runtime. |
 | `tests/rules.test.mjs` | 64 rule tests: T1–T13, table-driven patterns, flowers, weighted pool, 1000-game simulation. |
-| `tests/payout.test.mjs` | 12 payout/settlement tests. |
+| `tests/payout.test.mjs` | 14 payout/settlement tests. |
 | `tests/net.test.mjs` | 2 tests for PeerJS-safe outgoing message normalisation. |
-| `tests/hkma-ui.test.mjs` | 10 static checks: no old character, three help tabs, HUD min-fan and AI emoji wiring, iOS speech/music guards, modal/ESC wiring, custom-pattern order, bands-only 120×181 tiles, version cachebusts. |
+| `tests/hkma-ui.test.mjs` | 12 static checks: no old character, three help tabs, HUD min-fan and AI emoji wiring, iOS speech/music guards, modal/ESC wiring, custom-pattern order, bands-only 120×181 tiles, version cachebusts, money passives and no `已夠番`. |
 | `tests/browser-ai-discard.test.html` | Browser regression page: loads the real game with `?test=1`, forces an AI discard via `aiTick()`, and fails on any exception or missing river tile. |
+| `tests/browser-scoring-fixes.test.html` | Browser regression page (1.4.200): Cat win, Cat streak, Turtle loss, duplicate 正花 and the no-`已夠番` hint through the real settlement/HUD paths. |
 | `README.md`, `CHANGELOG.md`, `CREDITS.md`, `AGENTS.md` | Player docs, change history, asset licences, agent instructions. |
 
 ## Core game invariants
@@ -128,9 +129,11 @@ or tile drawing helpers change so players do not keep stale sounds, scoring or t
   tile. Seat mapping is 東＝春/梅, 南＝夏/蘭, 西＝秋/菊, 北＝冬/竹. A full season or plant
   series gives 一檯花 (2) and suppresses that series' own 正花. 七花＝花糊 (3, includes 自摸),
   八花＝大花糊 (10); 七花 can be declined, after which only 八花 wins immediately and a later
-  hand win adds 花糊. 七對子 is never called 花糊. All flower patterns count distinct IDs only:
-  一檯花 needs all four seasons or all four plants, 花糊 needs seven distinct flowers and 大花糊
-  needs all eight; duplicates never complete a set.
+  hand win adds 花糊. 七對子 is never called 花糊. 正花 is **per copy** (1.4.200): two copies
+  of 春 held by 東 are two fan, because the sea is endless. Only the set patterns need distinct
+  IDs: 一檯花 needs all four seasons or all four plants, 花糊 needs seven distinct flowers and
+  大花糊 needs all eight; duplicates never complete a set. A completed series still suppresses
+  that series' own 正花 copies.
 - **Combination patterns need distinct tiles.** 大／小三元 require all three dragon kinds (the
   small form's pair must be the missing dragon), and 大／小四喜 require the four wind kinds the
   same way. 十三么 needs all 13 distinct orphans plus a duplicate of one of them; 九子連環 needs
@@ -200,7 +203,8 @@ or tile drawing helpers change so players do not keep stale sounds, scoring or t
   `haidi: false` and `kongReplacementChain: 0`, including 無花 1 fan, 門前清 1 fan when there is no
   meld, and the full 坎坎胡 10 fan. If a self-draw of that tile reaches 起糊, the note is only
   `差 X 番，自摸才夠番`; otherwise the note is `差 X 番；可用…補番`, listing 花牌, 自摸, 海底撈月
-  and kong bonuses. 門前清 is already included in claim `rawFan` when eligible, so it is not
+  and kong bonuses. A wait that already reaches 起糊 shows **no note at all** (1.4.200); never
+  print `已夠番`. 門前清 is already included in claim `rawFan` when eligible, so it is not
   listed as a top-up. One declared kong (open or concealed) suggests 槓上開花 and two or more
   suggest 連槓開花.
 
@@ -492,32 +496,13 @@ T1–T13. Keep the seeded simulation meaningful: no exceptions, `wins > 0`, and 
 - `#hud` has a fixed `--hud-height`, `overflow: hidden` and a grid that distributes spare
   vertical space. Status, toast, claim boxes, meld rows, flowers, hand, score UI and modals must
   never resize the HUD, canvas or sea; only viewport resizes may change geometry. `resizeCanvas()`
-  syncs CSS `top`/`height` to the HUD bottom with `ResizeObserver` and ignores zero-size dimensions.
+  syncs CSS `top`/`height` to the HUD bottom with `ResizeObserver`, ignores zero-size dimensions,
+  and keeps the resting hook at the waterline (`ROD_BASE_Y + ROD_LENGTH === WATER_TOP`).
   `swingLimit()` is a fixed ±85° (`MAX_SWING_ANGLE`), covering almost 170° under the rod so the
   ray reaches the sea's top corners as well as its floor. `maxHookLength()` stops at whichever
-  comes first: the floor (`WORLD_H`) or the nearest side, both measured from the rod tip, and
-  `hookPositionFor()` clamps only at the edge margin so the hook still reaches the edge without
+  comes first: the floor (`WORLD_H`) or the nearest side (`view.width / 2 - TILE_W / 2`), and
+  `hookPositionFor()` clamps only at half a tile so the hook still reaches the edge without
   leaving the canvas.
-- **The boat drifts, the hook does not (1.4.199).** `motionPhase()` follows `game.timeLeft` and the rod
-  tip is derived from `boatOffset(seat)`, so during a 2.5s cast the boat can move ~765px. `startCast()`
-  records `game.hookAnchor` (the tip at launch) and `hookPositionFor(angle, len, seat, anchor)` measures
-  the hook from that world point instead of the live tip; the line is still drawn from the live tip, so
-  it stretches as the boat moves. `hookAnchorFor()` blends the anchor toward the live tip while reeling
-  (`t = 1 - hookLen / reelStartLen`) so `hookLen = 0` lands exactly on the rod and the next aim is
-  seamless. Non-cast/reel phases never use an anchor. AI rods use the same `rod.castAnchor` /
-  `rod.reelStartLen` pair; `resetAiRod()` clears it. No protocol change is needed — peers receive the
-  world-space hook position and compute the ghost tip locally from the shared clock.
-- **One rod tip, one aim clock (1.4.198).** `rodTip(seat)` is the only place the tip is computed:
-  the PNG rod is drawn at a fixed hold angle, so its painted tip is a fixed offset from the grip,
-  and `hookPositionFor()`, `maxHookLength()`, `drawRod()`, `drawGhostRod()` and `hookPose()` all read
-  it. `hookPose()` is the hook the player sees (aim preview while `AWAIT_CAST`, live hook otherwise)
-  and is what `drawRod()` and the multiplayer broadcast use. `game.rodAngle` follows `aimPendulum()`
-  every aiming frame — there is no second `rodDir` sweep — and `aimClock` is frozen for the whole
-  cast, so launch, return and the next aim share one angle. `startCast()` seeds `hookLen` from
-  `aimPreviewLen` so the first cast frame starts where the aim left the hook. Do not reintroduce a
-  locally recomputed tip (the old `visTipX`/`ROD_BASE_Y + ROD_LENGTH` pair put the rest point ~160px
-  left of the aim point, so the hook stopped left of the rod and snapped right on the next frame);
-  `tests/browser-rod-return.test.html` guards this.
 - **The string and the hook are one object, and the hook is dressed like tackle (1.4.196/197).**
   `drawLineAndHook(tipX, tipY, hookX, hookY)` runs the line into the hook's eye and draws the body
   (`hookBodyPath()`: shank, bend, point) from that same eye, rotated by the line's own
@@ -528,6 +513,7 @@ T1–T13. Keep the seeded simulation meaningful: no exceptions, `wins > 0`, and 
   a plain white curl reads as "more string", not as a hook. Never restore the old
   `ctx.fillText('🪝', 0, 0)` glyph either: it rendered as a separate orange object with its own colour,
   weight and rotation. A caught tile hangs at `hookY + 112` so the whole hook stays visible above it.
+  `hookPositionFor()`, `maxHookLength()`, catch detection and hook network sync are untouched.
 - Tile faces are 43 runtime PNGs at 120×181 RGBA with `TILE_ASSET_VERSION = 8`; only the two smooth
   green/grey edge layers and rounded corners are baked into the PNGs by `scripts/restyle_tiles.py`
   (called by `scripts/process_assets.py`) — there is no baked shadow and no face recolour. There is
@@ -646,6 +632,8 @@ Beyond syntax/tests:
   count; money/dealer/winds survive mid-match restart; new match resets purses.
 - Scoring: typed and slider inputs stay in sync (`1–100000000`, `1–4`, `1×–100×`); payout values,
   出銃/自摸, 連莊, dealer rotation, match winner and history are exact; settlements happen once.
+  Cat wins (including 2nd+ streak), Turtle losses and duplicate 正花 must also pass
+  `tests/browser-scoring-fixes.test.html`; enough-fan wait hints show only the wait tiles.
 - 聯機: host controls sync to guests; guests see the same room layout with all host controls
   disabled, 開始遊戲 disabled and the `(由房主設定)` note; 起糊 syncs with the host and blocks
   below-minimum wins, and 上限番數 (10／無限) derives the same local cap on every device; room join,

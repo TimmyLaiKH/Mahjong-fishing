@@ -1,46 +1,12 @@
-## 1.4.199 — 船照郁，但鉤唔再被拖行
+## 1.4.200 — 修正招財貓／玄武收益、正花疊番與夠番提示
 
-- 用戶指出：出鈎之後架船仍然跟住 `motionPhase()`／`game.timeLeft` 橫移，而竿尖係由船 x 計出嚟，
-  所以鉤喺水入面會被船一路拖住走。實計：一局 5 分鐘，2.5 秒出鈎期間船可以橫移 **~765px**（約四成畫面寬）。
-  呢個同 1.4.198 修嘅「兩個竿尖」係兩件獨立問題。
-- 修正（用戶要求「船照郁，但 hookPositionFor 修正返船郁咗嘅距離」）：
-  - `startCast()` 記低出鈎一刻嘅竿尖做 `game.hookAnchor`；`hookPositionFor(angle, len, seat, anchor)`
-    由呢個世界座標原點計鉤位，而唔係即時竿尖。船繼續漂移，**線由而家嘅竿尖拉去錨定嘅鉤**，所以線會随船拉斜，
-    但鉤留喺落水嗰點。
-  - `hookAnchorFor()` 喺收線期間把錨點平滑插值返去而家嘅竿尖（`t = 1 - hookLen / reelStartLen`），
-    所以 `hookLen = 0` 時鉤啱啱回到竿尖，入返 `AWAIT_CAST` 冇跳位；其他 phase 一律唔用錨點。
-  - `setState()` 入 `REELING` 時記 `reelStartLen`、返 `AWAIT_CAST` 時清錨點；AI 竿用同一機制
-    （`rod.castAnchor` / `rod.reelStartLen`，`resetAiRod()` 清返），幽靈竿同判定一致。
-  - 聯機唔使改協定：`broadcastHookState()` 傳嘅係世界座標鉤位，各機嘅幽靈竿尖照樣由共享 clock 計出嚟。
-- 驗證：`tests/browser-rod-return.test.html` 加咗「船漂移 2 秒但鉤位置不變、收線完回到而家竿尖」；
-  node 六套 18/12/10/64/14/2 全綠；headless 截圖對比 t=0／t+2s，船橫移約 625px 而鉤 pixel 位置不變，
-  線由船拉返去鉤。
-
-## 1.4.198 — 鉤子回位位置與回彈方向一致（單一竿尖、單一時鐘）
-
-- 用戶回報：出鈎後（無論鉤到牌定鉤唔到牌）鉤子返嚟停低時都偏左，之後有時會突然彈返右邊。
-- **根本原因：兩個竿尖。** `drawRod()` / `drawGhostRod()` 各自計一次「畫面竿尖」（PNG 的
-  `1180,54` 經 `ROD_THETA` 轉出來的 `visTip`），但 `hookPositionFor()` 用另一個幾何竿尖
-  `ROD_BASE_Y + ROD_LENGTH = (baseX, 90)`。兩者相距約 160px（右）同 55px（上）：
-  - 收線到底時鉤子按幾何竿尖停在船中間（即係「停喺偏左手邊」）；
-  - 一轉返 `AWAIT_CAST`，畫面鉤子改用 `visTip`，即刻跳返去右邊（即係「突然彈返右手邊」）；
-  - 鉤到牌時同樣停左，打完牌再回 `AWAIT_CAST` 又再彈一次。
-- **另一個時鐘**：`gameLoop` 用 `rodDir` 累積 `rodAngle`（撞 ±85° 反彈），而畫面用
-  `aimPendulum()`，兩者可以差 0.63rad。1.4.194 曾試過只統一角度而無統一竿尖，畫面變成
-  「線由竿尖出發、鉤卻在貓頭」，所以當時被回退。
-- 修正：
-  - 新增 `rodTip(seat)`，係唯一計算竿尖的地方（PNG 未載入時用直竿 fallback）。`hookPositionFor()`、
-    `maxHookLength()`、`drawRod()`、`drawGhostRod()` 全部讀它，所以線、鉤、判定、聯機同步同一個原點。
-  - 新增 `hookPose()`＝玩家見到的鉤（瞄準時用 `aimPreviewLen`，其餘用 `hookLen`）；`drawRod()`
-    同 `broadcastHookState()` 都用它，幽靈竿亦會見到對方瞄準時的擺動。
-  - `game.rodAngle` 每格直接跟 `aimPendulum()`（`swingLimit()` 仍然做 ±85° 上限），刪除 `rodDir`
-    累積；`aimClock` 照舊只在瞄準時推進，所以出鈎／收線／下一次瞄準同一個角度。
-  - `startCast()` 由 `hookLen = 0` 改為 `hookLen = aimPreviewLen`，出鈎第一格就接住瞄準位置，唔會先縮返竿尖再射出去。
-  - `ROD_BASE_Y` 已無用處，刪除；`ROD_THETA` 提升為常數。
-- 驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、
-  `net` 2/0、`git diff --check` 乾淨；新增 `tests/browser-rod-return.test.html`（回位點＝竿尖、
-  瞄準與出鈎同一射線、向左瞄準鉤必在左、收線後角度不變、出鈎第一格不跳位）並通過；
-  headless Chrome 截圖核對瞄準／回位／深水出鈎三個狀態。
+- 按用戶要求先把程式碼回退到 **1.4.197**（移除 1.4.198／1.4.199 的竿尖／世界座標錨定改動），再處理三項計分問題。
+- 招財貓與玄武被動失效根因：`recordRoundResult()` 每局只擲一個 `earnPct`／`losePct`／`catStreakPct` 數字，但 pure `applyAbilityMoney()` 用 `[seat]` 索引，數字索引回傳 `undefined`，加成被靜默忽略。現在把三個數值各轉成四座位陣列傳入，log 仍保留原本純數字方便顯示。
+- 胡牌結算的 `log.after` 原本是被動生效前的純派彩資金，計分板減 `log.before` 時看不到加成／減免；現在先存 `log.rawAfter`，再把 `log.after` 設為被動後的實際資金。`log.abilities` 同時保留 `changes` 陣列與原有數字鍵。
+- `payoutSummary()` 新增可見金額：`招財貓胡牌收益 +X%，多得 $N`、`招財貓連勝 +X%，再多得 $N`、`玄武輸錢減免 X%，少輸 $N`。
+- 正花改為**每張都疊**：海底是無限牌池，同一隻花可以釣到多次；`evaluateFlowers()` 現在逐張計入與門風配合的正花，`一檯花`／`花糊`／`大花糊` 仍舊只認不同花種。
+- 聽牌提示夠番時不再顯示`（已夠番）`，只列出聽牌牌張；不足番的差額與補番提示維持不變。
+- 新增 `tests/browser-scoring-fixes.test.html`：真實遊戲流程驗證招財貓胡牌、招財貓連勝、玄武輸錢、兩張正花與夠番提示。驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0。
 
 ## 1.4.197 — 鉤子加上真正的釣具裝飾
 

@@ -550,6 +550,14 @@ test('八張花牌的名稱、系列與門風對應', () => {
   assert.equal(east.patterns.filter((p) => p.id === '正花').length, 2);
   const north = evaluateFlowers(['H1', 'H5'], 'N');
   assert.equal(north.patterns.filter((p) => p.id === '正花').length, 0);
+  // The sea is endless, so the same flower can be caught twice. Every copy
+  // matching the seat wind is its own 正花 fan.
+  const doubled = evaluateFlowers(['H1', 'H1'], 'E');
+  assert.equal(doubled.patterns.filter((p) => p.id === '正花').length, 2);
+  assert.equal(doubled.fan, 2);
+  const doubledWithTable = evaluateFlowers(['H1', 'H1', 'H5', 'H6', 'H7', 'H8'], 'E');
+  assert.equal(doubledWithTable.patterns.filter((p) => p.id === '一檯花').length, 1);
+  assert.equal(doubledWithTable.patterns.filter((p) => p.id === '正花').length, 2);
 });
 
 test('無花、正花與一檯花（同系列正花不再另計）', () => {

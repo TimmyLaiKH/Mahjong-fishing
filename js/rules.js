@@ -951,9 +951,12 @@ function flowerPattern(id) {
   };
 }
 
-/** 無花／正花／一檯花. Flowers never form melds, so this is purely additive. */
+/** 無花／正花／一檯花. Flowers never form melds, so this is purely additive.
+ *  The sea is endless, so duplicates are real: every matching copy scores its
+ *  own 正花. Only the set patterns (一檯花／花糊／大花糊) need distinct IDs. */
 export function evaluateFlowers(flowers = [], seatWind = 'E') {
-  const held = new Set(flowers.filter((id) => FLOWER_INFO[id]));
+  const heldList = flowers.filter((id) => FLOWER_INFO[id]);
+  const held = new Set(heldList);
   const patterns = [];
   if (held.size === 0) patterns.push(flowerPattern('無花'));
 
@@ -963,11 +966,11 @@ export function evaluateFlowers(flowers = [], seatWind = 'E') {
   if (fullPlants) patterns.push(flowerPattern('一檯花'));
 
   // A completed series replaces its own 正花 (but not the other series').
-  const seatFlowers = FLOWER_IDS.filter((id) => held.has(id) && FLOWER_INFO[id].wind === seatWind);
+  const seatFlowers = heldList.filter((id) => FLOWER_INFO[id].wind === seatWind);
   const counted = seatFlowers.filter((id) => !(
     (fullSeasons && SEASON_IDS.includes(id)) || (fullPlants && PLANT_IDS.includes(id))
   ));
-  for (let i = 0; i < counted.length; i += 1) patterns.push(flowerPattern('正花'));
+  for (const id of counted) patterns.push(flowerPattern('正花'));
 
   return { patterns, fan: patterns.reduce((sum, p) => sum + p.fan, 0) };
 }
