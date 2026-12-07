@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-07 · 版本 **1.4.202** · 主分支 `main`（待推送上線）
+> 最後更新：2026-12-07 · 版本 **1.4.202** · 主分支 `main`（已推送上線）
 
 ## 1. 專案是什麼
 
@@ -24,6 +24,7 @@
   - 猴子實測：`resolveAbility()` 偷 `max(1, floor(資金/20))`；偷到 0 或以下即刻 `showStealBankruptEnd()` —— `match.over = true`、彈出「破產」結束畫面、`abilityResult.bankrupt` 廣播；未破產則繼續。已喺 `browser-scoring-fixes.test.html` 驗證。
   - `AGENTS.md` 規則核實：「一律繁體中文回覆」原本已喺第 18 行；另新增「每次改動要同時更新 `AGENTS.md` 同 `HANDOFF.md`」嘅明確規則。
   - 驗證：`abilities` 20/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 27/0、`browser-abilities-all` 49/0。
+  - commit `58eab9f` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/abilities.js`／`js/audio.js`，確認全部係 1.4.202 新程式碼；直接用 live Pages 跑 `browser-scoring-fixes` 亦係 27/0。
 - 1.4.201：用戶要求招財貓／玄武要顯示**每局骰出嘅百分比**，唔好淨係顯示多得／少輸嘅金額。計分板小局盈虧後面直接寫 `招財貓 +30%`／`連勝 +60%`／`玄武 -30%`，同 `payoutSummary()` 用同一局骰出嘅 `earnPct`／`catStreakPct`／`losePct`。
   - 新增 `abilityPercentNote(log, seat, delta)`，`renderStandings()` 喺 `(+$10)`／`(-$6)` 後面接 `・招財貓 +30%`／`・玄武 -30%`；連勝時同時列出兩段百分比。
   - commit `2fc5eec`、`b0161ef` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/rules.js`／`js/audio.js`，確認全部係 1.4.201 新程式碼；直接用 live Pages 跑 `browser-scoring-fixes` 亦係 15/0。
