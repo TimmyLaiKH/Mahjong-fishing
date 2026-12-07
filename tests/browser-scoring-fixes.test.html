@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-scoring-fixes-1.4.201-1" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-scoring-fixes-1.4.202-1" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -37,7 +37,7 @@
       };
 
       try {
-        const rules = await import('../js/rules.js?v=browser-scoring-fixes-1.4.201-1');
+        const rules = await import('../js/rules.js?v=browser-scoring-fixes-1.4.202-1');
         win.Math.random = () => 0.5; // earn 30%, turtle saving 30%, cat streak 60%
 
         const freshTable = (characters) => {
@@ -73,12 +73,14 @@
         });
         check('招財貓：胡牌 +30% 收益已入帳',
           mf.game.match.money[0] === 1010, String(mf.game.match.money[0]));
+        check('招財貓：對手確實多付 $2',
+          mf.game.match.money[1] === 990, String(mf.game.match.money[1]));
         check('招財貓：log.after 是加成後資金',
           log.after[0] === 1010 && log.before[0] === 1000,
           `${log.before[0]} → ${log.after[0]}`);
         let summary = mf.payoutSummary(log);
-        check('招財貓：派彩摘要顯示多得 $2',
-          summary.includes('招財貓胡牌收益 +30%，多得 $2'), summary);
+        check('招財貓：派彩摘要顯示對手多付 $2',
+          summary.includes('招財貓胡牌收益 +30%，對手多付 $2'), summary);
         check('招財貓：計分板顯示骰到的 +30%',
           boardText(log).includes('+$10') && boardText(log).includes('招財貓 +30%'),
           boardText(log));
@@ -91,9 +93,11 @@
         });
         check('招財貓：連勝 +60% 收益已入帳',
           mf.game.match.money[0] === 1016, String(mf.game.match.money[0]));
+        check('招財貓：連勝時對手多付 $16',
+          mf.game.match.money[1] === 984, String(mf.game.match.money[1]));
         summary = mf.payoutSummary(log);
-        check('招財貓：派彩摘要顯示連勝再多得 $6',
-          summary.includes('招財貓連勝 +60%，再多得 $6'), summary);
+        check('招財貓：派彩摘要顯示連勝對手再多付 $6',
+          summary.includes('招財貓連勝 +60%，對手再多付 $6'), summary);
         check('招財貓：計分板顯示兩段骰到的百分比',
           boardText(log).includes('+$16') && boardText(log).includes('招財貓 +30%')
             && boardText(log).includes('連勝 +60%'), boardText(log));
@@ -105,12 +109,14 @@
         });
         check('玄武：輸錢 -30% 後只輸 $6',
           mf.game.match.money[0] === 994, String(mf.game.match.money[0]));
+        check('玄武：對手確實少收 $2',
+          mf.game.match.money[1] === 1006, String(mf.game.match.money[1]));
         check('玄武：log.after 是減免後資金',
           log.after[0] === 994 && log.before[0] === 1000,
           `${log.before[0]} → ${log.after[0]}`);
         summary = mf.payoutSummary(log);
-        check('玄武：派彩摘要顯示少輸 $2',
-          summary.includes('玄武輸錢減免 30%，少輸 $2'), summary);
+        check('玄武：派彩摘要顯示少輸 $2 且對手少收 $2',
+          summary.includes('玄武輸錢減免 30%，少輸 $2／對手少收 $2'), summary);
         check('玄武：計分板顯示骰到的 -30%',
           boardText(log).includes('-$6') && boardText(log).includes('玄武 -30%'),
           boardText(log));
@@ -146,6 +152,58 @@
         const hintText = doc.getElementById('target').textContent;
         check('夠番時不再顯示（已夠番）',
           hintText.includes('聽') && !hintText.includes('已夠番'), hintText);
+
+        // 6. 朱雀復活後下一次胡牌 ×2：對手真的付雙倍，摘要同計分板都要見到。
+        freshTable(['phoenix', 'dragon', 'dragon', 'dragon']);
+        mf.game.abilityState = { 0: { phoenixRevived: true, phoenixDoublePending: true } };
+        log = mf.recordRoundResult({
+          winner: 0, discarder: 1, result: { totalFan: 3 }, selfDraw: false,
+        });
+        check('朱雀：下一次胡牌 ×2 已入帳',
+          mf.game.match.money[0] === 1016, String(mf.game.match.money[0]));
+        check('朱雀：對手確實多付 $8',
+          mf.game.match.money[1] === 984, String(mf.game.match.money[1]));
+        summary = mf.payoutSummary(log);
+        check('朱雀：派彩摘要顯示 ×2',
+          summary.includes('朱雀下一次胡牌 ×2，對手多付 $8'), summary);
+        check('朱雀：計分板顯示 ×2',
+          boardText(log).includes('+$16') && boardText(log).includes('朱雀 ×2'),
+          boardText(log));
+
+        // 7. 蜜蜂／熊貓被動番數用王牌同一個格式出現在胡牌牌型。
+        const beeResult = mf.applyPassiveBonus(
+          { isWin: true, patterns: [], totalFan: 3, bonusFan: 0 }, 'bee', 6, 0);
+        check('蜜蜂：牌型顯示 • 蜜蜂（3 番）',
+          beeResult.patterns.some((p) => p.id === '蜜蜂' && p.fan === 3)
+            && mf.formatWinBreakdown(beeResult).includes('• 蜜蜂（3 番）'),
+          mf.formatWinBreakdown(beeResult));
+        const pandaResult = mf.applyPassiveBonus(
+          { isWin: true, patterns: [], totalFan: 2, bonusFan: 0 }, 'panda-raft', 0, 9);
+        check('熊貓：牌型顯示 • 熊貓（3 番）',
+          pandaResult.patterns.some((p) => p.id === '熊貓' && p.fan === 3)
+            && mf.formatWinBreakdown(pandaResult).includes('• 熊貓（3 番）'),
+          mf.formatWinBreakdown(pandaResult));
+
+        // 8. 猴子技能：偷到 0 即時破產；未破產時比賽繼續。
+        freshTable(['monkey-boat', 'dragon', 'dragon', 'dragon']);
+        mf.game.match.money = [100, 1, 100, 100];
+        mf.game.seenAbilityActions.clear();
+        mf.resolveAbility({ seat: 0, id: 'monkey', target: 1, actionId: 'test-monkey-bankrupt' });
+        const overlayText = doc.getElementById('overlay').textContent;
+        check('猴子：偷到 0 即時結束比賽',
+          mf.game.match.over === true && overlayText.includes('破產')
+            && overlayText.includes('資金為0或以下'), overlayText);
+        check('猴子：破產時偷走 $1',
+          mf.game.match.money[1] === 0 && mf.game.match.money[0] === 101,
+          `${mf.game.match.money[0]}／${mf.game.match.money[1]}`);
+        freshTable(['monkey-boat', 'dragon', 'dragon', 'dragon']);
+        mf.game.match.money = [100, 100, 100, 100];
+        mf.game.seenAbilityActions.clear();
+        mf.resolveAbility({ seat: 0, id: 'monkey', target: 1, actionId: 'test-monkey-normal' });
+        check('猴子：未破產時比賽繼續',
+          mf.game.match.over === false && mf.game.match.money[0] === 105
+            && mf.game.match.money[1] === 95,
+          `${mf.game.match.money[0]}／${mf.game.match.money[1]}`);
       } catch (error) {
         errors.push(String(error));
       } finally {

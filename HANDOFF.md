@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-07 · 版本 **1.4.201** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-07 · 版本 **1.4.202** · 主分支 `main`（待推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,11 +16,17 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.201**：用戶要求招財貓／玄武要顯示**每局骰出嘅百分比**，唔好淨係顯示多得／少輸嘅金額。計分板小局盈虧後面直接寫 `招財貓 +30%`／`連勝 +60%`／`玄武 -30%`，同 `payoutSummary()` 用同一局骰出嘅 `earnPct`／`catStreakPct`／`losePct`。
+- 目前版本 **1.4.202**：用戶要求技能真正影響勝負金錢、蜜蜂／熊貓同朱雀要喺胡牌訊息顯示、猴子破產要核實。
+  - 根因：舊 `applyAbilityMoney()` 只改動單一座位嘅 delta，招財貓加成／朱雀 ×2 係凭空印錢，玄武減免係凭空消錢。現在改為零和轉帳：招財貓／連勝／朱雀 ×2 嘅額外收益由實際付款者承擔（`payerExtraBySeat`），玄武慳咗嘅錢由贏家少收（`winnerReductionBySeat`）；`distributeInteger()` 用最大餘數法確保四座位總額不變。小豬利息同朱雀復活仍係屋主注入，刻意不守恒。
+  - `log.abilities.moneyTransfers` 記錄 `catExtra`／`catStreakExtra`／`phoenixDoubleExtra`／`payerExtra`／`turtleSaved`／`winnerReduction`；`payoutSummary()` 改寫成 `招財貓胡牌收益 +30%，對手多付 $2`、`玄武輸錢減免 30%，少輸 $2／對手少收 $2`、`朱雀下一次胡牌 ×2，對手多付 $8`。計分板再加 `・朱雀 ×2`。
+  - 被動令對手破產時 `recordRoundResult()` 會重新判定 `match.over = true`，唔會等到下一局。
+  - 蜜蜂／熊貓被動番數由 `applyPassiveBonus()` 加入 display-only 牌型行 `• 蜜蜂（N 番）`／`• 熊貓（N 番）`，同 `王牌（N 番）` 同一格式；`totalFan` 唔會再加多次。
+  - 猴子實測：`resolveAbility()` 偷 `max(1, floor(資金/20))`；偷到 0 或以下即刻 `showStealBankruptEnd()` —— `match.over = true`、彈出「破產」結束畫面、`abilityResult.bankrupt` 廣播；未破產則繼續。已喺 `browser-scoring-fixes.test.html` 驗證。
+  - `AGENTS.md` 規則核實：「一律繁體中文回覆」原本已喺第 18 行；另新增「每次改動要同時更新 `AGENTS.md` 同 `HANDOFF.md`」嘅明確規則。
+  - 驗證：`abilities` 20/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 27/0、`browser-abilities-all` 49/0。
+- 1.4.201：用戶要求招財貓／玄武要顯示**每局骰出嘅百分比**，唔好淨係顯示多得／少輸嘅金額。計分板小局盈虧後面直接寫 `招財貓 +30%`／`連勝 +60%`／`玄武 -30%`，同 `payoutSummary()` 用同一局骰出嘅 `earnPct`／`catStreakPct`／`losePct`。
   - 新增 `abilityPercentNote(log, seat, delta)`，`renderStandings()` 喺 `(+$10)`／`(-$6)` 後面接 `・招財貓 +30%`／`・玄武 -30%`；連勝時同時列出兩段百分比。
-  - `payoutSummary()` 原本已有 `招財貓胡牌收益 +30%，多得 $2`／`玄武輸錢減免 30%，少輸 $2`，1.4.201 只係將百分比带到計分板，唔使再展開 breakdown 先睇到。
-  - `tests/browser-scoring-fixes.test.html` 新增三個計分板百分比斷言；驗證：`abilities` 18/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 15/0、`browser-abilities-all` 49/0。
-  - commit `2fc5eec` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/rules.js`／`js/audio.js`，確認全部係 1.4.201 新程式碼；直接用 live Pages 跑 `browser-scoring-fixes` 亦係 15/0。
+  - commit `2fc5eec`、`b0161ef` 已 push；以全新 cachebust 抓取線上 `index.html`／`js/game.js`／`js/rules.js`／`js/audio.js`，確認全部係 1.4.201 新程式碼；直接用 live Pages 跑 `browser-scoring-fixes` 亦係 15/0。
 - 1.4.200：按用戶要求先把 code 回退到 1.4.197（移除 1.4.198／1.4.199 嘅竿尖／世界座標錨定），再修三項計分：招財貓胡牌收益、玄武輸錢減免、每張正花疊 1 番；夠番聽牌提示唔再顯示「已夠番」。
   - 根因：`recordRoundResult()` 擲出單一 `earnPct`／`losePct`／`catStreakPct` 數字，但 `applyAbilityMoney()` 用 `[seat]` 索引，數字索引攞到 `undefined`，所以被動完全冇生效；現在轉成四座位陣列傳入。
   - 結算 log 之前只保存被動前嘅 `after`，計分板減 `before` 時睇唔到加成；現在保存 `rawAfter`，再將 `after` 設為被動後實際資金，並喺派彩摘要列出招財貓／玄武嘅實際金額。
@@ -135,7 +141,7 @@ cd /home/timmy/Mahjong-fishing
 NODE=/home/timmy/.local/node/bin/node
 $NODE --check js/rules.js && $NODE --check js/payout.js && \
 $NODE --check js/game.js && $NODE --check js/net.js && $NODE --check js/abilities.js
-$NODE tests/abilities.test.mjs     # 18 通過，0 失敗
+$NODE tests/abilities.test.mjs     # 20 通過，0 失敗
 $NODE tests/hkma-ui.test.mjs       # 12 通過，0 失敗
 $NODE tests/custom-patterns.test.mjs # 10 通過，0 失敗
 $NODE tests/rules.test.mjs         # 64 通過，0 失敗
@@ -171,9 +177,9 @@ git diff --cached --check
   無 DOM 徽章、打出訊息帶標記、胡牌畫面與聯機結果逐張保留王牌旗標、舊封碰已移除、
   開派牌前的角色指派回歸、聽牌預期番數與即時胡牌一致。
   `--virtual-time-budget=9000`。
-- `tests/browser-scoring-fixes.test.html`（1.4.201）：15 項——招財貓胡牌 +30% 入帳／摘要／計分板（含 `招財貓 +30%`）、
-  招財貓連勝 +60% 入帳／摘要／計分板（含 `連勝 +60%`）、玄武輸錢 -30% 入帳／摘要／計分板（含 `玄武 -30%`）、
-  兩張正花共 2 番、一檯花仍只計一次、胡牌 totalFan +2、夠番提示不出現「已夠番」。
+- `tests/browser-scoring-fixes.test.html`（1.4.202）：27 項——招財貓胡牌／連勝由對手多付、玄武由贏家少收、
+  朱雀 ×2 由對手多付並顯示 `朱雀 ×2`、蜜蜂／熊貓牌型行、猴子偷到 0 即刻破產同未破產繼續、
+  兩張正花共 2 番、一檯花仍只計一次、胡牌 totalFan +2、夠番提示不出現「已夠番」，全部百分比仍有顯示。
   `--virtual-time-budget=9000`。
 
 ### 素材替換流程（角色圖）

@@ -52,14 +52,37 @@ export function startCooldown(cooldowns, id, now) {
   return { ...(cooldowns ?? {}), [id]: now + seconds };
 }
 
+/** Split a positive integer across positive weights so the shares add up exactly. */
+function distributeInteger(amount, weights) {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (!amount || !total) return weights.map(() => 0);
+  const raw = weights.map((weight) => (amount * weight) / total);
+  const shares = raw.map((value) => Math.floor(value));
+  let left = amount - shares.reduce((sum, share) => sum + share, 0);
+  const order = raw
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction);
+  for (let i = 0; left > 0 && order.length; i += 1, left -= 1) {
+    shares[order[i % order.length].index] += 1;
+  }
+  return shares;
+}
+
 /**
  * Apply money-modifying passives to a settled round. Pure.
- * Percentages (earnPct / losePct) are host-rolled 0..0.5 and passed in; this
- * function never generates randomness, so repeated calls with identical input
- * are identical — a hard requirement for multiplayer settlement idempotency.
- * `doublePending[seat]` is the 朱雀 flag for "next win payout ×2" after a revive.
- * `catStreak[seat]` is true when this win is 招財貓's 2nd+ consecutive win, and
- * `catStreakPct[seat]` is the host-rolled 0.20..1.00 bonus for that streak.
+ *
+ * 招財貓, its 連勝 bonus, and 朱雀's revive reward enlarge the winner's gain by
+ * taking the extra from the actual payers; 玄武's減免 gives money back to the
+ * loser by reducing what the winner receives. Both are zero-sum: no passive
+ * mints or deletes a player's money. 小豬 interest and 朱雀 revival are house
+ * credits and deliberately remain outside that conservation.
+ *
+ * Percentages are host-rolled and passed in; this function never generates
+ * randomness, so repeated calls with identical input are identical — a hard
+ * requirement for multiplayer settlement idempotency. `doublePending[seat]` is
+ * the 朱雀 flag for "next win payout ×2" after a revive. `catStreak[seat]` is
+ * true when this win is 招財貓's 2nd+ consecutive win, and `catStreakPct[seat]`
+ * is the host-rolled 0.20..1.00 bonus for that streak.
  */
 export function applyAbilityMoney({
   before, settledMoney, characters, revived, doublePending, catStreak, catStreakPct, earnPct, losePct,
@@ -68,37 +91,111 @@ export function applyAbilityMoney({
   const changes = [];
   const nextRevived = [...(revived ?? [])];
   const nextDoublePending = [...(doublePending ?? [])];
-  for (let seat = 0; seat < settledMoney.length; seat += 1) {
-    const prior = before[seat];
-    let delta = settledMoney[seat] - prior;
+  const seats = settledMoney.map((_, seat) => seat);
+  const baseDeltas = seats.map((seat) => settledMoney[seat] - before[seat]);
+  // A 朱雀 revival is a house rescue, not a payout: keep it out of transfers.
+  const willRevive = seats.map((seat) => characters?.[seat] === 'phoenix'
+    && before[seat] + baseDeltas[seat] <= 0);
+  const payers = seats.filter((seat) => !willRevive[seat] && baseDeltas[seat] < 0);
+  const receivers = seats.filter((seat) => !willRevive[seat] && baseDeltas[seat] > 0);
+  const workDeltas = [...baseDeltas];
+  const payerExtraBySeat = seats.map(() => 0);
+  const turtleSavedBySeat = seats.map(() => 0);
+  const winnerReductionBySeat = seats.map(() => 0);
+  const moneyTransfers = {
+    catExtra: 0, catStreakExtra: 0, phoenixDoubleExtra: 0,
+    payerExtra: 0, turtleSaved: 0, winnerReduction: 0,
+    payerExtraBySeat, turtleSavedBySeat, winnerReductionBySeat,
+  };
+
+  // Winner-side amplification: the extra gain is collected from the payers.
+  for (const seat of receivers) {
     const id = characters?.[seat];
-    if (delta > 0 && id === 'cat-boat') {
-      delta = Math.round(delta * (1 + (earnPct?.[seat] ?? 0)));
-      // 連勝 from the second win onwards adds a random 20~100% bonus.
-      if (catStreak?.[seat]) delta = Math.round(delta * (1 + (catStreakPct?.[seat] ?? 0)));
+    if (id === 'cat-boat' && baseDeltas[seat] > 0) {
+      let targetGain = baseDeltas[seat];
+      const earn = Math.max(0, earnPct?.[seat] ?? 0);
+      const afterEarn = Math.round(targetGain * (1 + earn));
+      let catExtra = afterEarn - targetGain;
+      targetGain = afterEarn;
+      if (catStreak?.[seat]) {
+        const streak = Math.max(0, catStreakPct?.[seat] ?? 0);
+        const afterStreak = Math.round(targetGain * (1 + streak));
+        const catStreakExtra = afterStreak - targetGain;
+        targetGain = afterStreak;
+        moneyTransfers.catStreakExtra = catStreakExtra;
+      }
+      const extra = targetGain - baseDeltas[seat];
+      if (extra > 0 && payers.length) {
+        const shares = distributeInteger(extra, payers.map((payer) => -baseDeltas[payer]));
+        payers.forEach((payer, index) => {
+          workDeltas[payer] -= shares[index];
+          payerExtraBySeat[payer] += shares[index];
+        });
+        moneyTransfers.catExtra = catExtra;
+        moneyTransfers.payerExtra += extra;
+        workDeltas[seat] = targetGain;
+      } else {
+        moneyTransfers.catExtra = 0;
+        moneyTransfers.catStreakExtra = 0;
+      }
+    } else if (id === 'phoenix' && nextDoublePending[seat] && baseDeltas[seat] > 0) {
+      const targetGain = Math.round(baseDeltas[seat] * 2);
+      const extra = targetGain - baseDeltas[seat];
+      if (extra > 0 && payers.length) {
+        const shares = distributeInteger(extra, payers.map((payer) => -baseDeltas[payer]));
+        payers.forEach((payer, index) => {
+          workDeltas[payer] -= shares[index];
+          payerExtraBySeat[payer] += shares[index];
+        });
+        moneyTransfers.phoenixDoubleExtra = extra;
+        moneyTransfers.payerExtra += extra;
+        workDeltas[seat] = targetGain;
+        nextDoublePending[seat] = false;
+      }
     }
-    // 朱雀 spend the revive reward on the first winning round only.
-    if (delta > 0 && id === 'phoenix' && nextDoublePending[seat]) {
-      delta = Math.round(delta * 2);
-      nextDoublePending[seat] = false;
-    }
-    if (delta < 0 && id === 'turtle') {
-      delta = -Math.round(-delta * (1 - (losePct?.[seat] ?? 0)));
-    }
-    if (id === 'pig') {
+  }
+
+  // Payer-side relief: a 玄武 pays less, so the winner receives less.
+  for (const seat of payers) {
+    if (characters?.[seat] !== 'turtle') continue;
+    const lose = Math.min(1, Math.max(0, losePct?.[seat] ?? 0));
+    if (lose <= 0) continue;
+    const currentLoss = -workDeltas[seat];
+    if (currentLoss <= 0) continue;
+    const targetLoss = Math.round(currentLoss * (1 - lose));
+    const saved = currentLoss - targetLoss;
+    if (saved <= 0 || !receivers.length) continue;
+    const weights = receivers.map((receiver) => Math.max(0, workDeltas[receiver]));
+    if (weights.every((weight) => weight === 0)) continue;
+    const shares = distributeInteger(saved, weights);
+    receivers.forEach((receiver, index) => {
+      workDeltas[receiver] -= shares[index];
+      winnerReductionBySeat[receiver] += shares[index];
+    });
+    workDeltas[seat] = -targetLoss;
+    turtleSavedBySeat[seat] += saved;
+    moneyTransfers.turtleSaved += saved;
+    moneyTransfers.winnerReduction += saved;
+  }
+
+  for (const seat of seats) {
+    const id = characters?.[seat];
+    let delta = workDeltas[seat];
+    if (willRevive[seat]) {
+      delta = 1 - before[seat];
+      nextRevived[seat] = true;
+      nextDoublePending[seat] = true;
+    } else if (id === 'pig') {
       // Interest is credited after this round's win/loss, from the settled purse.
       delta += Math.round(settledMoney[seat] * 0.10);
     }
-    if (id === 'phoenix' && prior + delta <= 0) {
-      delta = 1 - prior;
-      nextRevived[seat] = true;
-      nextDoublePending[seat] = true;
-    }
-    const value = Math.floor(prior + delta);
+    const value = Math.floor(before[seat] + delta);
     money.push(value);
-    changes.push({ seat, delta: value - prior, character: id });
+    changes.push({ seat, delta: value - before[seat], character: id });
   }
-  return { money, changes, revived: nextRevived, doublePending: nextDoublePending };
+  return {
+    money, changes, revived: nextRevived, doublePending: nextDoublePending, moneyTransfers,
+  };
 }
 
 /**

@@ -6,7 +6,7 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.201';
+} from './tiles.js?v=1.4.202';
 import { createMusic } from './audio.js?v=1.4.86';
 import { createNet, randomPlayerId } from './net.js?v=1.4.69';
 import { settleRound } from './payout.js';
@@ -14,11 +14,11 @@ import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.201';
+} from './rules.js?v=1.4.202';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.201';
+} from './abilities.js?v=1.4.202';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -1763,10 +1763,19 @@ function applyKingBonus(result, characterId, kingCount = 0, details = null) {
 
 function applyPassiveBonus(result, characterId, flowerCount, souCount, kingCount = 0,
   details = null) {
-  const bonus = bonusFanFor(abilityIdFor(characterId), { flowerCount, souCount });
+  const id = abilityIdFor(characterId);
+  const bonus = bonusFanFor(id, { flowerCount, souCount });
   if (bonus > 0) {
     result.bonusFan = (result.bonusFan ?? 0) + bonus;
     result.totalFan = (result.totalFan ?? 0) + bonus;
+    // 1.4.202: mirror 王牌（N 番）—a display-only 牌型 row, never re-counted.
+    const passiveName = id === 'bee' ? '蜜蜂' : id === 'panda-raft' ? '熊貓' : null;
+    if (passiveName && result?.isWin) {
+      result.patterns = [
+        ...(result.patterns ?? []).filter((pattern) => pattern.id !== passiveName),
+        { id: passiveName, name: passiveName, fan: bonus },
+      ];
+    }
   }
   return applyKingBonus(result, characterId, kingCount, details);
 }
@@ -3321,12 +3330,19 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     // Keep the numeric keys above for older readers, and expose the array so
     // payoutSummary() can name the character that moved each purse.
     changes: applied.changes,
+    moneyTransfers: applied.moneyTransfers,
     earnPct, losePct, catStreakPct,
     revived: applied.revived, doublePending: applied.doublePending,
     winStreak,
   };
   for (let seat = 0; seat < 4; seat += 1) {
     abilityStateFor(seat).phoenixDoublePending = Boolean(applied.doublePending?.[seat]);
+  }
+  // A passive can push an opponent below zero even when the pure payout did
+  // not; that must end the match just like an ordinary bankruptcy.
+  const activeAfter = activeSeatIndices();
+  if (applied.money.some((value, seat) => activeAfter.includes(seat) && value <= 0)) {
+    settled.over = true;
   }
   if (applied.revived.some(Boolean)) {
     settled.over = settled.money.some((value) => value <= 0)
@@ -3372,31 +3388,31 @@ function payoutSummary(log = game.match?.lastPayout) {
     lines.push('流局：不派彩');
   }
   if (log.dealerWon) lines.push(`${scoreSeatName(log.dealerSeat)} 連莊（第 ${log.repeatCount} 次）`);
-  // Show the money the money-modifying passives actually moved. `rawAfter` is
-  // the pure payout snapshot; `after` is the purse after passives.
+  // The passives now move money between seats, so report the real transfer:
+  // what the opponents paid extra, or what the winner received less.
   const abilities = log.abilities;
+  const transfers = abilities?.moneyTransfers ?? {};
   const earnPct = Number(abilities?.earnPct) || 0;
   const losePct = Number(abilities?.losePct) || 0;
   const streakPct = Number(abilities?.catStreakPct) || 0;
   const winner = log.winner;
-  if (winner !== null && winner !== undefined && earnPct > 0
-    && abilities?.changes?.[winner]?.character === 'cat-boat') {
-    const rawAfter = log.rawAfter?.[winner] ?? log.after[winner];
-    const rawGain = rawAfter - log.before[winner];
-    const earnExtra = Math.round(rawGain * (1 + earnPct)) - rawGain;
-    lines.push(`招財貓胡牌收益 +${Math.round(earnPct * 100)}%，多得 ${moneyText(earnExtra)}`);
-    if ((abilities.winStreak?.[winner] ?? 0) >= 2 && streakPct > 0) {
-      const afterEarn = rawGain + earnExtra;
-      const streakExtra = Math.round(afterEarn * (1 + streakPct)) - afterEarn;
-      lines.push(`招財貓連勝 +${Math.round(streakPct * 100)}%，再多得 ${moneyText(streakExtra)}`);
+  const catExtra = Number(transfers.catExtra) || 0;
+  const catStreakExtra = Number(transfers.catStreakExtra) || 0;
+  const phoenixExtra = Number(transfers.phoenixDoubleExtra) || 0;
+  if (winner !== null && winner !== undefined && catExtra > 0) {
+    lines.push(`招財貓胡牌收益 +${Math.round(earnPct * 100)}%，對手多付 ${moneyText(catExtra)}`);
+    if (catStreakExtra > 0) {
+      lines.push(`招財貓連勝 +${Math.round(streakPct * 100)}%，對手再多付 ${moneyText(catStreakExtra)}`);
     }
+  }
+  if (winner !== null && winner !== undefined && phoenixExtra > 0) {
+    lines.push(`朱雀下一次胡牌 ×2，對手多付 ${moneyText(phoenixExtra)}`);
   }
   for (const change of abilities?.changes ?? []) {
     if (change.character !== 'turtle' || change.delta >= 0 || losePct <= 0) continue;
-    const rawAfter = log.rawAfter?.[change.seat] ?? log.after[change.seat];
-    const saved = log.after[change.seat] - rawAfter;
+    const saved = Number(transfers.turtleSavedBySeat?.[change.seat]) || 0;
     if (saved > 0) {
-      lines.push(`玄武輸錢減免 ${Math.round(losePct * 100)}%，少輸 ${moneyText(saved)}`);
+      lines.push(`玄武輸錢減免 ${Math.round(losePct * 100)}%，少輸 ${moneyText(saved)}／對手少收 ${moneyText(saved)}`);
     }
   }
   // Money and round information are rendered separately by the end overlay's
@@ -7703,6 +7719,10 @@ function abilityPercentNote(log, seat, delta) {
     const lose = Number(abilities.losePct);
     if (Number.isFinite(lose) && lose > 0) return `玄武 -${Math.round(lose * 100)}%`;
   }
+  if (character === 'phoenix' && delta > 0
+    && (Number(abilities.moneyTransfers?.phoenixDoubleExtra) || 0) > 0) {
+    return '朱雀 ×2';
+  }
   return '';
 }
 
@@ -9194,13 +9214,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.201';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.202';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.201';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.202';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

@@ -55,19 +55,23 @@ test('bonusFanFor other characters is 0', () => {
   assert.equal(bonusFanFor('cat-boat', { flowerCount: 8, souCount: 9 }), 0);
 });
 
-test('applyAbilityMoney cat positive delta uses earnPct', () => {
+test('applyAbilityMoney cat positive delta makes the payer pay the extra', () => {
   const r = applyAbilityMoney({
-    before: [20, 20, 20, 20], settledMoney: [30, 20, 20, 20],
+    before: [20, 20, 20, 20], settledMoney: [30, 10, 20, 20],
     characters: ['cat-boat', 'turtle', 'phoenix', 'pig'],
     revived: [false, false, false, false],
     earnPct: [0.3, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
   assert.equal(r.money[0], 33); // 20 + round(10 * 1.3)
+  assert.equal(r.money[1], 7); // the discarder really pays the extra $3
+  assert.equal(r.moneyTransfers.catExtra, 3);
+  assert.equal(r.moneyTransfers.payerExtra, 3);
+  assert.equal(r.moneyTransfers.payerExtraBySeat[1], 3);
 });
 
-test('applyAbilityMoney cat streak adds a random 20~100% payout bonus', () => {
+test('applyAbilityMoney cat streak makes the payer pay both bonuses', () => {
   const base = {
-    before: [20, 20, 20, 20], settledMoney: [30, 20, 20, 20],
+    before: [20, 20, 20, 20], settledMoney: [30, 10, 20, 20],
     characters: ['cat-boat', 'turtle', 'turtle', 'turtle'],
     revived: [false, false, false, false],
     earnPct: [0.5, 0, 0, 0], losePct: [0, 0, 0, 0],
@@ -76,24 +80,31 @@ test('applyAbilityMoney cat streak adds a random 20~100% payout bonus', () => {
     ...base, catStreak: [false, false, false, false], catStreakPct: [0.2, 0, 0, 0],
   });
   assert.equal(first.money[0], 35); // 20 + round(10 * 1.5)
+  assert.equal(first.money[1], 5);
   const low = applyAbilityMoney({
     ...base, catStreak: [true, false, false, false], catStreakPct: [0.2, 0, 0, 0],
   });
   assert.equal(low.money[0], 38); // 20 + round(15 * 1.2)
+  assert.equal(low.money[1], 2);
+  assert.equal(low.moneyTransfers.catStreakExtra, 3);
   const high = applyAbilityMoney({
     ...base, catStreak: [true, false, false, false], catStreakPct: [1, 0, 0, 0],
   });
   assert.equal(high.money[0], 50); // 20 + round(15 * 2)
+  assert.equal(high.money[1], -10);
 });
 
-test('applyAbilityMoney turtle negative delta uses losePct', () => {
+test('applyAbilityMoney turtle loss reduction makes the winner receive less', () => {
   const r = applyAbilityMoney({
-    before: [20, 20, 20, 20], settledMoney: [10, 20, 20, 20],
-    characters: ['turtle', 'turtle', 'turtle', 'turtle'],
+    before: [20, 20, 20, 20], settledMoney: [10, 30, 20, 20],
+    characters: ['turtle', 'dragon', 'turtle', 'turtle'],
     revived: [false, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0.2, 0, 0, 0],
   });
   assert.equal(r.money[0], 12); // 20 - round(10 * 0.8)
+  assert.equal(r.money[1], 28); // the winner really receives $2 less
+  assert.equal(r.moneyTransfers.turtleSaved, 2);
+  assert.equal(r.moneyTransfers.winnerReduction, 2);
 });
 
 test('applyAbilityMoney pig gains 10% interest after settlement', () => {
@@ -105,8 +116,8 @@ test('applyAbilityMoney pig gains 10% interest after settlement', () => {
   });
   assert.equal(r.money[0], 22); // 20 + round(20 * 0.10)
   const afterLoss = applyAbilityMoney({
-    before: [20, 20, 20, 20], settledMoney: [10, 20, 20, 20],
-    characters: ['pig', 'turtle', 'turtle', 'turtle'],
+    before: [20, 20, 20, 20], settledMoney: [10, 30, 20, 20],
+    characters: ['pig', 'dragon', 'turtle', 'turtle'],
     revived: [false, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
@@ -115,8 +126,8 @@ test('applyAbilityMoney pig gains 10% interest after settlement', () => {
 
 test('applyAbilityMoney phoenix revives to $1', () => {
   const r = applyAbilityMoney({
-    before: [5, 20, 20, 20], settledMoney: [0, 20, 20, 20],
-    characters: ['phoenix', 'turtle', 'turtle', 'turtle'],
+    before: [5, 20, 20, 20], settledMoney: [0, 25, 20, 20],
+    characters: ['phoenix', 'dragon', 'turtle', 'turtle'],
     revived: [false, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
@@ -125,18 +136,20 @@ test('applyAbilityMoney phoenix revives to $1', () => {
   assert.equal(r.doublePending[0], true);
 });
 
-test('applyAbilityMoney phoenix doubles the next win only', () => {
+test('applyAbilityMoney phoenix doubles the next win and the payer pays double', () => {
   const revived = applyAbilityMoney({
-    before: [10, 10, 10, 10], settledMoney: [20, 20, 20, 20],
-    characters: ['phoenix', 'phoenix', 'phoenix', 'turtle'],
-    revived: [true, true, false, false],
+    before: [10, 10, 10, 10], settledMoney: [20, 0, 10, 10],
+    characters: ['phoenix', 'dragon', 'phoenix', 'turtle'],
+    revived: [true, false, false, false],
     doublePending: [true, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
   assert.equal(revived.money[0], 30); // 10 + round(10 * 2), flag consumed
+  assert.equal(revived.money[1], -10); // the discarder really pays $20
   assert.equal(revived.doublePending[0], false);
-  assert.equal(revived.money[1], 20); // revived, but flag already spent
-  assert.equal(revived.money[2], 20); // not revived: no bonus
+  assert.equal(revived.money[2], 10); // revived, but flag already spent
+  assert.equal(revived.moneyTransfers.phoenixDoubleExtra, 10);
+  assert.equal(revived.moneyTransfers.payerExtra, 10);
   const after = applyAbilityMoney({
     before: [30, 20, 20, 20], settledMoney: [40, 20, 20, 20],
     characters: ['phoenix', 'turtle', 'turtle', 'turtle'],
@@ -149,18 +162,19 @@ test('applyAbilityMoney phoenix doubles the next win only', () => {
 
 test('applyAbilityMoney cat-boat does not amplify a loss', () => {
   const r = applyAbilityMoney({
-    before: [20, 20, 20, 20], settledMoney: [10, 20, 20, 20],
-    characters: ['cat-boat', 'turtle', 'turtle', 'turtle'],
+    before: [20, 20, 20, 20], settledMoney: [10, 30, 20, 20],
+    characters: ['cat-boat', 'dragon', 'turtle', 'turtle'],
     revived: [false, false, false, false],
     earnPct: [0.5, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
   assert.equal(r.money[0], 10);
+  assert.equal(r.moneyTransfers.payerExtra, 0);
 });
 
 test('applyAbilityMoney phoenix revives again from a bigger loss', () => {
   const r = applyAbilityMoney({
-    before: [8, 20, 20, 20], settledMoney: [-12, 20, 20, 20],
-    characters: ['phoenix', 'turtle', 'turtle', 'turtle'],
+    before: [8, 20, 20, 20], settledMoney: [-12, 32, 20, 20],
+    characters: ['phoenix', 'dragon', 'turtle', 'turtle'],
     revived: [true, false, false, false],
     earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
   });
@@ -180,6 +194,51 @@ test('applyAbilityMoney is deterministic for identical input', () => {
   const a = applyAbilityMoney(input);
   const b = applyAbilityMoney(input);
   assert.deepEqual(a, b);
+  assert.equal(a.money[0], 30); // +3 from Cat, then the Turtle payer saves $3
+  assert.equal(a.money[1], 10);
+});
+
+test('money passives conserve the table total (apart from house credits)', () => {
+  const cat = applyAbilityMoney({
+    before: [100, 100, 100, 100], settledMoney: [110, 90, 100, 100],
+    characters: ['cat-boat', 'dragon', 'dragon', 'dragon'],
+    revived: [false, false, false, false],
+    earnPct: [0.3, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.deepEqual(cat.money, [113, 87, 100, 100]);
+  assert.equal(cat.money.reduce((a, b) => a + b, 0), 400);
+
+  const turtle = applyAbilityMoney({
+    before: [100, 100, 100, 100], settledMoney: [90, 110, 100, 100],
+    characters: ['turtle', 'dragon', 'dragon', 'dragon'],
+    revived: [false, false, false, false],
+    earnPct: [0, 0, 0, 0], losePct: [0.2, 0, 0, 0],
+  });
+  assert.deepEqual(turtle.money, [92, 108, 100, 100]);
+  assert.equal(turtle.money.reduce((a, b) => a + b, 0), 400);
+
+  const phoenix = applyAbilityMoney({
+    before: [100, 100, 100, 100], settledMoney: [110, 90, 100, 100],
+    characters: ['phoenix', 'dragon', 'dragon', 'dragon'],
+    revived: [false, false, false, false],
+    doublePending: [true, false, false, false],
+    earnPct: [0, 0, 0, 0], losePct: [0, 0, 0, 0],
+  });
+  assert.deepEqual(phoenix.money, [120, 80, 100, 100]);
+  assert.equal(phoenix.money.reduce((a, b) => a + b, 0), 400);
+});
+
+test('cat and turtle on opposite seats settle through each other', () => {
+  const r = applyAbilityMoney({
+    before: [100, 100, 100, 100], settledMoney: [110, 90, 100, 100],
+    characters: ['cat-boat', 'turtle', 'dragon', 'dragon'],
+    revived: [false, false, false, false],
+    earnPct: [0.3, 0, 0, 0], losePct: [0, 0.2, 0, 0],
+  });
+  assert.deepEqual(r.money, [110, 90, 100, 100]);
+  assert.equal(r.moneyTransfers.catExtra, 3);
+  assert.equal(r.moneyTransfers.turtleSaved, 3);
+  assert.equal(r.money.reduce((a, b) => a + b, 0), 400);
 });
 
 test('monkey cooldown is 120 seconds and does not mutate', () => {

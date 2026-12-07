@@ -1,3 +1,14 @@
+## 1.4.202 — 技能真正轉帳、胡牌訊息補齊、猴子破產核實
+
+- 用戶要求招財貓／玄武確實影響輸贏：敵人要多付／少收，唔好再凭空印錢或消錢；朱雀 ×2 亦要由輸家雙倍承擔。
+- `applyAbilityMoney()` 重寫為零和轉帳：先由 `settledMoney - before` 計出 base deltas，再分兩phase——贏家加成（招財貓、連勝、朱雀 ×2）由實際付款者按比例多付（`distributeInteger()` 最大餘數法保證整數同總額），玄武減免就由贏家少收。小豬利息同朱雀復活仍係屋主注入，刻意不守恒。
+- `log.abilities.moneyTransfers` 記錄 `catExtra`／`catStreakExtra`／`phoenixDoubleExtra`／`payerExtra`／`turtleSaved`／`winnerReduction` 同每座位陣列；`payoutSummary()` 改寫成 `對手多付`／`對手少收`，並新增 `朱雀下一次胡牌 ×2，對手多付 $N`；計分板加 `・朱雀 ×2`。
+- 被動把對手打到 0 或以下時，`recordRoundResult()` 重新檢查實際資金並設 `match.over = true`。
+- 蜜蜂／熊貓被動番數在胡牌牌型加入 `• 蜜蜂（N 番）`／`• 熊貓（N 番）`，與 `王牌（N 番）` 同一格式，純顯示唔重複計番。
+- 猴子實測：偷 `max(1, floor(資金/20))`；偷到 0 即時 `match.over = true` 並彈「破產」結束畫面，未破產則繼續。
+- `AGENTS.md`：核實「所有回覆一律繁體中文」已存在；新增「每次改動要同時更新 `AGENTS.md` 同 `HANDOFF.md`」明確規則。
+- 驗證：`abilities` 20/0、`hkma-ui` 12/0、`custom-patterns` 10/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`browser-scoring-fixes` 27/0、`browser-abilities-all` 49/0。
+
 ## 1.4.201 — 結算板直接顯示被動骰到的百分比
 
 - 用戶指出結算畫面只見到多得／少輸嘅金額，要求同時顯示招財貓同玄武**每局骰出嘅百分比**（例如 `+30%`、`-30%`），唔好淨係顯示金錢。
