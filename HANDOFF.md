@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-12 · 版本 **1.4.205** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-12 · 版本 **1.4.206** · 主分支 `main`（已推送上線）
 
 ## 1.4.204
 
@@ -23,7 +23,14 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.205**：修復 1.4.204 釣道具 freezes。
+- 目前版本 **1.4.206**：四項 UI／道具行為同利是規則調整。
+  - 中國結／玉珮：對手嘅「各家(副露)」列新增 `道具` 標籤同 `held-item` 徽章；自己嘅持有道具仍然喺 `#itemsHeld`。`renderMeldsPanel()` 會喺 `updateScoreUI()` 同道具通知後刷新。
+  - 企鵝：`resolveAbility()` 會選中任何 `game.fish` 物件，`canHookFish()` 同 `drawFrozenOverlay()` 都唔檢查 `tileId`，所以道具魚本來就可以被冰凍；新增回歸確認其他座位會被擋住。
+  - 墨筆：新增 `convertInkTile()`，人類同 AI 共用；擲現有 `rollKingTile()` 1/20 機會，青龍在座時新牌可帶 `king`，無青龍時會清除舊王牌旗標。
+  - HUD：`#hud` 由固定高度改為 `height: auto`、`max-height: none`、`overflow: visible`，`#target` 加 `flex: 0 0 auto` 同 `overflow-wrap: anywhere`；花牌／副露／手牌全滿時聽牌提示仍然完整顯示。
+  - 利是：`laiSeeGain()` 只增加拾取者資金，金額由全場資金 1～10% 計算並由屋主注入；其他座位餘額完全不變，移除舊 `laiSeeTransfer()` 的扣款邏輯。
+  - 驗證：`items` 11/0、`abilities` 20/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 14/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 28/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。
+- 1.4.205：修復 1.4.204 釣道具 freezes。
   - 根因：commit `c87519a` 誤將 `drawItemToken()` 的 PNG 繪圖碼貼入 `applyItemPickup()`，在道具圖片已載入時呼叫未定義的 `context`，拋出 `ReferenceError`。該呼叫位於 `gameLoop() → checkCatch() → handleCatchRequest()`，game loop 無 try/catch，例外令最後的 `requestAnimationFrame(gameLoop)` 不執行，鉤子、計時、AI 與畫面全部停下。
   - `drawItemToken()` 保留唯一 canvas 繪圖路徑；`applyItemPickup()` 只套用效果、廣播、更新 HUD。槓後補牌釣到道具時 `fromKong: true` 的狀態現在可正常走完 `finishReel()`，不再卡住。
   - 同時修復 `tests/hkma-ui.test.mjs` 無效 regex（`assets/items/` 的 `/` 未跳脫）；新增靜態與瀏覽器回歸，確認道具拾取不會觸碰 canvas 或拋錯。
@@ -33,7 +40,7 @@
 - 1.4.203：用戶要求新增海底隨機道具，機率約為花牌一半。
   - `js/items.js` 定義六種道具與 1/36 生成率（花牌 8/144 = 1/18 的一半）；道具在海裡取代牌，`itemId` 隨海底 snapshot／`fishCaught`／hook 廣播，不計花、不計王牌。
   - 中國結／玉珮：本場下次胡牌 +10%／下次輸錢 -10%，各只持有一個，跨小局保留；`applyAbilityMoney()` 以零和方式由實際贏家／付款者承擔，胡牌畫面與計分板顯示 `中國結 +10%`、`玉珮 -10%`。HUD 持有徽章在 `#itemsHeld`。
-  - 利是：即時拿全場資金 1～10%，由其他座位按資金比例扣款（不印錢、不把別人扣到 0）；破洞錢包：即時失去自己資金 1～10%（最少 $1），歸零即時破產結束。房主擲骰、扣錢並廣播 `item` + `match`。
+  - 利是：即時拿全場資金 1～10%，由其他座位按資金比例扣款（不印錢、不把別人扣到 0）；破洞錢包：即時失去自己資金 1～10%（最少 $1），歸零即時破產結束。房主擲骰、扣錢並廣播 `item` + `match`。**1.4.206 已改為只增加拾取者資金，其他座位不扣款。**
   - 羅盤／墨筆：共用 `#itemPicker` 模態框選風牌或選手牌；墨筆排除花牌與 WILD。道具選擇中海底仍運行，取消即放棄效果。
   - 胡牌通知攜帶 `itemFlags`，確保 guest 與 host 用相同旗標結算；道具旗標用完即清。
   - commit `090bfa7` 已 push；稍待 Pages 部署後，以全新 cachebust 確認線上 `index.html`／`js/game.js`／`js/items.js`／`css/style.css` 全部係 1.4.203 新程式碼。

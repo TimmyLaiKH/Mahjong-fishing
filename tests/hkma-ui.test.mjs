@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.205/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.205/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.205/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.205/);
-  assert.match(readme, /\?v=1\.4\.205/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.206/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.206/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.206/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.206/);
+  assert.match(readme, /\?v=1\.4\.206/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.205/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.205/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.206/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.206/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.205/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.206/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
@@ -1224,6 +1224,27 @@ test('1.4.203 海底道具與選擇器接線', () => {
   assert.match(game, /itemImages/);
   const drawToken = game.slice(game.indexOf('function drawItemToken('), game.indexOf('function drawItemToken(') + 2500);
   assert.match(drawToken, /itemImages/);
+});
+
+test('1.4.206 道具顯示、企鵝冰凍、墨筆王牌與 HUD 展開', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const items = readFileSync('js/items.js', 'utf8');
+  const css = readFileSync('css/style.css', 'utf8');
+  assert.match(game, /function heldItemIdsForSeat\(/);
+  assert.match(game, /function createHeldItemChip\(/);
+  assert.match(game, /meld-row-held/);
+  assert.match(game, /const heldItems = heldItemIdsForSeat\(seat\)/);
+  assert.match(game, /function convertInkTile\(/);
+  assert.match(game, /const king = rollKingTile\(\)/);
+  assert.match(game, /notice\.toKing = king/);
+  assert.match(css, /height: auto;[\s\S]*?max-height: none;[\s\S]*?overflow: visible;/);
+  assert.match(css, /\.meld-row-held/);
+  assert.match(items, /export function laiSeeGain/);
+  const gainStart = items.indexOf('export function laiSeeGain');
+  const gainEnd = items.indexOf('\n}\n', gainStart) + 3;
+  const gainBody = items.slice(gainStart, gainEnd);
+  assert.ok(gainStart > 0 && gainEnd > gainStart, 'laiSeeGain body located');
+  assert.doesNotMatch(gainBody, /-=|donor|shares|collected/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

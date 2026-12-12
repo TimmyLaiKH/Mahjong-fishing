@@ -78,71 +78,26 @@ export function randomNonFlowerTile(rng = Math.random) {
 const clampPercent = (pct) => Math.max(1, Math.min(10, Math.round(Number(pct) || 1)));
 
 /**
- * Split an integer across donors without exceeding each donor's available
- * cash. Largest-remainder shares keep the result deterministic on every seat.
+ * 利是: the collector gains `pct` of the whole lobby's purse as a house credit.
+ * Only the collector's balance changes. Other seats are never charged, reduced
+ * or otherwise modified during pickup.
  */
-function cappedShares(amount, donors, money) {
-  const leftToGive = donors.map((seat) => Math.max(0, Math.floor(money[seat]) - 1));
-  const shares = donors.map(() => 0);
-  let left = Math.max(0, Math.floor(amount));
-  while (left > 0 && leftToGive.some((value) => value > 0)) {
-    const totalWeight = leftToGive.reduce((sum, value) => sum + value, 0);
-    const chunk = Math.min(left, totalWeight);
-    const raw = leftToGive.map((weight) => (chunk * weight) / totalWeight);
-    const base = raw.map(Math.floor);
-    let remainder = chunk - base.reduce((sum, value) => sum + value, 0);
-    const order = raw
-      .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
-      .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
-    for (let i = 0; remainder > 0 && order.length; i += 1, remainder -= 1) {
-      base[order[i % order.length].index] += 1;
-    }
-    base.forEach((wanted, index) => {
-      const paid = Math.min(wanted, leftToGive[index]);
-      shares[index] += paid;
-      leftToGive[index] -= paid;
-      left -= paid;
-    });
-  }
-  return shares;
-}
-
-/**
- * 利是: the collector receives `pct` of the whole lobby's purse. The cash is
- * taken from the other active seats in proportion to their current money, so
- * no money is minted. A lone player has no donor and receives a house credit.
- */
-export function laiSeeTransfer({ money, seat, pct, activeSeats = null }) {
+export function laiSeeGain({ money, seat, pct, activeSeats = null }) {
   const source = Array.isArray(money) ? money.map((value) => Math.max(0, Math.floor(Number(value) || 0))) : [];
   const seats = Array.isArray(activeSeats) && activeSeats.length
     ? activeSeats.filter((value) => Number.isInteger(value) && value >= 0 && value < source.length)
     : source.map((_, index) => index);
   const active = seats.filter((value) => source[value] > 0);
   const total = active.reduce((sum, value) => sum + source[value], 0);
-  const requested = Math.round((total * clampPercent(pct)) / 100);
-  const donors = active.filter((value) => value !== seat && source[value] > 1);
-  const shares = cappedShares(requested, donors, source);
+  const amount = Math.round((total * clampPercent(pct)) / 100);
   const next = [...source];
-  let collected = 0;
-  donors.forEach((donor, index) => {
-    next[donor] -= shares[index];
-    collected += shares[index];
-  });
-  if (seat >= 0 && seat < next.length) next[seat] += collected;
-  // With no funded donor (a solo test lobby, for example), fall back to a
-  // house credit so the promised 1–10% still arrives. Normal matches never
-  // take this branch.
-  let houseCredit = false;
-  if (!collected && requested > 0 && seat >= 0 && seat < next.length) {
-    next[seat] += requested;
-    houseCredit = true;
-  }
+  if (seat >= 0 && seat < next.length) next[seat] += amount;
   return {
     money: next,
-    amount: collected || (houseCredit ? requested : 0),
+    amount,
     pct: clampPercent(pct),
-    requested,
-    houseCredit,
+    requested: amount,
+    houseCredit: true,
   };
 }
 

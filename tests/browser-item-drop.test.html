@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-5" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-6" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -108,13 +108,15 @@
         mf.applyItemPickup({ seat: 1, itemId: 'jade', actionId: 'j1' });
         check('玉珮持有並顯示效果', mf.game.abilityState[1].itemJade && toastText().includes('玉珮'), toastText());
 
-        // 3. 利是: 10% of the whole lobby, paid by the other three seats.
+        // 3. 利是: only the picker gains 10% of the lobby total.
         resetLobby();
         withRandom([0.9], () => mf.applyItemPickup({ seat: 0, itemId: 'lai-see', actionId: 'l1' }));
         check('利是按全場資金 10% 即時入帳',
           mf.game.match.money[0] === 140 && toastText().includes('$40'),
           `${mf.game.match.money.join(',')} / ${toastText()}`);
-        check('利是零和轉帳', mf.game.match.money.reduce((a, b) => a + b, 0) === 400);
+        check('利是不扣其他玩家', mf.game.match.money.slice(1).every((value) => value === 100),
+          mf.game.match.money.join(','));
+        check('利是只增加拾取者資金', mf.game.match.money.reduce((a, b) => a + b, 0) === 440);
 
         // 4. 破洞錢包: minimum $1 and bankruptcy.
         resetLobby();
@@ -139,7 +141,84 @@
         check('釣到道具不進手牌', mf.game.lastDraw?.source === 'item'
           && mf.game.lastDraw?.itemId === 'jade' && mf.game.hand.length === 0);
 
-        // 6. Pickers.
+        // 6. Held 中國結／玉珮 appear in each opponent's 副露 row.
+        resetLobby();
+        mf.game.abilityState[1].itemKnot = true;
+        mf.game.abilityState[2].itemJade = true;
+        mf.renderMeldsPanel();
+        const meldHeld = [...doc.querySelectorAll('#meldRows .held-item')]
+          .map((node) => node.textContent).join('|');
+        check('副露列顯示對手持有的中國結與玉珮',
+          meldHeld.includes('中國結') && meldHeld.includes('玉珮'), meldHeld);
+
+        // 7. Penguin freeze works on item fish, not only tiles.
+        resetLobby();
+        mf.game.players[0].character = 'penguin';
+        mf.game.fish = [{
+          id: 'freeze-item', tileId: null, itemId: 'jade', king: false,
+          x: 0.5, y: 500, vx: 0, vy: 0, w: 132, h: 176, rotation: 0, phase: 0,
+          age: 0, memoryFlip: false,
+        }];
+        const frozeItem = mf.resolveAbility({
+          seat: 0, id: 'penguin', target: 'freeze-item', actionId: 'penguin-item-1',
+        });
+        const frozenItem = mf.game.fish[0];
+        check('企鵝可以冰凍道具',
+          frozeItem === true && mf.frozenBy(frozenItem) === 0
+          && mf.canHookFish(frozenItem, 0) === true
+          && mf.canHookFish(frozenItem, 1) === false,
+          JSON.stringify({ frozeItem, by: mf.frozenBy(frozenItem) }));
+
+        // 8. Ink brush rolls the 青龍 1/20 king chance for its new tile.
+        resetLobby();
+        mf.game.players[0].character = 'dragon';
+        mf.game.hand = mf.handFrom(['m1']);
+        mf.game.itemPickerMode = 'ink';
+        withRandom([0], () => mf.chooseInkTile(0));
+        check('墨筆在青龍在座時可產生王牌', mf.game.hand[0]?.king === true,
+          JSON.stringify(mf.game.hand[0]));
+        resetLobby();
+        mf.game.players[0].character = 'bee';
+        mf.game.hand = mf.handFrom(['m1']);
+        mf.game.itemPickerMode = 'ink';
+        withRandom([0], () => mf.chooseInkTile(0));
+        check('沒有青龍時墨筆不會產生王牌', !mf.game.hand[0]?.king,
+          JSON.stringify(mf.game.hand[0]));
+
+        // 9. A packed HUD must grow instead of clipping the 聽牌 hint.
+        resetLobby();
+        mf.game.flowers = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'];
+        mf.game.flowerKings = mf.game.flowers.map(() => false);
+        mf.game.melds = ['m1', 'm2', 'm3', 'm4'].map((tile, index) => ({
+          tile, type: 'kong', tiles: [tile, tile, tile, tile], open: true,
+          sourceKey: `hud-kong-${index}`,
+        }));
+        mf.game.abilityState[0].itemKnot = true;
+        mf.game.abilityState[0].itemJade = true;
+        mf.game.hand = mf.handFrom([
+          'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9',
+          'p1', 'p1', 'p2', 'p2', 'p3',
+        ]);
+        mf.game.selectedDiscard = 13;
+        mf.game.state = mf.S.AWAIT_DISCARD;
+        mf.analyzeDiscards();
+        mf.updateHUD();
+        const hudRect = doc.getElementById('hud').getBoundingClientRect();
+        const targetNode = doc.getElementById('target');
+        const targetRect = targetNode.getBoundingClientRect();
+        const hudStyle = win.getComputedStyle(doc.getElementById('hud'));
+        check('HUD 全滿時聽牌提示不被裁切',
+          hudStyle.overflow !== 'hidden' && targetNode.textContent.trim().length > 0
+          && targetRect.height > 0 && targetRect.bottom <= hudRect.bottom + 1
+          && targetNode.scrollHeight <= targetNode.clientHeight + 1,
+          JSON.stringify({
+            overflow: hudStyle.overflow,
+            targetBottom: targetRect.bottom,
+            hudBottom: hudRect.bottom,
+            text: targetNode.textContent.slice(0, 80),
+          }));
+
+        // 10. Pickers.
         resetLobby();
         mf.game.hand = mf.handFrom(['m1', 'm2', 'p3', 's4', 'E']);
         mf.updateHUD();
@@ -162,7 +241,7 @@
           converted !== 'm1' && !mf.ITEM_DEFS[converted] && !['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'].includes(converted),
           converted);
 
-        // 7. Win-screen effect rows and flag consumption.
+        // 11. Win-screen effect rows and flag consumption.
         resetLobby();
         const flags = { knot: [true, false, false, false], jade: [false, true, false, false] };
         mf.recordRoundResult({

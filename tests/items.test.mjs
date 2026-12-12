@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_SPAWN_CHANCE, FLOWER_SPAWN_CHANCE,
   ITEM_EARN_PCT, ITEM_REDUCE_PCT, randomItemId, randomGoldPercent,
-  randomNonFlowerTile, laiSeeTransfer, pocketLoss,
+  randomNonFlowerTile, laiSeeGain, pocketLoss,
 } from '../js/items.js';
 import { applyAbilityMoney } from '../js/abilities.js';
 import { FLOWER_IDS } from '../js/tiles.js';
@@ -64,21 +64,22 @@ test('rollItemDrop uses the half-flower boundary (0.025 / 0.03 with rng 0..1)', 
   assert.ok(chance > 0.027 && chance < 0.028);
 });
 
-test('laiSeeTransfer moves 1..10 percent of the lobby purse between seats', () => {
+test('laiSeeGain credits only the picker and leaves other balances untouched', () => {
   const before = [100, 100, 100, 100];
-  const result = laiSeeTransfer({ money: before, seat: 0, pct: 10, activeSeats: [0, 1, 2, 3] });
+  const result = laiSeeGain({ money: before, seat: 0, pct: 10, activeSeats: [0, 1, 2, 3] });
   assert.equal(result.amount, 40);
   assert.equal(result.money[0], 140);
-  assert.equal(result.money[1] + result.money[2] + result.money[3], 260);
-  assert.equal(result.money.reduce((sum, value) => sum + value, 0), 400);
-  const small = laiSeeTransfer({ money: before, seat: 2, pct: 3, activeSeats: [0, 1, 2, 3] });
+  assert.deepEqual(result.money.slice(1), [100, 100, 100]);
+  assert.equal(result.money.reduce((sum, value) => sum + value, 0), 440);
+  const small = laiSeeGain({ money: before, seat: 2, pct: 3, activeSeats: [0, 1, 2, 3] });
   assert.equal(small.amount, 12);
   assert.equal(small.money[2], 112);
-  assert.equal(small.money.reduce((sum, value) => sum + value, 0), 400);
+  assert.deepEqual(small.money.filter((_, seat) => seat !== 2), [100, 100, 100]);
+  assert.equal(small.money.reduce((sum, value) => sum + value, 0), 412);
 });
 
-test('laiSeeTransfer never pushes a donor to zero', () => {
-  const result = laiSeeTransfer({ money: [1, 1, 1, 1], seat: 0, pct: 10, activeSeats: [0, 1, 2, 3] });
+test('laiSeeGain never deducts from another seat even when purses are tiny', () => {
+  const result = laiSeeGain({ money: [1, 1, 1, 1], seat: 0, pct: 10, activeSeats: [0, 1, 2, 3] });
   assert.equal(result.amount, 0);
   assert.deepEqual(result.money, [1, 1, 1, 1]);
 });

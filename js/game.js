@@ -6,24 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.205';
-import { createMusic } from './audio.js?v=1.4.205';
-import { createNet, randomPlayerId } from './net.js?v=1.4.205';
+} from './tiles.js?v=1.4.206';
+import { createMusic } from './audio.js?v=1.4.206';
+import { createNet, randomPlayerId } from './net.js?v=1.4.206';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.205';
+} from './rules.js?v=1.4.206';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.205';
+} from './abilities.js?v=1.4.206';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
-  laiSeeTransfer, pocketLoss,
-} from './items.js?v=1.4.205';
+  laiSeeGain, pocketLoss,
+} from './items.js?v=1.4.206';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -403,7 +403,7 @@ let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
 let itemImages = {};
-const ITEM_ASSET_VERSION = '1.4.205';
+const ITEM_ASSET_VERSION = '1.4.206';
 
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
@@ -4312,7 +4312,7 @@ function frozenBy(fish) {
   return (fish?.frozenUntil ?? 0) > nowSec() ? (fish.frozenBy ?? null) : null;
 }
 
-/** 被冰凍的牌只有「冰凍它的那位企鵝」能鉤；另一位企鵝也必須收竿。 */
+/** 被冰凍的海底物件（牌或道具）只有「冰凍它的那位企鵝」能鉤；另一位企鵝也必須收竿。 */
 function canHookFish(fish, seat) {
   const by = frozenBy(fish);
   return by === null || by === seat;
@@ -4500,8 +4500,8 @@ function resolveAbility({ seat, id, target = null, actionId = null }) {
     const until = nowSec() + 5;
     for (const other of opponents) game.inkUntil[other] = until;
   } else if (canonical === 'penguin') {
-    // Freeze one tile in place; the caster (or AI host) picks it when no id
-    // arrives. Every device derives the same deadline from the notice.
+    // Freeze one sea object (tile or item) in place; the caster (or AI host)
+    // picks it when no id arrives. Every device derives the same deadline.
     const fish = game.fish.find((item) => item.id === target)
       ?? game.fish[Math.floor(Math.random() * game.fish.length)];
     if (fish) {
@@ -4703,7 +4703,7 @@ function applyItemPickup({ seat, itemId, actionId = null }) {
     state[field] = true;
   } else if (itemId === 'lai-see') {
     const pct = randomGoldPercent();
-    const result = laiSeeTransfer({
+    const result = laiSeeGain({
       money: game.match?.money ?? [0, 0, 0, 0],
       seat, pct, activeSeats: activeSeatIndices(),
     });
@@ -4741,11 +4741,10 @@ function applyItemPickup({ seat, itemId, actionId = null }) {
       const index = candidates.length
         ? candidates[Math.floor(Math.random() * candidates.length)] : 0;
       if (state.hand[index]) {
-        const previous = state.hand[index].id;
-        const next = randomNonFlowerTile();
-        state.hand[index].id = next;
+        const { previous, next, king } = convertInkTile(state.hand[index]);
         notice.fromTile = previous;
         notice.toTile = next;
+        notice.toKing = king;
       }
     } else if (seat === game.seat) {
       game.pendingItemPick = 'ink';
@@ -4821,17 +4820,27 @@ function chooseCompassWind(wind) {
   showToast(`羅盤選了${tileName(wind)}風，請打出這張牌。`);
 }
 
+/** 1.4.206: 墨筆 produces a fresh ordinary tile, with the same 1/20 青龍
+ *  chance as every other newly created tile. One roll, shared by human and AI. */
+function convertInkTile(tile) {
+  const previous = tile.id;
+  const next = randomNonFlowerTile();
+  const king = rollKingTile();
+  tile.id = next;
+  if (king) tile.king = true;
+  else delete tile.king;
+  return { previous, next, king };
+}
+
 function chooseInkTile(index) {
   if (game.itemPickerMode !== 'ink') return;
   closeItemPicker();
   const tile = game.hand[index];
   if (!tile) return;
-  const previous = tile.id;
-  const next = randomNonFlowerTile();
-  tile.id = next;
+  const { previous, next, king } = convertInkTile(tile);
   game.lastDraw = null;
   updateHUD();
-  showToast(`墨筆把${tileName(previous)}變成${tileName(next)}。`);
+  showToast(`墨筆把${tileName(previous)}變成${tileName(next)}${king ? '（王牌）' : ''}。`);
 }
 
 function broadcastOrSend(msg) {
@@ -6993,7 +7002,21 @@ function renderMeldsPanel() {
       row.appendChild(set);
     }
 
-    if (!flowers.length && !melds.length) {
+    // 1.4.206: 中國結／玉珮 are public once held, so each opponent's 副露 row
+    // carries them next to their flowers and melds.
+    const heldItems = heldItemIdsForSeat(seat);
+    if (heldItems.length) {
+      const label = document.createElement('span');
+      label.className = 'flowers-label';
+      label.textContent = '道具';
+      row.appendChild(label);
+      const set = document.createElement('span');
+      set.className = 'meld-row-held';
+      for (const id of heldItems) set.appendChild(createHeldItemChip(id, 'meld-held-item'));
+      row.appendChild(set);
+    }
+
+    if (!flowers.length && !melds.length && !heldItems.length) {
       const empty = document.createElement('span');
       empty.className = 'meld-row-empty';
       empty.textContent = '—';
@@ -8176,7 +8199,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.205`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.206`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8723,30 +8746,39 @@ function renderFlowers() {
   });
 }
 
-/** 1.4.203: show the two holdable items so players can see what will fire. */
+/** 1.4.206: the two holdable items a seat can carry into the next settlement. */
+function heldItemIdsForSeat(seat) {
+  const state = abilityStateFor(seat);
+  return ITEM_IDS.filter((id) => (id === 'knot'
+    ? state.itemKnot
+    : (id === 'jade' ? state.itemJade : false)));
+}
+
+function createHeldItemChip(id, extraClass = '') {
+  const chip = document.createElement('span');
+  chip.className = `held-item${extraClass ? ` ${extraClass}` : ''}`;
+  chip.title = ITEM_DEFS[id].desc;
+  const heldImage = itemImages[id];
+  if (heldImage && heldImage.complete && heldImage.naturalWidth) {
+    const img = document.createElement('img');
+    img.className = 'held-item-img';
+    img.alt = ITEM_DEFS[id].name;
+    img.src = heldImage.src;
+    chip.appendChild(img);
+    chip.appendChild(document.createTextNode(ITEM_DEFS[id].name));
+  } else {
+    chip.textContent = `${ITEM_DEFS[id].glyph}${ITEM_DEFS[id].name}`;
+  }
+  return chip;
+}
+
+/** 1.4.203: show the local player's two holdable items. */
 function renderItemsHeld() {
   if (!ui.itemsHeld) return;
   ui.itemsHeld.innerHTML = '';
-  const state = abilityStateFor(game.seat);
-  const held = ITEM_IDS.filter((id) => (id === 'knot' ? state.itemKnot : (id === 'jade' ? state.itemJade : false)));
+  const held = heldItemIdsForSeat(game.seat);
   ui.itemsHeld.hidden = held.length === 0;
-  for (const id of held) {
-    const chip = document.createElement('span');
-    chip.className = 'held-item';
-    chip.title = ITEM_DEFS[id].desc;
-    const heldImage = itemImages[id];
-    if (heldImage && heldImage.complete && heldImage.naturalWidth) {
-      const img = document.createElement('img');
-      img.className = 'held-item-img';
-      img.alt = ITEM_DEFS[id].name;
-      img.src = heldImage.src;
-      chip.appendChild(img);
-      chip.appendChild(document.createTextNode(ITEM_DEFS[id].name));
-    } else {
-      chip.textContent = `${ITEM_DEFS[id].glyph}${ITEM_DEFS[id].name}`;
-    }
-    ui.itemsHeld.appendChild(chip);
-  }
+  for (const id of held) ui.itemsHeld.appendChild(createHeldItemChip(id));
 }
 
 function updateTimer() {
@@ -9639,8 +9671,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.205'),
-    load('assets/icons/fishing-rod.png?v=1.4.205'),
+    load('assets/icons/cat-on-boat.png?v=1.4.206'),
+    load('assets/icons/fishing-rod.png?v=1.4.206'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9687,13 +9719,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.205';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.206';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.205';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.206';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9780,7 +9812,7 @@ if (new URLSearchParams(location.search).has('test')) {
     FREEZE_SECONDS, drawFrozenOverlay, requestAbility, resolveAbility, updateFish,
     // 1.4.203: sea item plumbing for browser regressions.
     ITEM_DEFS, ITEM_IDS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE, FLOWER_SPAWN_CHANCE,
-    randomItemId, randomGoldPercent, randomNonFlowerTile, laiSeeTransfer, pocketLoss,
+    randomItemId, randomGoldPercent, randomNonFlowerTile, laiSeeGain, pocketLoss,
     applyItemPickup, applyItemNotice, itemFlagsSnapshot, showItemToast,
     openItemPicker, closeItemPicker, chooseCompassWind, chooseInkTile,
   };

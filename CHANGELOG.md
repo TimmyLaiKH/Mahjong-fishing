@@ -1,3 +1,12 @@
+## 1.4.206
+
+- 中國結／玉珮現在會顯示喺每位對手嘅「各家(副露)」列，連同花牌、副露一齊見到；自己嘅持有道具仍然喺 HUD 嘅 `#itemsHeld` 顯示。
+- 企鵝技能確認可以冰凍道具：`resolveAbility()`、`canHookFish()`、`applyAbilityResult()` 同冰殼繪圖都係以海底物件為單位，道具魚一樣可以被選中、冰凍，其他座位亦會被擋住。
+- 墨筆新增青龍王牌機會：`convertInkTile()` 會為新牌擲現有 1/20 王牌機率，青龍在座時新牌可帶 `king` 旗標；人類同 AI 路徑共用，無青龍時不會產生王牌。
+- 修正 HUD 溢出：`#hud` 改為隨內容增高（`height: auto`、`max-height: none`、`overflow: visible`），`#target` 唔再被固定高度裁切；聽牌提示喺花牌、副露、手牌全滿時仍然完整顯示。
+- 利是改為只增加拾取者資金：`laiSeeGain()` 以全場資金計 1～10% 由屋主注入，其他座位嘅餘額完全不變；移除舊有 `laiSeeTransfer()` 的按比例扣款邏輯。
+- 驗證：`items` 11/0、`abilities` 20/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 14/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 28/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。
+
 ## 1.4.205
 
 - 修復 1.4.204 的釣道具 freezes：`applyItemPickup()` 曾被誤貼上 `drawItemToken()` 的 PNG 繪圖程式碼，在道具圖片已載入時呼叫未定義的 `context`，拋出 `ReferenceError`。因為它位於 `gameLoop() → checkCatch() → handleCatchRequest()` 路徑且 game loop 沒有 try/catch，例外會令最後的 `requestAnimationFrame(gameLoop)` 不執行，畫面與鉤子因而凍結。

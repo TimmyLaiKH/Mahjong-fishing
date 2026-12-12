@@ -49,11 +49,14 @@ html, body {
   display: grid;
   align-content: space-between;
   gap: clamp(3px, 0.5vh, 6px);
-  height: var(--hud-height);
+  /* 1.4.206: grow with the content instead of clipping the last row. A full
+     flower/meld/hand HUD used to cut the 聽牌 hint off under a fixed height. */
+  height: auto;
   min-height: var(--hud-height);
-  max-height: var(--hud-height);
+  max-height: none;
   padding: var(--hud-pad);
-  overflow: hidden;
+  padding-bottom: max(var(--hud-pad), 8px);
+  overflow: visible;
   border-radius: 0 0 14px 14px;
 }
 
@@ -504,6 +507,9 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
   justify-content: center;
   justify-content: safe center;
   align-items: center;
+  /* Keep the waiting hint on its own full row even when the HUD is packed. */
+  flex: 0 0 auto;
+  overflow-wrap: anywhere;
 }
 .target .tile-img img { height: calc(var(--tile-h) * 0.52); }
 .target .tile-img.fallback { font-size: calc(var(--tile-h) * 0.52); }
@@ -1106,6 +1112,9 @@ body { background-color: #fffaf0; background-image: repeating-linear-gradient(90
   background: rgba(255, 248, 232, 0.94); color: #7a1f1f;
   border: 1px solid #f3d7a1; font-size: 11px; font-weight: 700;
 }
+.meld-row-held { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.meld-row .held-item { padding: 0 4px; font-size: 10px; }
+.meld-row .held-item-img { height: 16px; width: 16px; }
 #itemPicker { z-index: 81; }
 .item-picker-card { width: min(92vw, 360px); padding: 12px 14px; }
 .item-picker-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
