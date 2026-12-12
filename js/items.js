@@ -12,34 +12,35 @@ export const ITEM_IDS = Object.freeze([
   'knot', 'jade', 'lai-see', 'pocket', 'compass', 'ink',
 ]);
 
+// 1.4.204 item artwork lives in assets/items/; glyph/colour remain as fallback if an image fails to load.
 export const ITEM_DEFS = Object.freeze({
   knot: {
-    id: 'knot', name: '中國結', glyph: '結', colour: '#d9443f',
+    id: 'knot', name: '中國結', glyph: '結', colour: '#d9443f', image: 'assets/items/chinese-knot.png',
     desc: '本場下一次胡牌收益 +10%（只可持有 1 個）',
     descShort: '中國結 +10%',
   },
   jade: {
-    id: 'jade', name: '玉珮', glyph: '玉', colour: '#42b8a4',
+    id: 'jade', name: '玉珮', glyph: '玉', colour: '#42b8a4', image: 'assets/items/jade.png',
     desc: '本場下一次輸錢 -10%（只可持有 1 個）',
     descShort: '玉珮 -10%',
   },
   'lai-see': {
-    id: 'lai-see', name: '利是', glyph: '利', colour: '#e0342c',
+    id: 'lai-see', name: '利是', glyph: '利', colour: '#e0342c', image: 'assets/items/lai-see.png',
     desc: '即時獲得全場資金 1～10%',
     descShort: '利是 +1～10%',
   },
   pocket: {
-    id: 'pocket', name: '破洞錢包', glyph: '窿', colour: '#6d5a9c',
+    id: 'pocket', name: '破洞錢包', glyph: '窿', colour: '#6d5a9c', image: 'assets/items/hole-pocket.png',
     desc: '即時失去自己資金 1～10%（最少 $1，可破產）',
     descShort: '破洞錢包 -1～10%',
   },
   compass: {
-    id: 'compass', name: '羅盤', glyph: '風', colour: '#c98b2d',
+    id: 'compass', name: '羅盤', glyph: '風', colour: '#c98b2d', image: 'assets/items/compass.png',
     desc: '選擇一張風牌，當作本次釣到的牌',
     descShort: '羅盤・選風牌',
   },
   ink: {
-    id: 'ink', name: '墨筆', glyph: '墨', colour: '#354d8c',
+    id: 'ink', name: '墨筆', glyph: '墨', colour: '#354d8c', image: 'assets/items/ink-brush.png',
     desc: '選擇一張手牌，變成隨機非花牌',
     descShort: '墨筆・換牌',
   },
