@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>派彩順序回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-payout-order-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      const realRandom = win.Math.random;
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? `：${extra}` : ''}`);
+      };
+      const inOrder = (text, ...parts) => {
+        let at = -1;
+        for (const part of parts) {
+          const next = text.indexOf(part, at + 1);
+          if (next < 0) return false;
+          at = next;
+        }
+        return true;
+      };
+      const freshTable = (characters) => {
+        mf.game.seat = 0;
+        mf.game.mode = 'solo';
+        mf.game.players = characters.map((character, seat) => ({
+          seat, name: ['幼羚', '允行', '一心', '念慈'][seat],
+          isBot: seat !== 0, isEmpty: false, character,
+        }));
+        mf.game.match = {
+          active: true, startingMoney: 100, money: [100, 100, 100, 100],
+          winds: 1, base: 1, minFan: 0, fanCapTen: true, customPatterns: false,
+          dealerSeat: 0, repeatCount: 0, handNumber: 0, history: [], lastPayout: null,
+          over: false, winner: null, startingGoldApplied: true,
+        };
+        mf.game.abilityState = {};
+        for (let i = 0; i < 4; i += 1) {
+          mf.game.abilityState[i] = {
+            cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false,
+            itemKnot: false, itemJade: false,
+          };
+        }
+        mf.game.winStreak = [0, 0, 0, 0];
+        mf.game.state = mf.S.AWAIT_CAST;
+      };
+      const boardText = (log) => {
+        const board = doc.createElement('div');
+        doc.body.appendChild(board);
+        mf.renderStandings(board, log);
+        const text = board.textContent;
+        board.remove();
+        return text;
+      };
+
+      try {
+        win.Math.random = () => 0.5; // 招財貓 +30%，玄武 -30%
+        const expectedOrder = ['招財貓', '中國結', '玄武', '玉珮'];
+
+        // 1. 出銃：贏家招財貓＋中國結，輸家玄武＋玉珮。
+        freshTable(['cat-boat', 'turtle', 'dragon', 'dragon']);
+        mf.game.abilityState[0].itemKnot = true;
+        mf.game.abilityState[1].itemJade = true;
+        let log = mf.recordRoundResult({
+          winner: 0, discarder: 1, result: { totalFan: 4 }, selfDraw: false,
+        });
+        check('出銃：順序金額為贏 +14／輸 -14',
+          mf.game.match.money[0] === 114 && mf.game.match.money[1] === 86,
+          mf.game.match.money.join(','));
+        let summary = mf.payoutSummary(log);
+        check('出銃：摘要依招財貓→中國結→玄武→玉珮排列',
+          inOrder(summary, ...expectedOrder), summary);
+        check('出銃：玄武 $7 與玉珮 $2 的少輸金額正確',
+          summary.includes('玄武輸錢減免 30%，少輸 $7／對手少收 $7')
+          && summary.includes('玉珮輸錢減免 10%，少輸 $2／對手少收 $2'), summary);
+        const winBoard = boardText(log);
+        check('出銃：計分板贏家先招財貓後中國結',
+          inOrder(winBoard, '+$14', '招財貓 +30%', '中國結 +10%'), winBoard);
+        const loseBoard = boardText(log);
+        check('出銃：計分板輸家先玄武後玉珮',
+          inOrder(loseBoard, '-$14', '玄武 -30%', '玉珮 -10%'), loseBoard);
+        check('出銃：道具用後即清',
+          mf.game.abilityState[0].itemKnot === false && mf.game.abilityState[1].itemJade === false);
+
+        // 2. 自摸：三位輸家，玄武在其中一位、玉珮在另一位。
+        freshTable(['cat-boat', 'turtle', 'dragon', 'dragon']);
+        mf.game.abilityState[0].itemKnot = true;
+        mf.game.abilityState[2].itemJade = true;
+        log = mf.recordRoundResult({
+          winner: 0, result: { totalFan: 4 }, selfDraw: true,
+        });
+        check('自摸：順序金額為 129／92／90／89',
+          mf.game.match.money.join(',') === '129,92,90,89', mf.game.match.money.join(','));
+        summary = mf.payoutSummary(log);
+        check('自摸：摘要同样依招財貓→中國結→玄武→玉珮排列',
+          inOrder(summary, ...expectedOrder), summary);
+        check('自摸：玄武 $4 與玉珮 $1 的少收金額正確',
+          summary.includes('玄武輸錢減免 30%，少輸 $4／對手少收 $4')
+          && summary.includes('玉珮輸錢減免 10%，少輸 $1／對手少收 $1'), summary);
+        check('自摸：計分板贏家先招財貓後中國結',
+          inOrder(boardText(log), '+$29', '招財貓 +30%', '中國結 +10%'), boardText(log));
+      } catch (error) {
+        errors.push(String(error));
+      } finally {
+        win.Math.random = realRandom;
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>

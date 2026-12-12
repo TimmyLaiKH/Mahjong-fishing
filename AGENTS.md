@@ -20,7 +20,8 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - **Never hand the user a localhost URL (2026-12-06).** They cannot open a local server from their machine. Running the game for inspection is the agent's job (headless Chrome against files served from WSL); what the user gets is the live link `https://timmylaikh.github.io/Mahjong-fishing/?v=<version>`.
 - **Always update both `AGENTS.md` and `HANDOFF.md` in the same commit (2026-12-07).** The user may switch to another agent at any moment, so both files must always match the pushed code: `AGENTS.md` carries the durable rules/invariants, and `HANDOFF.md` states the current version, what just changed, verification results and anything still pending. A change is not finished until both files are updated and pushed. The separate rule above already requires **all chat replies in Traditional Chinese** — keep that in every progress message and final answer.
 - Source of truth: **make every change inside WSL at `/home/timmy/Mahjong-fishing`**. The WSL checkout is the newest version of the game; do not edit Windows copies or other directories. Use `wsl.exe -e bash -lc 'cd /home/timmy/Mahjong-fishing && ...'` for edits. Windows Chrome may only be used to run browser tests against files served from WSL.
-- Current version: **1.4.208**, pushed to `main` and verified on live Pages; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.209**, pushed to `main` and verified on live Pages; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- 1.4.209 派彩順序：每局必須按「贏家的招財貓／朱雀 → 贏家的中國結 → 每位輸家的玄武 → 同一位輸家的玉珮」計算及顯示。`applyAbilityMoney()` 把玄武與玉珮合併成單一 payer 迴圈，所以自摸三位輸家各自依玄武→玉珮處理；`payoutSummary()` 的減少支付行與 `abilityPercentNote()` 的百分比都要照同一順序（贏家先招財貓後中國結，輸家先玄武後玉珮）。百分比仍逐筆四捨五入，零和不變。
 - 1.4.208 自訂牌型與百搭牌：七對子是 `自訂牌型`，房主關閉自訂牌型時必須完全不能胡；`isSpecialHand()` 只在 `context.customPatterns !== false` 時接受 `isSevenPairs()`，十三么／九子連環／四槓子不受影響，不帶 context 的評估仍預設可用（rules 64 項基線）。麻雀的 `WILD` 百搭牌在胡牌畫面必須保持百搭牌本身：`evaluateWithWildcard()`／`claimWinResultFor()` 另存含 WILD 的 `displayConcealed`，`handEndTiles()` 優先渲染它，`compactWinResult()` 帶到聯機；番數仍用替代後的牌計算。
 - 1.4.207 Cat rule: a win streak **replaces** the base 招財貓 earnings bonus instead of stacking with it. `applyAbilityMoney()` computes `streakActive` and picks `catStreakPct` (2nd+ consecutive win, +20–100%) or `earnPct` (first win, +10–50%), never both; `catExtra` and `catStreakExtra` are mutually exclusive so `payoutSummary()` prints exactly one Cat line even for old logs that carry both fields, and `abilityPercentNote()` likewise shows a single percentage. When several buffs stack, only the first extra-payment line says `對手多付`; every later one says `對手再多付` (tracked by `extraPaymentLines`). 玩法說明 has a fifth `道具效果` tab (`#helpTabItems` + `renderHelpItems()`) listing all six item icons, short badges and full effects with the same card layout as `角色技能`.
 - 1.4.206: held 中國結／玉珮 are public in each opponent's `#meldRows` row and local `#itemsHeld`; penguin freeze applies to item fish too; 墨筆 uses `convertInkTile()` to roll the existing 1/20 青龍 king chance; `#hud` grows with content so `#target` is never clipped; 利是 uses `laiSeeGain()` and only increases the picker's balance (no donor deductions).
@@ -74,7 +75,9 @@ node tests/items.test.mjs        # must print 11 通過，0 失敗
 node tests/rules.test.mjs        # must print 64 通過，0 失敗
 node tests/payout.test.mjs       # must print 14 通過，0 失敗
 node tests/net.test.mjs          # must print 2 通過，0 失敗
-node tests/hkma-ui.test.mjs      # must print 14 通過，0 失敗
+node tests/hkma-ui.test.mjs      # must print 15 通過，0 失敗
+node tests/custom-patterns.test.mjs  # must print 12 通過，0 失敗
+node tests/payout-order.test.mjs # must print 3 通過，0 失敗
 git diff --check
 ```
 
@@ -124,6 +127,10 @@ or tile drawing helpers change so players do not keep stale sounds, scoring or t
 | `tests/browser-ai-discard.test.html` | Browser regression page: loads the real game with `?test=1`, forces an AI discard via `aiTick()`, and fails on any exception or missing river tile. |
 | `tests/browser-item-drop.test.html` | Browser regression page (1.4.207, 30 checks): item spawn shape, no-throw catch path, pickup toasts, one-at-a-time holds, picker-only 利是 gain, 破洞錢包 bankruptcy, sea snapshot metadata, per-seat 副露 held items, penguin item freeze, 墨筆 青龍 roll, packed-HUD target visibility, stacked `對手再多付` wording, the six-card `道具效果` help tab, both selectors and settlement rows. |
 | `tests/browser-scoring-fixes.test.html` | Browser regression page (1.4.202, 27 checks): Cat win/streak payer extra, Turtle winner reduction, Phoenix ×2 payer double, Bee/Panda 牌型 rows, Monkey bankruptcy/non-bankruptcy, duplicate 正花, no-`已夠番` hint and rolled percentages through the real settlement/HUD paths. |
+| `tests/custom-patterns.test.mjs` | 12 pure tests: approved custom patterns and their fan values, toggle behaviour, validated examples, and 七對子／十三么／九子連環 under `customPatterns: false`. |
+| `tests/browser-wildcard-display.test.html` | Browser regression page (1.4.208, 10 checks): custom-pattern toggle, WILD win, `displayConcealed` in the result and compact notice, win screen and overlay showing wildcard.png. |
+| `tests/payout-order.test.mjs` | 3 pure tests: Cat → 中國結 → 玄武 → 玉珮 amounts on an 出銃 and a 自摸, plus zero-sum conservation. |
+| `tests/browser-payout-order.test.html` | Browser regression page (1.4.209, 10 checks): summary and 計分 board order for 出銃／自摸 with Cat + knot winner versus Turtle + jade loser, and the exact saved amounts. |
 | `README.md`, `CHANGELOG.md`, `CREDITS.md`, `AGENTS.md` | Player docs, change history, asset licences, agent instructions. |
 
 ## Core game invariants

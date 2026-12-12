@@ -6,24 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.208';
-import { createMusic } from './audio.js?v=1.4.208';
-import { createNet, randomPlayerId } from './net.js?v=1.4.208';
+} from './tiles.js?v=1.4.209';
+import { createMusic } from './audio.js?v=1.4.209';
+import { createNet, randomPlayerId } from './net.js?v=1.4.209';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.208';
+} from './rules.js?v=1.4.209';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.208';
+} from './abilities.js?v=1.4.209';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.208';
+} from './items.js?v=1.4.209';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -3501,16 +3501,18 @@ function payoutSummary(log = game.match?.lastPayout) {
   if (winner !== null && winner !== undefined && itemKnotExtra > 0) {
     lines.push(`中國結下次胡牌 +${Math.round(ITEM_EARN_PCT * 100)}%，${payerWord()} ${moneyText(itemKnotExtra)}`);
   }
-  const itemSaved = Number(transfers.itemSaved) || 0;
-  if (itemSaved > 0) {
-    lines.push(`玉珮輸錢減免 ${Math.round(ITEM_REDUCE_PCT * 100)}%，少輸 ${moneyText(itemSaved)}／對手少收 ${moneyText(itemSaved)}`);
-  }
+  // Contractual order: 招財貓／朱雀 → 中國結 → 玄武 → 玉珮. The loser's 玄武
+  // is applied (and reported) before that same loser's 玉珮, on 自摸 as on 出銃.
   for (const change of abilities?.changes ?? []) {
     if (change.character !== 'turtle' || change.delta >= 0 || losePct <= 0) continue;
     const saved = Number(transfers.turtleSavedBySeat?.[change.seat]) || 0;
     if (saved > 0) {
       lines.push(`玄武輸錢減免 ${Math.round(losePct * 100)}%，少輸 ${moneyText(saved)}／對手少收 ${moneyText(saved)}`);
     }
+  }
+  const itemSaved = Number(transfers.itemSaved) || 0;
+  if (itemSaved > 0) {
+    lines.push(`玉珮輸錢減免 ${Math.round(ITEM_REDUCE_PCT * 100)}%，少輸 ${moneyText(itemSaved)}／對手少收 ${moneyText(itemSaved)}`);
   }
   // Money and round information are rendered separately by the end overlay's
   // 計分 board and its `X風第 X 局・X 圈` heading.
@@ -8158,11 +8160,8 @@ function abilityPercentNote(log, seat, delta) {
   const character = change?.character ?? abilities[seat]?.character;
   const transfers = abilities.moneyTransfers ?? {};
   const parts = [];
-  // Sea items are shown even when the seat has no money passive at all.
-  if (delta > 0 && abilities.itemFlags?.knot?.[seat]
-    && Number(transfers.itemEarnBySeat?.[seat]) > 0) {
-    parts.push(`中國結 +${Math.round(ITEM_EARN_PCT * 100)}%`);
-  }
+  // Contractual display order: Cat/Phoenix, 中國結, 玄武, 玉珮 — the same
+  // sequence the settlement engine applies.
   if (character === 'cat-boat' && delta > 0) {
     const streak = Number(abilities.catStreakPct);
     const streakActive = (abilities.winStreak?.[seat] ?? 0) >= 2
@@ -8179,6 +8178,11 @@ function abilityPercentNote(log, seat, delta) {
   if (character === 'phoenix' && delta > 0
     && (Number(transfers.phoenixDoubleExtra) || 0) > 0) {
     parts.push('朱雀 ×2');
+  }
+  // Sea items are shown even when the seat has no money passive at all.
+  if (delta > 0 && abilities.itemFlags?.knot?.[seat]
+    && Number(transfers.itemEarnBySeat?.[seat]) > 0) {
+    parts.push(`中國結 +${Math.round(ITEM_EARN_PCT * 100)}%`);
   }
   if (character === 'turtle' && delta < 0) {
     const lose = Number(abilities.losePct);
@@ -8221,7 +8225,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.208`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.209`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9724,8 +9728,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.208'),
-    load('assets/icons/fishing-rod.png?v=1.4.208'),
+    load('assets/icons/cat-on-boat.png?v=1.4.209'),
+    load('assets/icons/fishing-rod.png?v=1.4.209'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9772,13 +9776,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.208';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.209';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.208';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.209';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

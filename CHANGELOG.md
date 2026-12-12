@@ -1,3 +1,10 @@
+## 1.4.209
+
+- 派彩順序統一為「贏家的招財貓／朱雀 → 贏家的中國結 → 每位輸家的玄武 → 同一位輸家的玉珮」。`applyAbilityMoney()` 原本已經係玄武先於玉珮，但用兩個獨立迴圈處理所有輸家；現在合併成單一 payer 迴圈，自摸三位輸家各自依玄武→玉珮次序計算，與出銃一致。
+- `payoutSummary()` 同 `abilityPercentNote()` 嘅顯示次序跟返計算次序：原先把「玉珮輸錢減免」印喺「玄武輸錢減免」之前、計分板把「中國結」放在「招財貓」之前；現在改為招財貓／朱雀 → 中國結 → 玄武 → 玉珮。百分比同金額唔變，仍然逐筆四捨五入、零和。
+- 新增回歸：`tests/payout-order.test.mjs`（3 項，pure engine 的出銃／自摸順序與金額）同 `tests/browser-payout-order.test.html`（10 項，真實結算／摘要／計分板的順序與金額）。
+- 驗證：`abilities` 20/0、`items` 11/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 15/0、`custom-patterns` 12/0、`payout-order` 3/0；瀏覽器 `browser-payout-order` 10/0、`browser-item-drop` 30/0、`browser-scoring-fixes` 27/0；`git diff --check` 無輸出。所有版本 pin 升至 1.4.209。
+
 ## 1.4.208
 
 - 修正自訂牌型關閉時仍可用七對子胡牌：`isSpecialHand()` 新增 `context.customPatterns` 判斷，七對子只有在自訂牌型開啟時才是合法胡牌牌型。關閉時七對子手牌不再被 `evaluateHand()`／`isValidWinningHand()` 當作胡牌（不會再出現「雞糊＋門前清＋自摸＋無花」的假胡）。十三么、九子連環同四槓子屬官方牌型，不受影響；不帶 context 的評估（rules 64 項基線）維持七對子預設可用。

@@ -86,7 +86,9 @@ function distributeInteger(amount, weights) {
  * base `earnPct` bonus; the two never stack. The sea-item flags
  * `itemEarn`/`itemReduce` work the same way as cat/turtle: 中國結 adds +10% to
  * that seat's next win, 玉珮 cuts 10% from that seat's next loss, and both are
- * consumed by `nextItemEarn`/`nextItemReduce`.
+ * consumed by `nextItemEarn`/`nextItemReduce`. The order is contractual:
+ * winner's Cat/Phoenix, winner's 中國結, then for every payer its 玄武 followed
+ * by its 玉珮 — the same sequence on a 自摸 as on an 出銃.
  */
 export function applyAbilityMoney({
   before, settledMoney, characters, revived, doublePending, catStreak, catStreakPct, earnPct, losePct,
@@ -179,50 +181,37 @@ export function applyAbilityMoney({
     }
   }
 
-  // Payer-side relief: a 玄武 pays less, so the winner receives less.
-  for (const seat of payers) {
-    if (characters?.[seat] !== 'turtle') continue;
-    const lose = Math.min(1, Math.max(0, losePct?.[seat] ?? 0));
-    if (lose <= 0) continue;
+  // Payer-side relief runs per loser in the contractual order: first the 玄武
+  // character, then that same loser's 玉珮. Keeping both steps in one loop makes
+  // a 自摸 follow the same 出銃 order for every one of the three payers.
+  const relieveLoss = (seat, pct, kind) => {
+    const rate = Math.min(1, Math.max(0, pct ?? 0));
+    if (rate <= 0) return;
     const currentLoss = -workDeltas[seat];
-    if (currentLoss <= 0) continue;
-    const targetLoss = Math.round(currentLoss * (1 - lose));
+    if (currentLoss <= 0) return;
+    const targetLoss = Math.round(currentLoss * (1 - rate));
     const saved = currentLoss - targetLoss;
-    if (saved <= 0 || !receivers.length) continue;
+    if (saved <= 0 || !receivers.length) return;
     const weights = receivers.map((receiver) => Math.max(0, workDeltas[receiver]));
-    if (weights.every((weight) => weight === 0)) continue;
+    if (weights.every((weight) => weight === 0)) return;
     const shares = distributeInteger(saved, weights);
     receivers.forEach((receiver, index) => {
       workDeltas[receiver] -= shares[index];
       winnerReductionBySeat[receiver] += shares[index];
     });
     workDeltas[seat] = -targetLoss;
-    turtleSavedBySeat[seat] += saved;
-    moneyTransfers.turtleSaved += saved;
+    if (kind === 'turtle') {
+      turtleSavedBySeat[seat] += saved;
+      moneyTransfers.turtleSaved += saved;
+    } else {
+      itemSavedBySeat[seat] += saved;
+      moneyTransfers.itemSaved += saved;
+    }
     moneyTransfers.winnerReduction += saved;
-  }
-
-  // 玉珮: -10% on this seat's next loss, taken back from the winner's gain.
+  };
   for (const seat of payers) {
-    if (!itemReduce?.[seat]) continue;
-    const reduce = Math.min(1, Math.max(0, itemReducePct?.[seat] ?? 0));
-    if (reduce <= 0) continue;
-    const currentLoss = -workDeltas[seat];
-    if (currentLoss <= 0) continue;
-    const targetLoss = Math.round(currentLoss * (1 - reduce));
-    const saved = currentLoss - targetLoss;
-    if (saved <= 0 || !receivers.length) continue;
-    const weights = receivers.map((receiver) => Math.max(0, workDeltas[receiver]));
-    if (weights.every((weight) => weight === 0)) continue;
-    const shares = distributeInteger(saved, weights);
-    receivers.forEach((receiver, index) => {
-      workDeltas[receiver] -= shares[index];
-      winnerReductionBySeat[receiver] += shares[index];
-    });
-    workDeltas[seat] = -targetLoss;
-    itemSavedBySeat[seat] += saved;
-    moneyTransfers.itemSaved += saved;
-    moneyTransfers.winnerReduction += saved;
+    if (characters?.[seat] === 'turtle') relieveLoss(seat, losePct?.[seat], 'turtle');
+    if (itemReduce?.[seat]) relieveLoss(seat, itemReducePct?.[seat], 'item');
   }
 
   for (const seat of seats) {
