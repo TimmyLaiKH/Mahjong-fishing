@@ -6,24 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.203';
-import { createMusic } from './audio.js?v=1.4.203';
-import { createNet, randomPlayerId } from './net.js?v=1.4.203';
+} from './tiles.js?v=1.4.204';
+import { createMusic } from './audio.js?v=1.4.204';
+import { createNet, randomPlayerId } from './net.js?v=1.4.204';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.203';
+} from './rules.js?v=1.4.204';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.203';
+} from './abilities.js?v=1.4.204';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeTransfer, pocketLoss,
-} from './items.js?v=1.4.203';
+} from './items.js?v=1.4.204';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -402,6 +402,8 @@ let catBoatImage = null;
 let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
+let itemImages = {};
+const ITEM_ASSET_VERSION = '1.4.204';
 
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
@@ -4686,6 +4688,24 @@ function applyItemNotice(msg) {
 function applyItemPickup({ seat, itemId, actionId = null }) {
   const def = ITEM_DEFS[itemId];
   if (!def) return;
+  const itemImage = itemImages[itemId];
+  if (itemImage && itemImage.complete && itemImage.naturalWidth) {
+    context.save();
+    context.globalAlpha = alpha;
+    context.translate(x, y);
+    if (rotation) context.rotate(rotation);
+    if (shadow) {
+      context.shadowColor = 'rgba(0,0,0,0.45)';
+      context.shadowBlur = 10;
+      context.shadowOffsetY = 5;
+    }
+    const scale = Math.min(width / itemImage.naturalWidth, height / itemImage.naturalHeight);
+    const drawWidth = itemImage.naturalWidth * scale;
+    const drawHeight = itemImage.naturalHeight * scale;
+    context.drawImage(itemImage, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    context.restore();
+    return;
+  }
   const state = abilityStateFor(seat);
   const notice = {
     t: 'item', seat, itemId,
@@ -7358,11 +7378,29 @@ function drawFrozenOverlay(f, rotation = 0) {
   ctx.restore();
 }
 
-/** 1.4.203: sea items are canvas tokens, not new image assets. The glyph and
+/** 1.4.204: sea items use the PNG artwork in assets/items/; the glyph token remains as fallback if an image fails to load. The glyph and
  *  name travel with the item id, so they look identical on every device. */
 function drawItemToken(context, itemId, x, y, width, height, { rotation = 0, alpha = 1, shadow = true } = {}) {
   const def = ITEM_DEFS[itemId];
   if (!def) return;
+  const itemImage = itemImages[itemId];
+  if (itemImage && itemImage.complete && itemImage.naturalWidth) {
+    context.save();
+    context.globalAlpha = alpha;
+    context.translate(x, y);
+    if (rotation) context.rotate(rotation);
+    if (shadow) {
+      context.shadowColor = 'rgba(0,0,0,0.45)';
+      context.shadowBlur = 10;
+      context.shadowOffsetY = 5;
+    }
+    const scale = Math.min(width / itemImage.naturalWidth, height / itemImage.naturalHeight);
+    const drawWidth = itemImage.naturalWidth * scale;
+    const drawHeight = itemImage.naturalHeight * scale;
+    context.drawImage(itemImage, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    context.restore();
+    return;
+  }
   context.save();
   context.globalAlpha = alpha;
   context.translate(x, y);
@@ -8153,7 +8191,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.203`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.204`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8711,7 +8749,17 @@ function renderItemsHeld() {
     const chip = document.createElement('span');
     chip.className = 'held-item';
     chip.title = ITEM_DEFS[id].desc;
-    chip.textContent = `${ITEM_DEFS[id].glyph} ${ITEM_DEFS[id].name}`;
+    const heldImage = itemImages[id];
+    if (heldImage && heldImage.complete && heldImage.naturalWidth) {
+      const img = document.createElement('img');
+      img.className = 'held-item-img';
+      img.alt = ITEM_DEFS[id].name;
+      img.src = heldImage.src;
+      chip.appendChild(img);
+      chip.appendChild(document.createTextNode(ITEM_DEFS[id].name));
+    } else {
+      chip.textContent = `${ITEM_DEFS[id].glyph}${ITEM_DEFS[id].name}`;
+    }
     ui.itemsHeld.appendChild(chip);
   }
 }
@@ -9606,14 +9654,25 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.203'),
-    load('assets/icons/fishing-rod.png?v=1.4.203'),
+    load('assets/icons/cat-on-boat.png?v=1.4.204'),
+    load('assets/icons/fishing-rod.png?v=1.4.204'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
   });
 }
 
+function loadItemImages() {
+  const load = (id) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = `${ITEM_DEFS[id].image}?v=${ITEM_ASSET_VERSION}`;
+  });
+  return Promise.all(ITEM_IDS.map(async (id) => {
+    itemImages[id] = await load(id);
+  }));
+}
 async function boot() {
   resetMatch(game.matchSetup);
   music.setVolume(game.settings.mainVolume);
@@ -9638,17 +9697,18 @@ async function boot() {
     loadKingImages([...TILE_IDS, ...FLOWER_IDS]),
     loadBackground(),
     loadBoatAssets(),
+      loadItemImages(),
     new Promise((resolve) => {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.203';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.204';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.203';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.204';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
