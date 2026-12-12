@@ -27,6 +27,13 @@ test('item drop chance is half the flower chance', () => {
   assert.ok(Math.abs(ITEM_SPAWN_CHANCE - 1 / 36) < 1e-12);
 });
 
+test('every item def has a PNG image path in assets/items/', () => {
+  for (const id of ITEM_IDS) {
+    assert.ok(ITEM_DEFS[id].image, id + ' missing image');
+    assert.ok(ITEM_DEFS[id].image.startsWith('assets/items/'), id + ' image path');
+    assert.ok(ITEM_DEFS[id].image.endsWith('.png'), id + ' image suffix');
+  }
+});
 test('six items are defined with all required behaviours', () => {
   assert.deepEqual([...ITEM_IDS], ['knot', 'jade', 'lai-see', 'pocket', 'compass', 'ink']);
   for (const id of ITEM_IDS) assert.ok(ITEM_DEFS[id]?.desc, `missing ${id}`);
