@@ -1,3 +1,8 @@
+## 1.4.204
+
+- Sea-item PNG artwork in assets/items/ is now used for sea tokens and HUD held chips, with glyph fallback if an image fails to load.
+- Version pins bumped to 1.4.204.
+
 ## 1.4.203 — 海底隨機道具系統
 
 - 新增六種海底道具，生成率約為花牌一半（1/36 對 1/18）；道具取代魚的牌種，不計花、不計王牌，也不會記憶翻面。
