@@ -6,24 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.204';
-import { createMusic } from './audio.js?v=1.4.204';
-import { createNet, randomPlayerId } from './net.js?v=1.4.204';
+} from './tiles.js?v=1.4.205';
+import { createMusic } from './audio.js?v=1.4.205';
+import { createNet, randomPlayerId } from './net.js?v=1.4.205';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.204';
+} from './rules.js?v=1.4.205';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.204';
+} from './abilities.js?v=1.4.205';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeTransfer, pocketLoss,
-} from './items.js?v=1.4.204';
+} from './items.js?v=1.4.205';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -403,7 +403,7 @@ let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
 let itemImages = {};
-const ITEM_ASSET_VERSION = '1.4.204';
+const ITEM_ASSET_VERSION = '1.4.205';
 
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
@@ -4688,24 +4688,9 @@ function applyItemNotice(msg) {
 function applyItemPickup({ seat, itemId, actionId = null }) {
   const def = ITEM_DEFS[itemId];
   if (!def) return;
-  const itemImage = itemImages[itemId];
-  if (itemImage && itemImage.complete && itemImage.naturalWidth) {
-    context.save();
-    context.globalAlpha = alpha;
-    context.translate(x, y);
-    if (rotation) context.rotate(rotation);
-    if (shadow) {
-      context.shadowColor = 'rgba(0,0,0,0.45)';
-      context.shadowBlur = 10;
-      context.shadowOffsetY = 5;
-    }
-    const scale = Math.min(width / itemImage.naturalWidth, height / itemImage.naturalHeight);
-    const drawWidth = itemImage.naturalWidth * scale;
-    const drawHeight = itemImage.naturalHeight * scale;
-    context.drawImage(itemImage, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
-    context.restore();
-    return;
-  }
+  // 1.4.205: item artwork is drawn only by drawItemToken()/renderItemsHeld().
+  // Never put canvas drawing here — this runs inside gameLoop()->checkCatch(),
+  // so any exception would stop the rAF loop and freeze the whole game.
   const state = abilityStateFor(seat);
   const notice = {
     t: 'item', seat, itemId,
@@ -8191,7 +8176,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.204`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.205`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9654,8 +9639,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.204'),
-    load('assets/icons/fishing-rod.png?v=1.4.204'),
+    load('assets/icons/cat-on-boat.png?v=1.4.205'),
+    load('assets/icons/fishing-rod.png?v=1.4.205'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9702,13 +9687,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.204';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.205';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.204';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.205';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

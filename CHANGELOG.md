@@ -1,3 +1,11 @@
+## 1.4.205
+
+- 修復 1.4.204 的釣道具 freezes：`applyItemPickup()` 曾被誤貼上 `drawItemToken()` 的 PNG 繪圖程式碼，在道具圖片已載入時呼叫未定義的 `context`，拋出 `ReferenceError`。因為它位於 `gameLoop() → checkCatch() → handleCatchRequest()` 路徑且 game loop 沒有 try/catch，例外會令最後的 `requestAnimationFrame(gameLoop)` 不執行，畫面與鉤子因而凍結。
+- 繪圖邏輯只保留喺 `drawItemToken()`；`applyItemPickup()` 只負責套用道具效果、廣播與更新 HUD。槓後補牌釣到道具時，原本會留下 `fromKong: true` 同未收回的鉤子，現在可正常結束。
+- 修復 `tests/hkma-ui.test.mjs` 的無效 regex（`assets/items/` 內的 `/` 未跳脫），靜態測試恢復可執行。
+- 新增回歸：`hkma-ui` 禁止 `applyItemPickup()` 內出現任何 canvas 呼叫；`browser-item-drop` 直接呼叫 `handleCatchRequest()` 鉤道具，確認不拋例外且效果即時生效。
+- 驗證：`items` 11/0、`abilities` 20/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 13/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 22/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。
+
 ## 1.4.204
 
 - Sea-item PNG artwork in assets/items/ is now used for sea tokens and HUD held chips, with glyph fallback if an image fails to load.

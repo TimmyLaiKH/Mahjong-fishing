@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-4" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-5" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -84,6 +84,20 @@
           mf.game.fish[0]?.king === false && mf.game.fish[0]?.memoryFlip === false);
         withRandom([0.5], () => { mf.game.fish = []; mf.spawnFish(1); });
         check('大部分時候仍是普通牌', !mf.game.fish[0]?.itemId && Boolean(mf.game.fish[0]?.tileId));
+
+        // 1.5. 1.4.205 regression: the PNG loading path must not throw inside
+        // handleCatchRequest(), otherwise gameLoop()'s rAF chain stops.
+        resetLobby();
+        mf.game.fish = [{
+          id: 'regress-item', tileId: null, itemId: 'knot', king: false,
+          x: 0.5, y: 500, vx: 0, vy: 0, w: 132, h: 176, rotation: 0, phase: 0,
+          age: 0, memoryFlip: false,
+        }];
+        let catchError = null;
+        try { mf.handleCatchRequest({ fishId: 'regress-item', seat: 0 }); }
+        catch (error) { catchError = `${error.name}: ${error.message}`; }
+        check('鉤到道具不會拋出 canvas 例外', !catchError, catchError ?? '');
+        check('道具在鉤到時即時生效', mf.game.abilityState[0].itemKnot === true && mf.game.fish.length === 0);
 
         // 2. Holdable items: toast + one-at-a-time.
         resetLobby();
