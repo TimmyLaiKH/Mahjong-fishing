@@ -6,24 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.206';
-import { createMusic } from './audio.js?v=1.4.206';
-import { createNet, randomPlayerId } from './net.js?v=1.4.206';
+} from './tiles.js?v=1.4.207';
+import { createMusic } from './audio.js?v=1.4.207';
+import { createNet, randomPlayerId } from './net.js?v=1.4.207';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.206';
+} from './rules.js?v=1.4.207';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.206';
+} from './abilities.js?v=1.4.207';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.206';
+} from './items.js?v=1.4.207';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -103,7 +103,7 @@ const CHARACTER_ASSET_VERSION = '1.4.171';
 // 1.4.140: twelve AI-generated transparent characters. Flyers live above the
 // waterline; everyone else rides a boat or raft on the surface.
 const CHARACTERS = [
-  { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 +20~100%' } },
+  { id: 'cat-boat', name: '招財貓', kind: 'boat' , ability: { kind: 'passive', id: 'cat-boat', desc: '胡牌收益 +10~50%；連勝 2 場以上改計 +20~100%' } },
   { id: 'bee', name: '蜜蜂', kind: 'fly' , ability: { kind: 'passive', id: 'bee', desc: '每 2 張花 +1 番' } },
   { id: 'dragon', name: '青龍', kind: 'fly' , ability: { kind: 'passive', id: 'dragon', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' } },
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 20, desc: '偷看指定對手手牌' } },
@@ -403,7 +403,7 @@ let rodImage = null;
 let wildcardImage = null;
 let inkSplashImage = null;
 let itemImages = {};
-const ITEM_ASSET_VERSION = '1.4.206';
+const ITEM_ASSET_VERSION = '1.4.207';
 
 /** One storage key holds both switches: "music,effects" as 1/0. Older
  *  true/false values are applied to both switches. */
@@ -3326,7 +3326,8 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   const roundKey = `${match.handNumber}:${match.repeatCount}:${match.dealerSeat}`;
   if (match.lastPayout?.roundKey === roundKey) return match.lastPayout;
   const beforeMoney = [...match.money];
-  // 招財貓 連勝: the second and later consecutive win adds a random 20~100% bonus.
+  // 招財貓 連勝: the second and later consecutive win replaces the base
+  // 10~50% earnings bonus with a random 20~100% streak bonus.
   const winStreak = Array.isArray(game.winStreak) ? [...game.winStreak] : [0, 0, 0, 0];
   for (let seat = 0; seat < 4; seat += 1) {
     winStreak[seat] = winner === seat ? winStreak[seat] + 1 : 0;
@@ -3472,18 +3473,28 @@ function payoutSummary(log = game.match?.lastPayout) {
   const catExtra = Number(transfers.catExtra) || 0;
   const catStreakExtra = Number(transfers.catStreakExtra) || 0;
   const phoenixExtra = Number(transfers.phoenixDoubleExtra) || 0;
-  if (winner !== null && winner !== undefined && catExtra > 0) {
-    lines.push(`招財貓胡牌收益 +${Math.round(earnPct * 100)}%，對手多付 ${moneyText(catExtra)}`);
+  // The first extra-payment line says 對手多付; every later one says 對手再多付.
+  let extraPaymentLines = 0;
+  const payerWord = () => {
+    const word = extraPaymentLines === 0 ? '對手多付' : '對手再多付';
+    extraPaymentLines += 1;
+    return word;
+  };
+  if (winner !== null && winner !== undefined) {
+    // 1.4.207: a streak win reports only the streak bonus. Old logs that carry
+    // both fields also show only one Cat line instead of double-counting.
     if (catStreakExtra > 0) {
-      lines.push(`招財貓連勝 +${Math.round(streakPct * 100)}%，對手再多付 ${moneyText(catStreakExtra)}`);
+      lines.push(`招財貓連勝 +${Math.round(streakPct * 100)}%，${payerWord()} ${moneyText(catStreakExtra)}`);
+    } else if (catExtra > 0) {
+      lines.push(`招財貓胡牌收益 +${Math.round(earnPct * 100)}%，${payerWord()} ${moneyText(catExtra)}`);
     }
-  }
-  if (winner !== null && winner !== undefined && phoenixExtra > 0) {
-    lines.push(`朱雀下一次胡牌 ×2，對手多付 ${moneyText(phoenixExtra)}`);
+    if (phoenixExtra > 0) {
+      lines.push(`朱雀下一次胡牌 ×2，${payerWord()} ${moneyText(phoenixExtra)}`);
+    }
   }
   const itemKnotExtra = Number(transfers.itemEarnExtra) || 0;
   if (winner !== null && winner !== undefined && itemKnotExtra > 0) {
-    lines.push(`中國結下次胡牌 +${Math.round(ITEM_EARN_PCT * 100)}%，對手多付 ${moneyText(itemKnotExtra)}`);
+    lines.push(`中國結下次胡牌 +${Math.round(ITEM_EARN_PCT * 100)}%，${payerWord()} ${moneyText(itemKnotExtra)}`);
   }
   const itemSaved = Number(transfers.itemSaved) || 0;
   if (itemSaved > 0) {
@@ -8145,13 +8156,16 @@ function abilityPercentNote(log, seat, delta) {
     parts.push(`中國結 +${Math.round(ITEM_EARN_PCT * 100)}%`);
   }
   if (character === 'cat-boat' && delta > 0) {
-    const earn = Number(abilities.earnPct);
-    if (Number.isFinite(earn) && earn > 0) {
-      parts.push(`招財貓 +${Math.round(earn * 100)}%`);
-    }
     const streak = Number(abilities.catStreakPct);
-    if ((abilities.winStreak?.[seat] ?? 0) >= 2 && Number.isFinite(streak) && streak > 0) {
+    const streakActive = (abilities.winStreak?.[seat] ?? 0) >= 2
+      && Number.isFinite(streak) && streak > 0;
+    if (streakActive) {
       parts.push(`連勝 +${Math.round(streak * 100)}%`);
+    } else {
+      const earn = Number(abilities.earnPct);
+      if (Number.isFinite(earn) && earn > 0) {
+        parts.push(`招財貓 +${Math.round(earn * 100)}%`);
+      }
     }
   }
   if (character === 'phoenix' && delta > 0
@@ -8199,7 +8213,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.206`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.207`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9201,6 +9215,36 @@ function renderHelpCharacters() {
   });
 }
 
+/** Fill the 道具效果 help tab once: PNG icon, name, short tag and full effect. */
+function renderHelpItems() {
+  const list = el('helpItemList');
+  if (!list || list.childElementCount) return;
+  ITEM_IDS.forEach((id) => {
+    const def = ITEM_DEFS[id];
+    if (!def) return;
+    const row = document.createElement('div');
+    row.className = 'help-character-row help-item-row';
+    const img = document.createElement('img');
+    img.className = 'help-character-img help-item-img';
+    img.src = `${def.image}?v=${ITEM_ASSET_VERSION}`;
+    img.alt = def.name;
+    img.loading = 'lazy';
+    const info = document.createElement('div');
+    info.className = 'help-character-info';
+    const name = document.createElement('strong');
+    name.textContent = def.name;
+    const badge = document.createElement('span');
+    badge.className = 'help-character-kind help-item-tag';
+    badge.textContent = def.descShort;
+    info.append(name, badge);
+    const desc = document.createElement('p');
+    desc.textContent = def.desc;
+    info.appendChild(desc);
+    row.append(img, info);
+    list.appendChild(row);
+  });
+}
+
 /** Settings opened from the menu must not offer the mid-hand restart action. */
 function openSettingsPanel() {
   const restart = el('restartBtn');
@@ -9534,11 +9578,11 @@ function wireInput() {
     });
   }
   ui.roomGameDurationText.addEventListener('change', commitRoomDurationText);
-  el('menuHelp').addEventListener('click', () => { switchHelpTab('rules'); renderHelpCharacters(); openModal('helpPanel'); });
+  el('menuHelp').addEventListener('click', () => { switchHelpTab('rules'); renderHelpCharacters(); renderHelpItems(); openModal('helpPanel'); });
   el('menuSettings').addEventListener('click', () => openSettingsPanel());
   el('menuCredits').addEventListener('click', () => openModal('creditsPanel'));
   el('restartBtn').addEventListener('click', () => { closeTopModal(); requestRestart(); });
-  el('helpBtn').addEventListener('click', () => { switchHelpTab('rules'); renderHelpCharacters(); openModal('helpPanel'); });
+  el('helpBtn').addEventListener('click', () => { switchHelpTab('rules'); renderHelpCharacters(); renderHelpItems(); openModal('helpPanel'); });
   for (const button of el('helpPanel').querySelectorAll('[data-help-tab]')) {
     button.addEventListener('click', () => switchHelpTab(button.dataset.helpTab));
   }
@@ -9567,6 +9611,7 @@ function wireInput() {
   ui.roomHelpBtn?.addEventListener('click', () => {
     switchHelpTab('rules');
     renderHelpCharacters();
+    renderHelpItems();
     openModal('helpPanel');
   });
   document.addEventListener('click', (event) => {
@@ -9671,8 +9716,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.206'),
-    load('assets/icons/fishing-rod.png?v=1.4.206'),
+    load('assets/icons/cat-on-boat.png?v=1.4.207'),
+    load('assets/icons/fishing-rod.png?v=1.4.207'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9719,13 +9764,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.206';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.207';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.206';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.207';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9768,7 +9813,7 @@ if (new URLSearchParams(location.search).has('test')) {
     roundInfoText, getHudRoundInfo: () => hudRoundInfo, moneyText, renderStandings,
     requestRestart, startRestartVote, voteRestart, cancelRestart,
     updateClaimTimer, maxHookLength, swingLimit, spawnFish,
-    renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters,
+    renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters, renderHelpItems,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
     applyPassiveBonus, applyKingBonus, applyAbilityMoney, attachKingTiles, flowerWinForSeat,
     orderedMeldTiles, activeSeatIndices, isActiveSeat, removeGuestSeat,

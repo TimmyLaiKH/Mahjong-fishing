@@ -200,7 +200,7 @@
           turtleLoss.money[0] === 90 && turtleLoss.money[1] === 110,
           `${turtleLoss.money[0]}／${turtleLoss.money[1]}`);
 
-        // 6c. 招財貓：連勝第 2 場起額外 +20~100%，不再是固定 ×2。
+        // 6c. 招財貓：連勝第 2 場起只計 +20~100%，不再疊加原本 +10~50%。
         const catDesc = mf.CHARACTERS.find((c) => c.id === 'cat-boat').ability.desc;
         check('招財貓：連勝說明為 +20~100%', catDesc.includes('+20~100%'), catDesc);
         const catBase = {
@@ -213,8 +213,8 @@
         const catLow = mf.applyAbilityMoney({ ...catBase, catStreakPct: [0.2, 0, 0, 0] });
         const catHigh = mf.applyAbilityMoney({ ...catBase, catStreakPct: [1, 0, 0, 0] });
         check('招財貓：連勝加成落在 +20%~+100%，對手照付',
-          catLow.money[0] === 38 && catLow.money[1] === 2
-            && catHigh.money[0] === 50 && catHigh.money[1] === -10,
+          catLow.money[0] === 32 && catLow.money[1] === 8
+            && catHigh.money[0] === 40 && catHigh.money[1] === 0,
           `${catLow.money[0]}／${catLow.money[1]} → ${catHigh.money[0]}／${catHigh.money[1]}`);
 
         // 7. 蜜蜂／熊貓：花與索子的番數加成，其他角色不受影響。

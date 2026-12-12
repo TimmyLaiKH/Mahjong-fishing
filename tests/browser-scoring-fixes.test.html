@@ -85,22 +85,23 @@
           boardText(log).includes('+$10') && boardText(log).includes('招財貓 +30%'),
           boardText(log));
 
-        // 2. 招財貓連勝：第 2 場起再 +20~100%，兩段加成都要顯示。
+        // 2. 招財貓連勝：第 2 場起只計 +20~100%，不再疊加原本 +10~50%。
         freshTable(['cat-boat', 'dragon', 'dragon', 'dragon']);
         mf.game.winStreak = [1, 0, 0, 0];
         log = mf.recordRoundResult({
           winner: 0, discarder: 1, result: { totalFan: 3 }, selfDraw: false,
         });
-        check('招財貓：連勝 +60% 收益已入帳',
-          mf.game.match.money[0] === 1016, String(mf.game.match.money[0]));
-        check('招財貓：連勝時對手多付 $16',
-          mf.game.match.money[1] === 984, String(mf.game.match.money[1]));
+        check('招財貓：連勝 +60% 取代原本收益已入帳',
+          mf.game.match.money[0] === 1013, String(mf.game.match.money[0]));
+        check('招財貓：連勝時對手多付 $5',
+          mf.game.match.money[1] === 987, String(mf.game.match.money[1]));
         summary = mf.payoutSummary(log);
-        check('招財貓：派彩摘要顯示連勝對手再多付 $6',
-          summary.includes('招財貓連勝 +60%，對手再多付 $6'), summary);
-        check('招財貓：計分板顯示兩段骰到的百分比',
-          boardText(log).includes('+$16') && boardText(log).includes('招財貓 +30%')
-            && boardText(log).includes('連勝 +60%'), boardText(log));
+        check('招財貓：派彩摘要只顯示連勝加成',
+          summary.includes('招財貓連勝 +60%，對手多付 $5')
+            && !summary.includes('招財貓胡牌收益'), summary);
+        check('招財貓：計分板只顯示連勝百分比',
+          boardText(log).includes('+$13') && boardText(log).includes('連勝 +60%')
+            && !boardText(log).includes('招財貓 +30%'), boardText(log));
 
         // 3. 玄武輸牌：-10~50% 減免要入帳，亦要在派彩與計分板反映。
         freshTable(['turtle', 'dragon', 'dragon', 'dragon']);

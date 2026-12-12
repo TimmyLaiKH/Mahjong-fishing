@@ -34,8 +34,8 @@ test('所有 tracked 檔案都不再有舊字', () => {
 
 const html = readFileSync('index.html', 'utf8');
 
-test('玩法說明有三個分頁按鈕與三個面板', () => {
-  for (const name of ['rules', 'patterns', 'payout']) {
+test('玩法說明有玩法、牌型、派彩、角色與道具分頁', () => {
+  for (const name of ['rules', 'patterns', 'payout', 'characters', 'items']) {
     assert.match(html, new RegExp(`data-help-tab="${name}"`));
     assert.match(html, new RegExp(`id="helpTab${name[0].toUpperCase()}${name.slice(1)}"`));
   }
@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.206/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.206/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.206/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.206/);
-  assert.match(readme, /\?v=1\.4\.206/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.207/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.207/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.207/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.207/);
+  assert.match(readme, /\?v=1\.4\.207/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -665,8 +665,8 @@ test('玩家版本與 cachebust 已更新', () => {
 
   // 1.4.178/179: 招財貓 連勝 random bonus and 玄武 one-off starting gold.
   assert.match(abilities169, /catStreak\?\.\[seat\]/);
-  assert.match(abilities169, /catStreakPct\?\.\[seat\] \?\? 0/);
-  assert.match(abilities169, /連勝 2 場以上收益 \+20~100%/);
+  assert.match(abilities169, /streakActive \? catStreakPct\?\.\[seat\] : earnPct\?\.\[seat\]/);
+  assert.match(abilities169, /連勝 2 場以上改計 \+20~100%/);
   assert.match(game, /winStreak\.map\(\(count\) => count >= 2\)/);
   assert.match(game, /const catStreakPct = 0\.20 \+ Math\.random\(\) \* 0\.80;/);
   assert.match(game, /catStreakPct,/);
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.206/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.206/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.207/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.207/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -867,7 +867,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(roomBtnCss, /#roomEmojiBtn, #roomHelpBtn \{/);
   assert.match(game, /roomHelpBtn: el\('roomHelpBtn'\)/);
   assert.match(game, /ui\.roomHelpBtn\?\.addEventListener\('click'/);
-  assert.match(game, /switchHelpTab\('rules'\); renderHelpCharacters\(\); openModal\('helpPanel'\)/);
+  assert.match(game, /switchHelpTab\('rules'\); renderHelpCharacters\(\); renderHelpItems\(\); openModal\('helpPanel'\)/);
   assert.match(readFileSync('css/style.css', 'utf8'), /\.score-round-info \{[^}]*color: #555/);
   assert.match(html, /<h3>計分<\/h3>/);
   const css114 = readFileSync('css/style.css', 'utf8');
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.206/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.207/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
@@ -1245,6 +1245,27 @@ test('1.4.206 道具顯示、企鵝冰凍、墨筆王牌與 HUD 展開', () => {
   const gainBody = items.slice(gainStart, gainEnd);
   assert.ok(gainStart > 0 && gainEnd > gainStart, 'laiSeeGain body located');
   assert.doesNotMatch(gainBody, /-=|donor|shares|collected/);
+});
+
+test('1.4.207 招財貓連勝不疊加與道具效果分頁', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const game = readFileSync('js/game.js', 'utf8');
+  const abilities = readFileSync('js/abilities.js', 'utf8');
+  const css = readFileSync('css/style.css', 'utf8');
+  assert.match(html, /data-help-tab="items"/);
+  assert.match(html, /id="helpTabItems"/);
+  assert.match(html, /id="helpItemList"/);
+  assert.match(game, /function renderHelpItems\(/);
+  assert.match(game, /ITEM_IDS\.forEach\(\(id\) => \{/);
+  assert.match(game, /renderHelpItems\(\);/);
+  assert.match(css, /\.help-item-list/);
+  assert.match(css, /\.help-item-img/);
+  assert.match(abilities, /streak replaces the base/);
+  assert.match(abilities, /const streakActive = Boolean\(catStreak\?\.\[seat\]\)/);
+  assert.match(abilities, /catExtra = streakActive \? 0 : extra/);
+  assert.match(abilities, /catStreakExtra = streakActive \? extra : 0/);
+  assert.match(game, /let extraPaymentLines = 0/);
+  assert.match(game, /對手再多付/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

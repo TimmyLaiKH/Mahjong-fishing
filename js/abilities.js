@@ -15,7 +15,7 @@ export const WILDCARD_ID = 'WILD';
 
 /** id -> ability definition. CD values in seconds (host-authoritative). */
 export const ABILITY_DEFS = Object.freeze({
-  'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%，連勝 2 場以上收益 +20~100%' },
+  'cat-boat': { id: 'cat-boat', kind: 'passive', desc: '胡牌收益 +10~50%；連勝 2 場以上改計 +20~100%' },
   squid: { id: 'squid', kind: 'active', cdSeconds: 40, desc: '潑墨遮擋所有對手視野 5 秒' },
   giraffe: { id: 'giraffe', kind: 'active', cdSeconds: 20, desc: '偷看指定對手手牌' },
   sparrow: { id: 'sparrow', kind: 'passive', desc: '開局多一張百搭牌' },
@@ -82,7 +82,8 @@ function distributeInteger(amount, weights) {
  * requirement for multiplayer settlement idempotency. `doublePending[seat]` is
  * the 朱雀 flag for "next win payout ×2" after a revive. `catStreak[seat]` is
  * true when this win is 招財貓's 2nd+ consecutive win, and `catStreakPct[seat]`
- * is the host-rolled 0.20..1.00 bonus for that streak. The sea-item flags
+ * is the host-rolled 0.20..1.00 bonus for that streak. A streak replaces the
+ * base `earnPct` bonus; the two never stack. The sea-item flags
  * `itemEarn`/`itemReduce` work the same way as cat/turtle: 中國結 adds +10% to
  * that seat's next win, 玉珮 cuts 10% from that seat's next loss, and both are
  * consumed by `nextItemEarn`/`nextItemReduce`.
@@ -120,18 +121,12 @@ export function applyAbilityMoney({
   for (const seat of receivers) {
     const id = characters?.[seat];
     if (id === 'cat-boat' && baseDeltas[seat] > 0) {
-      let targetGain = baseDeltas[seat];
-      const earn = Math.max(0, earnPct?.[seat] ?? 0);
-      const afterEarn = Math.round(targetGain * (1 + earn));
-      let catExtra = afterEarn - targetGain;
-      targetGain = afterEarn;
-      if (catStreak?.[seat]) {
-        const streak = Math.max(0, catStreakPct?.[seat] ?? 0);
-        const afterStreak = Math.round(targetGain * (1 + streak));
-        const catStreakExtra = afterStreak - targetGain;
-        targetGain = afterStreak;
-        moneyTransfers.catStreakExtra = catStreakExtra;
-      }
+      // 1.4.207: a streak replaces the base 10–50% earnings bonus. The 2nd+
+      // consecutive win uses only the rolled 20–100% streak percentage, so the
+      // two Cat bonuses never stack on the same win.
+      const streakActive = Boolean(catStreak?.[seat]);
+      const pct = Math.max(0, (streakActive ? catStreakPct?.[seat] : earnPct?.[seat]) ?? 0);
+      const targetGain = Math.round(baseDeltas[seat] * (1 + pct));
       const extra = targetGain - baseDeltas[seat];
       if (extra > 0 && payers.length) {
         const shares = distributeInteger(extra, payers.map((payer) => -baseDeltas[payer]));
@@ -139,7 +134,8 @@ export function applyAbilityMoney({
           workDeltas[payer] -= shares[index];
           payerExtraBySeat[payer] += shares[index];
         });
-        moneyTransfers.catExtra = catExtra;
+        moneyTransfers.catExtra = streakActive ? 0 : extra;
+        moneyTransfers.catStreakExtra = streakActive ? extra : 0;
         moneyTransfers.payerExtra += extra;
         workDeltas[seat] = targetGain;
       } else {

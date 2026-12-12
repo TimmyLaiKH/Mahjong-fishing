@@ -32,7 +32,7 @@ test('ABILITY_DEFS has all 12 characters with correct kinds', () => {
   assert.equal(ABILITY_DEFS.squid.desc, '潑墨遮擋所有對手視野 5 秒');
   assert.match(ABILITY_DEFS.penguin.desc, /只有施術企鵝能鉤/);
   assert.match(ABILITY_DEFS.turtle.desc, /開局資金 \+20%.*輸錢 -10~50%/);
-  assert.match(ABILITY_DEFS['cat-boat'].desc, /連勝 2 場以上收益 \+20~100%/);
+  assert.match(ABILITY_DEFS['cat-boat'].desc, /連勝 2 場以上改計 \+20~100%/);
 });
 
 test('characterAbility returns def', () => {
@@ -69,7 +69,7 @@ test('applyAbilityMoney cat positive delta makes the payer pay the extra', () =>
   assert.equal(r.moneyTransfers.payerExtraBySeat[1], 3);
 });
 
-test('applyAbilityMoney cat streak makes the payer pay both bonuses', () => {
+test('applyAbilityMoney cat streak replaces the base earnings bonus', () => {
   const base = {
     before: [20, 20, 20, 20], settledMoney: [30, 10, 20, 20],
     characters: ['cat-boat', 'turtle', 'turtle', 'turtle'],
@@ -81,17 +81,21 @@ test('applyAbilityMoney cat streak makes the payer pay both bonuses', () => {
   });
   assert.equal(first.money[0], 35); // 20 + round(10 * 1.5)
   assert.equal(first.money[1], 5);
+  assert.equal(first.moneyTransfers.catExtra, 5);
   const low = applyAbilityMoney({
     ...base, catStreak: [true, false, false, false], catStreakPct: [0.2, 0, 0, 0],
   });
-  assert.equal(low.money[0], 38); // 20 + round(15 * 1.2)
-  assert.equal(low.money[1], 2);
-  assert.equal(low.moneyTransfers.catStreakExtra, 3);
+  assert.equal(low.money[0], 32); // 20 + round(10 * 1.2), no base 50% on top
+  assert.equal(low.money[1], 8);
+  assert.equal(low.moneyTransfers.catExtra, 0);
+  assert.equal(low.moneyTransfers.catStreakExtra, 2);
   const high = applyAbilityMoney({
     ...base, catStreak: [true, false, false, false], catStreakPct: [1, 0, 0, 0],
   });
-  assert.equal(high.money[0], 50); // 20 + round(15 * 2)
-  assert.equal(high.money[1], -10);
+  assert.equal(high.money[0], 40); // 20 + round(10 * 2), no base 50% on top
+  assert.equal(high.money[1], 0);
+  assert.equal(high.moneyTransfers.catExtra, 0);
+  assert.equal(high.moneyTransfers.catStreakExtra, 10);
 });
 
 test('applyAbilityMoney turtle loss reduction makes the winner receive less', () => {

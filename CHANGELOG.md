@@ -1,3 +1,11 @@
+## 1.4.207
+
+- 招財貓連勝不再與基本胡牌收益疊加：`applyAbilityMoney()` 新增 `streakActive` 判斷，第 2 場以上連勝只計 `catStreakPct`（+20～100%），第 1 場勝局才計 `earnPct`（+10～50%）。兩者互斥，同一場勝局永遠只會出現一個招財貓百分比。
+- 派彩摘要改用 `catStreakExtra`／`catExtra` 分開記錄，`payoutSummary()` 只會印出其中一行（`招財貓連勝 +86%` 或 `招財貓胡牌收益 +35%`），舊有同時帶兩個欄位的對局紀錄亦不會重複計算。計分板的 `abilityPercentNote()` 同樣只顯示一個百分比。
+- 多個加成疊加時第二行起改用「對手再多付」：`payoutSummary()` 以 `extraPaymentLines` 計數，第一條額外付款寫「對手多付」，之後的（例如中國結、朱雀）寫「對手再多付」，避免出現兩次「對手多付」。
+- 玩法說明新增第五個分頁「道具效果」：`#helpTabItems` 以 `renderHelpItems()` 列出六種海底道具的 PNG 圖示、名稱、效果標籤（如「中國結 +10%」）與完整說明，排版沿用「角色技能」分頁的卡片樣式；開啟玩法說明時會即時填充。
+- 驗證：`abilities` 20/0、`items` 11/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 15/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 30/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。
+
 ## 1.4.206
 
 - 中國結／玉珮現在會顯示喺每位對手嘅「各家(副露)」列，連同花牌、副露一齊見到；自己嘅持有道具仍然喺 HUD 嘅 `#itemsHeld` 顯示。
