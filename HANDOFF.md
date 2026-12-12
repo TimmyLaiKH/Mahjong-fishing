@@ -1,6 +1,13 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-12 · 版本 **1.4.203** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-12 · 版本 **1.4.204** · 主分支 `main`（已推送上線）
+
+## 1.4.204
+
+- Date: 2026-12-12 · Version: 1.4.204
+- What changed: wired the sea-item PNG artwork in assets/items/ into the game — js/items.js image paths, js/game.js loadItemImages(), drawItemToken() and renderItemsHeld() with glyph fallback, css/style.css held-item image sizing, index.html and README.md version pins, tests in hkma-ui and items, CHANGELOG.md and AGENTS.md updates.
+- Fallback behaviour: glyph and colour remain as fallback if an image fails to load.
+- Verification is pending live Pages check.
 
 ## 1. 專案是什麼
 
