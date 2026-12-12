@@ -28,6 +28,7 @@
   - `drawItemToken()` 保留唯一 canvas 繪圖路徑；`applyItemPickup()` 只套用效果、廣播、更新 HUD。槓後補牌釣到道具時 `fromKong: true` 的狀態現在可正常走完 `finishReel()`，不再卡住。
   - 同時修復 `tests/hkma-ui.test.mjs` 無效 regex（`assets/items/` 的 `/` 未跳脫）；新增靜態與瀏覽器回歸，確認道具拾取不會觸碰 canvas 或拋錯。
   - 驗證：`items` 11/0、`abilities` 20/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 13/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 22/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。
+  - commit `fe64f55` 已 push；Pages deployment success，以全新 cachebust 確認線上 `index.html`／`js/game.js`／`js/items.js`／`css/style.css` 全部係 1.4.205。根路徑短暫被 CDN cache 住 1.4.204，改用 `/index.html?v=...` 驗證到新 pin。
 - 1.4.204：Sea-item PNG artwork `assets/items/*.png` 用於海底道具與 HUD 持有徽章，圖片失敗時退回 glyph token；版本 pin 升至 1.4.204。此版誤將繪圖碼貼入 `applyItemPickup()`，造成 1.4.205 修復的 freezes。
 - 1.4.203：用戶要求新增海底隨機道具，機率約為花牌一半。
   - `js/items.js` 定義六種道具與 1/36 生成率（花牌 8/144 = 1/18 的一半）；道具在海裡取代牌，`itemId` 隨海底 snapshot／`fishCaught`／hook 廣播，不計花、不計王牌。
