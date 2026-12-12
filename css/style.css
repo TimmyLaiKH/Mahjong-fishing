@@ -1099,7 +1099,7 @@ body { background-color: #fffaf0; background-image: repeating-linear-gradient(90
 
 /* 1.4.203: held-item chips and the 羅盤／墨筆 selectors. */
 .items-held { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.items-held[hidden] { display: none; }
+.items-held[hidden] { display: none; } .held-item img, .held-item-img { height: 20px; width: 20px; object-fit: contain; }
 .held-item {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 1px 6px; border-radius: 9px;
