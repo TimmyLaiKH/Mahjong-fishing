@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.203/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.203/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.203/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.203/);
-  assert.match(readme, /\?v=1\.4\.203/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.204/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.204/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.204/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.204/);
+  assert.match(readme, /\?v=1\.4\.204/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.203/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.203/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.204/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.204/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1207,6 +1207,15 @@ test('1.4.203 海底道具與選擇器接線', () => {
   assert.match(html, /id="itemPicker"/);
   assert.match(html, /id="itemsHeld"/);
   assert.match(css, /\.item-picker-options\.item-picker-hand/);
+  assert.equal((items.match(/image: 'assets/items/[^']+.png'/g) || []).length, 6);
+  for (const file of ['chinese-knot.png', 'jade.png', 'lai-see.png', 'hole-pocket.png', 'compass.png', 'ink-brush.png']) {
+    assert.match(items, new RegExp('assets/items/' + file));
+    assert.ok(statSync('assets/items/' + file).isFile(), file + ' exists');
+  }
+  assert.match(game, /loadItemImages/);
+  assert.match(game, /itemImages/);
+  const drawToken = game.slice(game.indexOf('function drawItemToken('), game.indexOf('function drawItemToken(') + 2500);
+  assert.match(drawToken, /itemImages/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);
