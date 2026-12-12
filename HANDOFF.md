@@ -29,6 +29,7 @@
   - 疊加措辭：`extraPaymentLines` 計數，第一條額外付款寫「對手多付」，之後（中國結、朱雀等）寫「對手再多付」。
   - 玩法說明：新增第五個分頁「道具效果」（`data-help-tab="items"`、`#helpTabItems`、`#helpItemList`），`renderHelpItems()` 用 `ITEM_IDS` 逐項建立 PNG 圖示、名稱、效果標籤同完整說明，沿用角色技能卡片樣式；三個開啟玩法說明嘅入口都會呼叫它。
   - 驗證：`abilities` 20/0、`items` 11/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 15/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 30/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。另以 headless Chrome 截圖確認道具分頁六張卡完整顯示、無裁切。
+  - commit `bc92bbe` 已 push；以全新 cachebust 確認線上 `index.html`／`js/game.js`／`js/abilities.js`／`css/style.css` 全部係 1.4.207，`data-help-tab="items"`、`#helpTabItems`、`#helpItemList`、`renderHelpItems`、`對手再多付` 同 `streakActive` 都喺線上檔案揾到；直接對線上跑 `browser-item-drop` 30/0、`browser-scoring-fixes` 27/0。
 - 1.4.206：四項 UI／道具行為同利是規則調整。
   - 中國結／玉珮：對手嘅「各家(副露)」列新增 `道具` 標籤同 `held-item` 徽章；自己嘅持有道具仍然喺 `#itemsHeld`。`renderMeldsPanel()` 會喺 `updateScoreUI()` 同道具通知後刷新。
   - 企鵝：`resolveAbility()` 會選中任何 `game.fish` 物件，`canHookFish()` 同 `drawFrozenOverlay()` 都唔檢查 `tileId`，所以道具魚本來就可以被冰凍；新增回歸確認其他座位會被擋住。
