@@ -91,9 +91,12 @@
           return tile.king;
         }) === undefined);
 
-        // 3. Sea spawns carry the flag too.
+        // 3. Sea spawns carry the flag too. Since 1.4.203 the fourth random
+        //    call rolls for a sea item; keep it above 1/36 so this stays a tile.
         mf.game.fish = [];
-        withRandom(0, () => mf.spawnFish(1));
+        let spawnCall = 0;
+        win.Math.random = () => (++spawnCall === 4 ? 0.5 : 0);
+        try { mf.spawnFish(1); } finally { win.Math.random = realRandom; }
         check('海底新牌會帶王牌標記', mf.game.fish[0]?.king === true,
           JSON.stringify(mf.game.fish[0]?.king));
 

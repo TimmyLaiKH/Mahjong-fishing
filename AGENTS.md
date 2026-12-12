@@ -20,7 +20,8 @@ incremental fixes, each recorded in `CHANGELOG.md`.
 - **Never hand the user a localhost URL (2026-12-06).** They cannot open a local server from their machine. Running the game for inspection is the agent's job (headless Chrome against files served from WSL); what the user gets is the live link `https://timmylaikh.github.io/Mahjong-fishing/?v=<version>`.
 - **Always update both `AGENTS.md` and `HANDOFF.md` in the same commit (2026-12-07).** The user may switch to another agent at any moment, so both files must always match the pushed code: `AGENTS.md` carries the durable rules/invariants, and `HANDOFF.md` states the current version, what just changed, verification results and anything still pending. A change is not finished until both files are updated and pushed. The separate rule above already requires **all chat replies in Traditional Chinese** — keep that in every progress message and final answer.
 - Source of truth: **make every change inside WSL at `/home/timmy/Mahjong-fishing`**. The WSL checkout is the newest version of the game; do not edit Windows copies or other directories. Use `wsl.exe -e bash -lc 'cd /home/timmy/Mahjong-fishing && ...'` for edits. Windows Chrome may only be used to run browser tests against files served from WSL.
-- Current version: **1.4.202**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Current version: **1.4.203**, ready to merge and push directly to `main`; the live link is at the top of `README.md`. Bump every `?v=` pin on every change.
+- Sea items (1.4.203): `js/items.js` owns the six item defs and the 1/36 drop rate (half the 1/18 flower rate). 中國結／玉珮 are held in `game.abilityState[seat].itemKnot/itemJade` across hands in the current match, shown as HUD chips, consumed by `applyAbilityMoney({itemEarn,itemReduce})` and printed in `payoutSummary()`/`abilityPercentNote()` like Cat/Turtle. 利是 uses `laiSeeTransfer()` (zero-sum proportional donors, min $1 retained), 破洞錢包 uses `pocketLoss()` (min $1, may bankrupt). 羅盤／墨筆 open `#itemPicker`; the host rolls all random values and broadcasts `t:'item'` plus a `match` snapshot, while the win notice carries `itemFlags` so guests settle identically.
 - Character art carries its own cachebust (`CHARACTER_ASSET_VERSION` in `js/game.js`); bump it whenever a `assets/characters/*.png` file is replaced, otherwise returning players keep the cached old art.
 - Giraffe peek (1.4.166/167): skill opens a compact modal target picker (icons + 門風) that does NOT pause the sea; the result card is docked at the top, shows hand + 副露, follows hand changes during the five seconds, and closes itself. The peeked seat gets a `peekNotice` toast. Human opponents' hands live only on their own device, so the host asks for them with `peekAsk` / `peekReply` / `peekFeed`.
 - Penguin freeze (1.4.169): the caster picks a sea tile; `fish.frozenUntil` / `fish.frozenBy` hold the tile still for `FREEZE_SECONDS = 8`, and `canHookFish()` allows **only the caster**, never another penguin. A hook that touches someone else's frozen tile switches to REELING immediately via `retractFromFrozenFish()` / `retractAiFromFrozenFish()`; `handleCatchRequest()` still rejects authoritatively and `catchRejected.reason = 'frozen'` retracts guests. Deadlines travel with `abilityResult` and sea snapshots; `drawFrozenOverlay(f, rotation)` paints the ice shell at the tile's own orientation. Cooldown is 20 seconds in `js/abilities.js` (giraffe 20, squid 40, monkey 120).
@@ -63,11 +64,13 @@ node --check js/payout.js
 node --check js/game.js
 node --check js/net.js
 node --check js/abilities.js
+node --check js/items.js
 node tests/abilities.test.mjs    # must print 20 通過，0 失敗
+node tests/items.test.mjs        # must print 10 通過，0 失敗
 node tests/rules.test.mjs        # must print 64 通過，0 失敗
 node tests/payout.test.mjs       # must print 14 通過，0 失敗
 node tests/net.test.mjs          # must print 2 通過，0 失敗
-node tests/hkma-ui.test.mjs      # must print 12 通過，0 失敗
+node tests/hkma-ui.test.mjs      # must print 13 通過，0 失敗
 git diff --check
 ```
 
@@ -102,17 +105,20 @@ or tile drawing helpers change so players do not keep stale sounds, scoring or t
 | `js/rules.js` | Pure scoring engine. Node-runnable; imports only `tiles.js`; never touches DOM, audio, images, timers or `localStorage`. |
 | `js/payout.js` | Pure payout/settlement engine. Node-runnable; no DOM or storage. |
 | `js/game.js` | Browser orchestration: state machine, shared sea, canvas rendering, input, AI, network messages, HUD, settings and score UI. |
+| `js/items.js` | Node-safe item definitions, 1/36 drop rate, 1–10% money helpers and non-flower tile roll. No DOM/timers. |
 | `js/net.js` | Thin PeerJS wrapper: room IDs, host/guest connections, message relay. |
 | `js/audio.js` | CC0 background-music player plus a short CC0 tile-strike effect; enable/volume controls. |
 | `js/vendor/peerjs.min.js` | Local fallback when the CDN script fails. |
 | `assets/` | Runtime tile faces, underwater background, five MP3s. Source originals live under `assets/tiles/raw/` and `assets/bg/underwater.source.jpg`. |
 | `scripts/` | Asset download and processing scripts. Not part of runtime. |
 | `tests/abilities.test.mjs` | 20 pure ability tests: cooldowns, fan bonuses, zero-sum Cat/Turtle/Phoenix transfers, revival, pig interest and wildcard waits. |
+| `tests/items.test.mjs` | 10 pure item tests: half-flower drop odds, six defs, 1–10% rolls, zero-sum 利是, minimum 破洞錢包 loss, 中國結／玉珮 settlement and flag consumption. |
 | `tests/rules.test.mjs` | 64 rule tests: T1–T13, table-driven patterns, flowers, weighted pool, 1000-game simulation. |
 | `tests/payout.test.mjs` | 14 payout/settlement tests. |
 | `tests/net.test.mjs` | 2 tests for PeerJS-safe outgoing message normalisation. |
-| `tests/hkma-ui.test.mjs` | 12 static checks: no old character, three help tabs, HUD min-fan and AI emoji wiring, iOS speech/music guards, modal/ESC wiring, custom-pattern order, bands-only 120×181 tiles, version cachebusts, money passives and no `已夠番`. |
+| `tests/hkma-ui.test.mjs` | 13 static checks: no old character, three help tabs, HUD min-fan and AI emoji wiring, iOS speech/music guards, modal/ESC wiring, custom-pattern order, bands-only 120×181 tiles, version cachebusts, money passives, no `已夠番` and item picker wiring. |
 | `tests/browser-ai-discard.test.html` | Browser regression page: loads the real game with `?test=1`, forces an AI discard via `aiTick()`, and fails on any exception or missing river tile. |
+| `tests/browser-item-drop.test.html` | Browser regression page (1.4.203, 20 checks): item spawn shape, pickup toasts, one-at-a-time holds, 利是/破洞錢包 money changes and bankruptcy, sea snapshot metadata, both selectors, win-screen effect rows and flag consumption. |
 | `tests/browser-scoring-fixes.test.html` | Browser regression page (1.4.202, 27 checks): Cat win/streak payer extra, Turtle winner reduction, Phoenix ×2 payer double, Bee/Panda 牌型 rows, Monkey bankruptcy/non-bankruptcy, duplicate 正花, no-`已夠番` hint and rolled percentages through the real settlement/HUD paths. |
 | `README.md`, `CHANGELOG.md`, `CREDITS.md`, `AGENTS.md` | Player docs, change history, asset licences, agent instructions. |
 
@@ -124,6 +130,7 @@ or tile drawing helpers change so players do not keep stale sounds, scoring or t
   evaluator deliberately allows 5+ identical tiles, but 七對子 needs seven distinct pairs and
   four identical tiles cannot be split into two pairs. `createWall()` exists as a tested utility
   but gameplay must not depend on it.
+- **Sea items are optional, tile-free drops.** Each spawned sea object rolls once for an item at 1/36 (half the flower rate). An item replaces the tile: `tileId` is null, `itemId` travels in sea snapshots/`fishCaught`/hooks, and the host alone rolls money percentages and broadcasts `item`. Items never enter the concealed hand except when 羅盤 deliberately grants the chosen wind tile; 墨筆 only swaps an existing hand tile. 中國結／玉珮 are held one each for the current match and consumed by settlement; never let a guest re-roll or re-charge an item.
 - **No dealing help.** AI seats are real players with private hands, their own rods, their own
   fishing and their own decisions. They never read other hands and never receive dealt tiles.
   `shanten`, `getUsefulTiles` and `getAssistTiles` are engine/test utilities; `game.js` does not
@@ -449,7 +456,7 @@ T1–T13. Keep the seeded simulation meaningful: no exceptions, `wins > 0`, and 
   never leave a guest's device. The host's `{t:'match'}` payout snapshot remains a fallback for a
   device that missed `win` entirely.
 - **Message types.** `welcome`, `full`, `players`, `name`, `settings`, `start`, `discard`, `sea`,
-  `time`, `hook`, `catch`, `catchRejected`, `fishCaught`, `flowers`, `claim`, `claimResult`,
+  `time`, `hook`, `catch`, `catchRejected`, `fishCaught`, `item`, `flowers`, `claim`, `claimResult`,
   `priority`, `priorityPass`, `meld`, `win`, `winAck`, `match`, `draw`, `emoji`, `rematch`,
   `rematchStatus`, `backToRoom`, `restartRequest`,
   `restartVote`, `restartCancel`, `restartStatus`, `restartNow`, `leave`, `hostGone`, `notice`.

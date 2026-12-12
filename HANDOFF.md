@@ -1,6 +1,6 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-07 · 版本 **1.4.202** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-12 · 版本 **1.4.203** · 主分支 `main`（已推送上線）
 
 ## 1. 專案是什麼
 
@@ -16,7 +16,14 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.202**：用戶要求技能真正影響勝負金錢、蜜蜂／熊貓同朱雀要喺胡牌訊息顯示、猴子破產要核實。
+- 目前版本 **1.4.203**：用戶要求新增海底隨機道具，機率約為花牌一半。
+  - `js/items.js` 定義六種道具與 1/36 生成率（花牌 8/144 = 1/18 的一半）；道具在海裡取代牌，`itemId` 隨海底 snapshot／`fishCaught`／hook 廣播，不計花、不計王牌。
+  - 中國結／玉珮：本場下次胡牌 +10%／下次輸錢 -10%，各只持有一個，跨小局保留；`applyAbilityMoney()` 以零和方式由實際贏家／付款者承擔，胡牌畫面與計分板顯示 `中國結 +10%`、`玉珮 -10%`。HUD 持有徽章在 `#itemsHeld`。
+  - 利是：即時拿全場資金 1～10%，由其他座位按資金比例扣款（不印錢、不把別人扣到 0）；破洞錢包：即時失去自己資金 1～10%（最少 $1），歸零即時破產結束。房主擲骰、扣錢並廣播 `item` + `match`。
+  - 羅盤／墨筆：共用 `#itemPicker` 模態框選風牌或選手牌；墨筆排除花牌與 WILD。道具選擇中海底仍運行，取消即放棄效果。
+  - 胡牌通知攜帶 `itemFlags`，確保 guest 與 host 用相同旗標結算；道具旗標用完即清。
+  - 驗證：`items` 10/0、`abilities` 20/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 13/0、`custom-patterns` 10/0；瀏覽器 `browser-item-drop` 20/0、`browser-abilities-all` 49/0、`browser-character-tip` 28/0、`browser-giraffe-peek` 40/0、`browser-king-tiles` 31/0、`browser-scoring-fixes` 27/0、`browser-ai-discard` 通過。
+- 1.4.202：用戶要求技能真正影響勝負金錢、蜜蜂／熊貓同朱雀要喺胡牌訊息顯示、猴子破產要核實。
   - 根因：舊 `applyAbilityMoney()` 只改動單一座位嘅 delta，招財貓加成／朱雀 ×2 係凭空印錢，玄武減免係凭空消錢。現在改為零和轉帳：招財貓／連勝／朱雀 ×2 嘅額外收益由實際付款者承擔（`payerExtraBySeat`），玄武慳咗嘅錢由贏家少收（`winnerReductionBySeat`）；`distributeInteger()` 用最大餘數法確保四座位總額不變。小豬利息同朱雀復活仍係屋主注入，刻意不守恒。
   - `log.abilities.moneyTransfers` 記錄 `catExtra`／`catStreakExtra`／`phoenixDoubleExtra`／`payerExtra`／`turtleSaved`／`winnerReduction`；`payoutSummary()` 改寫成 `招財貓胡牌收益 +30%，對手多付 $2`、`玄武輸錢減免 30%，少輸 $2／對手少收 $2`、`朱雀下一次胡牌 ×2，對手多付 $8`。計分板再加 `・朱雀 ×2`。
   - 被動令對手破產時 `recordRoundResult()` 會重新判定 `match.over = true`，唔會等到下一局。

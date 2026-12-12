@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.202/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.202/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.202/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.202/);
-  assert.match(readme, /\?v=1\.4\.202/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.203/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.203/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.203/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.203/);
+  assert.match(readme, /\?v=1\.4\.203/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -300,7 +300,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /function rollKingTile\(/);
   assert.match(game, /function kingCountForSeat\(/);
   assert.match(game, /\? \(id !== 'WILD' && rollKingTile\(\)\)/);
-  assert.match(game, /king: rollKingTile\(\),/);
+  assert.match(game, /king: itemId \? false : rollKingTile\(\),/);
   assert.match(game, /king: Boolean\(fish\.king\),/);
   assert.match(game, /function applyKingBonus\(/);
   assert.match(game, /id: '王牌', name: '王牌', fan: kingCount/);
@@ -701,7 +701,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /對手多付/);
   assert.match(game, /對手少收/);
   assert.match(game, /朱雀下一次胡牌 ×2/);
-  assert.match(game, /return '朱雀 ×2'/);
+  assert.match(game, /parts\.push\('朱雀 ×2'\)/);
   assert.match(game, /id === 'bee' \? '蜜蜂' : id === 'panda-raft' \? '熊貓' : null/);
   assert.match(game, /\{ id: passiveName, name: passiveName, fan: bonus \}/);
 
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.202/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.202/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.203/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.203/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.202/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.203/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
@@ -1187,6 +1187,26 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   const wav = readFileSync('assets/audio/mahjong-tile-thud.wav');
   assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.equal(wav.subarray(8, 12).toString('ascii'), 'WAVE');
+});
+
+test('1.4.203 海底道具與選擇器接線', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const game = readFileSync('js/game.js', 'utf8');
+  const items = readFileSync('js/items.js', 'utf8');
+  const css = readFileSync('css/style.css', 'utf8');
+  assert.match(items, /ITEM_SPAWN_CHANCE = FLOWER_CHANCE \/ 2/);
+  assert.match(items, /'knot'.*'jade'.*'lai-see'.*'pocket'.*'compass'.*'ink'/s);
+  assert.match(game, /const itemId = Math\.random\(\) < ITEM_DROP_CHANCE \? randomItemId\(\) : null/);
+  assert.match(game, /function applyItemPickup\(/);
+  assert.match(game, /function applyItemNotice\(/);
+  assert.match(game, /function chooseCompassWind\(/);
+  assert.match(game, /function chooseInkTile\(/);
+  assert.match(game, /itemEarn: heldItems\.knot/);
+  assert.match(game, /itemReduce: heldItems\.jade/);
+  assert.match(game, /net\.on\('item'/);
+  assert.match(html, /id="itemPicker"/);
+  assert.match(html, /id="itemsHeld"/);
+  assert.match(css, /\.item-picker-options\.item-picker-hand/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

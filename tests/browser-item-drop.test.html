@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>海底道具回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-4" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? `：${extra}` : ''}`);
+      };
+      const realRandom = win.Math.random;
+      const withRandom = (values, fn) => {
+        let index = 0;
+        win.Math.random = () => values[Math.min(index++, values.length - 1)];
+        try { return fn(); } finally { win.Math.random = realRandom; }
+      };
+      const seat = (id, character) => ({ seat: id, name: `P${id}`, wind: 'ESWN'[id], isBot: false, playerId: null, character });
+      const resetLobby = () => {
+        mf.game.mode = 'solo';
+        mf.game.seat = 0;
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.game.players = [seat(0, 'cat-boat'), seat(1, 'bee'), seat(2, 'turtle'), seat(3, 'pig')];
+        mf.game.match = {
+          active: true, money: [100, 100, 100, 100], winds: 1, base: 1, minFan: 0,
+          fanCap: Infinity, handNumber: 0, dealerSeat: 0, repeatCount: 0,
+          history: [], lastPayout: null, over: false, winner: null,
+        };
+        mf.game.abilityState = {};
+        for (let i = 0; i < 4; i += 1) {
+          mf.game.abilityState[i] = {
+            cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false,
+            itemKnot: false, itemJade: false,
+          };
+        }
+        mf.game.seenItems.clear();
+        mf.game.pendingItemPick = null;
+        mf.game.itemBankruptShown = false;
+        mf.game.hand = [];
+        mf.game.fish = [];
+        mf.game.lastDraw = null;
+      };
+      const toastText = () => doc.getElementById('toast')?.textContent ?? '';
+
+      try {
+        // 1. Drop odds and spawn shape.
+        resetLobby();
+        check('道具機率約為花牌一半', Math.abs(mf.ITEM_SPAWN_CHANCE - mf.FLOWER_SPAWN_CHANCE / 2) < 1e-12,
+          `${mf.ITEM_SPAWN_CHANCE} / ${mf.FLOWER_SPAWN_CHANCE}`);
+        // spawnFish rolls direction, speed and speedFactor before the item roll.
+        withRandom([0.5, 0.5, 0.5, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5], () => {
+          mf.game.fish = [];
+          mf.spawnFish(1);
+        });
+        check('海底會生成道具而不是牌',
+          mf.game.fish[0]?.itemId === 'knot' && mf.game.fish[0]?.tileId === null,
+          JSON.stringify(mf.game.fish[0]));
+        check('道具不是花也不是王牌',
+          mf.game.fish[0]?.king === false && mf.game.fish[0]?.memoryFlip === false);
+        withRandom([0.5], () => { mf.game.fish = []; mf.spawnFish(1); });
+        check('大部分時候仍是普通牌', !mf.game.fish[0]?.itemId && Boolean(mf.game.fish[0]?.tileId));
+
+        // 2. Holdable items: toast + one-at-a-time.
+        resetLobby();
+        mf.applyItemPickup({ seat: 0, itemId: 'knot', actionId: 'k1' });
+        check('中國結持有並顯示效果', mf.game.abilityState[0].itemKnot && toastText().includes('+10%'), toastText());
+        mf.applyItemPickup({ seat: 0, itemId: 'knot', actionId: 'k2' });
+        check('中國結不能疊加', toastText().includes('不能疊加'), toastText());
+        mf.applyItemPickup({ seat: 1, itemId: 'jade', actionId: 'j1' });
+        check('玉珮持有並顯示效果', mf.game.abilityState[1].itemJade && toastText().includes('玉珮'), toastText());
+
+        // 3. 利是: 10% of the whole lobby, paid by the other three seats.
+        resetLobby();
+        withRandom([0.9], () => mf.applyItemPickup({ seat: 0, itemId: 'lai-see', actionId: 'l1' }));
+        check('利是按全場資金 10% 即時入帳',
+          mf.game.match.money[0] === 140 && toastText().includes('$40'),
+          `${mf.game.match.money.join(',')} / ${toastText()}`);
+        check('利是零和轉帳', mf.game.match.money.reduce((a, b) => a + b, 0) === 400);
+
+        // 4. 破洞錢包: minimum $1 and bankruptcy.
+        resetLobby();
+        withRandom([0], () => mf.applyItemPickup({ seat: 2, itemId: 'pocket', actionId: 'p1' }));
+        check('破洞錢包最少扣 $1', mf.game.match.money[2] === 99, String(mf.game.match.money[2]));
+        resetLobby();
+        mf.game.match.money[2] = 1;
+        withRandom([0], () => mf.applyItemPickup({ seat: 2, itemId: 'pocket', actionId: 'p2' }));
+        check('破洞錢包可以破產並結束比賽',
+          mf.game.match.money[2] === 0 && mf.game.match.over === true
+          && doc.getElementById('overlay')?.textContent.includes('破產'));
+
+        // 5. Multiplayer-safe item metadata.
+        resetLobby();
+        mf.applySea({ fish: [{
+          id: 'f9', tileId: null, itemId: 'jade', king: false,
+          x: 0.4, y: 500, vx: 0, vy: 0, rotation: 0, phase: 0, age: 1, memoryFlip: false,
+        }] });
+        check('海底快照保留道具', mf.game.fish[0]?.itemId === 'jade', JSON.stringify(mf.game.fish[0]));
+        mf.game.pendingCatch = 'f9';
+        mf.applyFishCaught({ fishId: 'f9', seat: 0, tileId: null, itemId: 'jade', king: false });
+        check('釣到道具不進手牌', mf.game.lastDraw?.source === 'item'
+          && mf.game.lastDraw?.itemId === 'jade' && mf.game.hand.length === 0);
+
+        // 6. Pickers.
+        resetLobby();
+        mf.game.hand = mf.handFrom(['m1', 'm2', 'p3', 's4', 'E']);
+        mf.updateHUD();
+        mf.openItemPicker('compass');
+        const windButtons = [...doc.querySelectorAll('#itemPickerOptions .item-picker-btn')];
+        check('羅盤提供四張風牌', windButtons.length === 4, String(windButtons.length));
+        windButtons[0].click();
+        check('羅盤把選中的風牌加入手牌',
+          mf.game.hand.some((tile) => tile.id === 'E') && mf.game.lastDraw?.id === 'E',
+          mf.game.hand.map((tile) => tile.id).join(','));
+        resetLobby();
+        mf.game.hand = mf.handFrom(['m1', 'm2', 'p3', 's4']);
+        mf.updateHUD();
+        mf.openItemPicker('ink');
+        const handButtons = [...doc.querySelectorAll('#itemPickerOptions .item-picker-btn')];
+        check('墨筆列出自己的手牌', handButtons.length === 4, String(handButtons.length));
+        withRandom([0.5], () => handButtons[0].click());
+        const converted = mf.game.hand[0].id;
+        check('墨筆只轉成非花牌',
+          converted !== 'm1' && !mf.ITEM_DEFS[converted] && !['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'].includes(converted),
+          converted);
+
+        // 7. Win-screen effect rows and flag consumption.
+        resetLobby();
+        const flags = { knot: [true, false, false, false], jade: [false, true, false, false] };
+        mf.recordRoundResult({
+          winner: 0, result: { totalFan: 3 }, selfDraw: true, itemFlags: flags,
+        });
+        const summary = mf.payoutSummary(mf.game.match.lastPayout);
+        check('胡牌畫面寫出中國結效果', summary.includes('中國結下次胡牌 +10%'), summary);
+        check('胡牌畫面寫出玉珮效果', summary.includes('玉珮輸錢減免 10%'), summary);
+        check('道具效果用完即清',
+          mf.game.abilityState[0].itemKnot === false && mf.game.abilityState[1].itemJade === false);
+      } catch (error) {
+        errors.push(String(error));
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>

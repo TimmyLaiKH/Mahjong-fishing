@@ -136,7 +136,7 @@ export function createMusic() {
   // (assets/audio/faster_mahjong_playing.m4a). Both follow the effects switch
   // and the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.202';
+  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.203';
   // Pre-create a small pool so a tile play never pays a fresh network fetch +
   // decode cost. Each element is loaded once at start-up; tile() just resets
   // currentTime and calls play(), so the sound begins instantly.

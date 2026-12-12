@@ -6,19 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.202';
-import { createMusic } from './audio.js?v=1.4.86';
-import { createNet, randomPlayerId } from './net.js?v=1.4.69';
+} from './tiles.js?v=1.4.203';
+import { createMusic } from './audio.js?v=1.4.203';
+import { createNet, randomPlayerId } from './net.js?v=1.4.203';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.202';
+} from './rules.js?v=1.4.203';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
-  cooldownReady, startCooldown,
-} from './abilities.js?v=1.4.202';
+  cooldownReady, startCooldown, WILDCARD_ID,
+} from './abilities.js?v=1.4.203';
+import {
+  ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
+  FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
+  laiSeeTransfer, pocketLoss,
+} from './items.js?v=1.4.203';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -31,7 +36,10 @@ const ui = {
   peekPanel: el('peekPanel'), inkOverlay: el('inkOverlay'),
   characterTip: el('characterTip'), characterTipName: el('characterTipName'),
   characterTipKind: el('characterTipKind'), characterTipDesc: el('characterTipDesc'),
-  tilesMeta: el('tilesMeta'), flowers: el('flowers'),
+  tilesMeta: el('tilesMeta'), flowers: el('flowers'), itemsHeld: el('itemsHeld'),
+  itemPicker: el('itemPicker'), itemPickerTitle: el('itemPickerTitle'),
+  itemPickerHint: el('itemPickerHint'), itemPickerOptions: el('itemPickerOptions'),
+  itemPickerCancel: el('itemPickerCancel'),
   claimBar: el('claimBar'), claimWho: el('claimWho'), claimTile: el('claimTile'),
   claimTimer: el('claimTimer'), claimActions: el('claimActions'),
   claimProgress: el('claimProgress'),
@@ -209,6 +217,8 @@ function aimPendulum() {
 }
 const MAX_FISH = 12;
 const SPAWN_INTERVAL = 1.2;
+/** Sea items spawn at half the flower rate (1/36 vs 1/18). */
+const ITEM_DROP_CHANCE = ITEM_SPAWN_CHANCE;
 /** About one fish in seven briefly flashes its back as a memory test. */
 const MEMORY_FLIP_CHANCE = 1 / 7;
 const MEMORY_FLIP_DELAY = 3;
@@ -329,6 +339,10 @@ const game = {
   winStreak: [0, 0, 0, 0],   // consecutive wins per seat, for 招財貓 連勝
   readySeats: [],           // guest seats that pressed 準備就緒 in the lobby
   seenAbilityActions: new Set(),
+  seenItems: new Set(),     // host-broadcast item ids already applied on this device
+  pendingItemPick: null,    // 'compass' | 'ink' waiting for the local hook to return
+  itemPickerMode: null,     // which selector is currently open
+  itemBankruptShown: false, // one bankruptcy overlay per pocket-with-hole disaster
   pendingPeek: null,        // { seat, target, tiles, melds, until } — giraffe result
   peekKey: null,            // signature of the rendered peek card
   inkUntil: {},
@@ -523,6 +537,9 @@ function resetMatch(setup = game.matchSetup, dealerSeat = null) {
       cooldowns: { squid: 0, giraffe: 0, monkey: 0, penguin: 0 },
       phoenixRevived: false,
       phoenixDoublePending: false,
+      // 中國結／玉珮 last for the current match, not just this hand.
+      itemKnot: false,
+      itemJade: false,
     };
   }
   updateScoreUI();
@@ -646,7 +663,7 @@ const modalOpen = () => [...document.querySelectorAll('.modal.show')]
 // These in-game panels are informational only: opening 設定, 玩法說明, 計分 or a
 // 重來這局 vote must not freeze the shared sea on any device. They still block
 // direct canvas/keypad input through paused() below.
-const MOVING_MODALS = new Set(['helpPanel', 'settingsPanel', 'scorePanel', 'giraffeTargetPicker']);
+const MOVING_MODALS = new Set(['helpPanel', 'settingsPanel', 'scorePanel', 'giraffeTargetPicker', 'itemPicker']);
 const keepsSeaMoving = (modal) => MOVING_MODALS.has(modal.id)
   || (modal === ui.overlay && modal.querySelector('h2')?.textContent === '重新開始投票');
 const simulationPaused = () => document.hidden || [...document.querySelectorAll('.modal.show')]
@@ -1292,6 +1309,10 @@ function resetAbilityState() {
     abilityStateFor(seat).cooldowns = {};
   }
   game.seenAbilityActions = new Set();
+  game.seenItems = new Set();
+  game.pendingItemPick = null;
+  game.itemBankruptShown = false;
+  closeItemPicker();
   game.pendingPeek = null;
   game.peekKey = null;
   cancelFreezeSelection();
@@ -1580,10 +1601,12 @@ function handleCatchRequest(msg, rejectIfMissing = false) {
   // tile to every device; a guest must never re-roll it on receipt.
   const result = {
     t: 'fishCaught', fishId: fish.id, seat: msg.seat, tileId: fish.tileId,
+    itemId: fish.itemId ?? null,
     king: Boolean(fish.king),
   };
   if (game.mode === 'multi') net.broadcast(result);
   applyFishCaught(result, fish);
+  if (fish.itemId) applyItemPickup({ seat: msg.seat, itemId: fish.itemId });
   return true;
 }
 
@@ -1593,28 +1616,34 @@ function applyFishCaught(msg, caughtFish = null) {
     game.fish = game.fish.filter((fish) => fish.id !== msg.fishId);
   }
   const ai = game.aiStates[msg.seat];
-  if (ai) assignCatchToAi(msg.seat, msg.tileId, msg.king);
+  if (ai) assignCatchToAi(msg.seat, msg.tileId, msg.king, msg.itemId);
   if (msg.seat === game.seat && !ai) {
-    const flower = isFlower(msg.tileId);
+    const itemId = msg.itemId ?? null;
+    const flower = !itemId && isFlower(msg.tileId);
     const pendingKong = game.kongChain > 0;
-    const kongReplacement = pendingKong && !flower;
+    const kongReplacement = pendingKong && !flower && !itemId;
     game.pendingCatch = null;
     game.lastDraw = {
-      id: msg.tileId,
+      id: itemId ? `item:${itemId}` : msg.tileId,
       uid: game.nextUid++,
-      source: flower ? 'flower' : (kongReplacement ? 'kong' : 'fish'),
+      source: itemId ? 'item' : (flower ? 'flower' : (kongReplacement ? 'kong' : 'fish')),
+      itemId,
       king: Boolean(msg.king),
-      // A flower caught while a kong replacement is pending still breaks the
-      // chain, but finishReel() needs to know so it can refuse 槓上開花.
+      // A flower or item caught while a kong replacement is pending breaks the
+      // chain, so finishReel() must not grant 槓上開花／連槓開花.
       fromKong: pendingKong,
     };
     if (!kongReplacement) resetKongChain(game.seat);
     setState(S.REELING);
-    setStatus(flower
+    setStatus(itemId
       ? (pendingKong
-        ? `釣到花牌 ${tileName(msg.tileId)}！連槓中斷，再釣一張牌。`
-        : `釣到花牌 ${tileName(msg.tileId)}！再釣一張牌。`)
-      : `釣到 ${tileName(msg.tileId)}！`);
+        ? `釣到${ITEM_DEFS[itemId]?.name ?? '道具'}！連槓中斷。`
+        : `釣到${ITEM_DEFS[itemId]?.name ?? '道具'}！`)
+      : (flower
+        ? (pendingKong
+          ? `釣到花牌 ${tileName(msg.tileId)}！連槓中斷，再釣一張牌。`
+          : `釣到花牌 ${tileName(msg.tileId)}！再釣一張牌。`)
+        : `釣到 ${tileName(msg.tileId)}！`));
   } else if (game.pendingCatch === msg.fishId) {
     game.pendingCatch = null;
     setStatus('這張牌被別人釣走了！');
@@ -1640,6 +1669,22 @@ function checkCatch() {
 }
 
 function finishReel() {
+  if (game.lastDraw?.source === 'item') {
+    // Items never enter the hand. 羅盤／墨筆 still need a local choice, so the
+    // rod returns home first and then opens the picker beside the HUD.
+    const itemId = game.lastDraw.itemId;
+    const waitingForKongReplacement = Boolean(game.lastDraw.fromKong);
+    game.lastDraw = null;
+    if (!waitingForKongReplacement) game.grabPending = false;
+    renderClaimBoxes();
+    setState(S.AWAIT_CAST);
+    if (game.pendingItemPick === itemId && (itemId === 'compass' || itemId === 'ink')) {
+      game.pendingItemPick = null;
+      openItemPicker(itemId);
+    }
+    if (waitingForKongReplacement) setStatus('道具中斷連槓，再釣一張牌。');
+    return;
+  }
   if (game.lastDraw?.source === 'flower') {
     // A flower never enters the hand. If it was caught while a kong replacement
     // was pending, it breaks the chain: the next tile is an ordinary fish, not
@@ -2517,6 +2562,10 @@ function resetAiRod(state, minWait = 0.35) {
   rod.hookLen = 0;
   rod.phase = 'swing';
   rod.wait = minWait + Math.random() * 0.9;
+  state.caught = null;
+  state.caughtKing = false;
+  state.caughtItem = null;
+  state.caughtFromKong = false;
 }
 
 function createAiState(seat) {
@@ -2533,6 +2582,7 @@ function createAiState(seat) {
     kongOrigin: null,
     caughtFromKong: false,
     caughtKing: false,
+    caughtItem: null,
     firstFished: false,
     mustDiscard: false,
     openingReady: false,
@@ -2681,11 +2731,12 @@ function aiCheckCatch(state) {
 
 /** Contact only grabs the fish: like the human seat, the AI keeps the hook
  *  extended and must reel it all the way back before the tile enters its hand. */
-function assignCatchToAi(seat, tileId, king = false) {
+function assignCatchToAi(seat, tileId, king = false, itemId = null) {
   const state = game.aiStates[seat];
   if (!state) return;
   state.caught = tileId;
   state.caughtKing = Boolean(king);
+  state.caughtItem = itemId ?? null;
   state.caughtFromKong = state.kongChain > 0;
   state.rod.phase = 'reeling';
 }
@@ -2696,9 +2747,18 @@ function finishAiReel(state) {
   const seat = state.seat;
   const caughtKing = Boolean(state.caughtKing);
   const caughtFromKong = Boolean(state.caughtFromKong);
+  const caughtItem = state.caughtItem ?? null;
   state.caught = null;
   state.caughtKing = false;
   state.caughtFromKong = false;
+  state.caughtItem = null;
+  if (caughtItem) {
+    // The host already applied this item at catch time. AI compass swaps in a
+    // wind tile above; every other item simply returns the empty hook home.
+    resetKongChain(seat);
+    resetAiRod(state);
+    return;
+  }
   if (!tileId) {
     resetAiRod(state);
     return;
@@ -3070,6 +3130,7 @@ function commitAiWin(seat, result, fanTotal = null, meta = {}) {
     discarder: kongClaim ? kongClaim.discarder : (selfDraw ? null : (meta.discarder ?? null)),
     selfDraw,
     kongClaim: Boolean(kongClaim),
+    itemFlags: itemFlagsSnapshot(),
   };
   if (game.mode === 'multi') {
     if (net.isHost) {
@@ -3255,7 +3316,7 @@ function currentRoundKey() {
 
 /** Settle one finished hand and keep the money/dealer state in sync. */
 function recordRoundResult({ winner = null, discarder = null, result = null,
-  selfDraw = false, kongClaim = false } = {}) {
+  selfDraw = false, kongClaim = false, itemFlags = null } = {}) {
   const match = game.match;
   if (!match || match.over) return null;
   // A guest may see the win message and the host's match snapshot in either
@@ -3309,6 +3370,9 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
   // silently skipped the Cat/Turtle adjustments. Keep the scalars on the log
   // for display, and give the pure engine one four-seat array per percentage.
   const seats = [0, 1, 2, 3];
+  // 中國結／玉珮 survive across hands in the current match, so the win notice
+  // carries the authoritative snapshot from the deciding device.
+  const heldItems = itemFlagsFromMeta(itemFlags);
   const applied = applyAbilityMoney({
     before: beforeMoney,
     settledMoney: settled.money,
@@ -3319,6 +3383,10 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     catStreakPct: seats.map(() => catStreakPct),
     earnPct: seats.map(() => earnPct),
     losePct: seats.map(() => losePct),
+    itemEarn: heldItems.knot,
+    itemEarnPct: seats.map(() => ITEM_EARN_PCT),
+    itemReduce: heldItems.jade,
+    itemReducePct: seats.map(() => ITEM_REDUCE_PCT),
   });
   // `log.after` is what renderStandings() subtracts from `log.before`; it must
   // carry the post-passive purse or the HUD shows the un-boosted payout.
@@ -3334,9 +3402,12 @@ function recordRoundResult({ winner = null, discarder = null, result = null,
     earnPct, losePct, catStreakPct,
     revived: applied.revived, doublePending: applied.doublePending,
     winStreak,
+    itemFlags: heldItems,
   };
   for (let seat = 0; seat < 4; seat += 1) {
     abilityStateFor(seat).phoenixDoublePending = Boolean(applied.doublePending?.[seat]);
+    abilityStateFor(seat).itemKnot = Boolean(applied.nextItemEarn?.[seat]);
+    abilityStateFor(seat).itemJade = Boolean(applied.nextItemReduce?.[seat]);
   }
   // A passive can push an opponent below zero even when the pure payout did
   // not; that must end the match just like an ordinary bankruptcy.
@@ -3407,6 +3478,14 @@ function payoutSummary(log = game.match?.lastPayout) {
   }
   if (winner !== null && winner !== undefined && phoenixExtra > 0) {
     lines.push(`朱雀下一次胡牌 ×2，對手多付 ${moneyText(phoenixExtra)}`);
+  }
+  const itemKnotExtra = Number(transfers.itemEarnExtra) || 0;
+  if (winner !== null && winner !== undefined && itemKnotExtra > 0) {
+    lines.push(`中國結下次胡牌 +${Math.round(ITEM_EARN_PCT * 100)}%，對手多付 ${moneyText(itemKnotExtra)}`);
+  }
+  const itemSaved = Number(transfers.itemSaved) || 0;
+  if (itemSaved > 0) {
+    lines.push(`玉珮輸錢減免 ${Math.round(ITEM_REDUCE_PCT * 100)}%，少輸 ${moneyText(itemSaved)}／對手少收 ${moneyText(itemSaved)}`);
   }
   for (const change of abilities?.changes ?? []) {
     if (change.character !== 'turtle' || change.delta >= 0 || losePct <= 0) continue;
@@ -3912,6 +3991,7 @@ function commitWin(result, { discarder = null, selfDraw = null } = {}) {
     discarder: kongClaim ? kongClaim.discarder : (isSelfDraw ? null : discarder),
     selfDraw: isSelfDraw,
     kongClaim: Boolean(kongClaim),
+    itemFlags: itemFlagsSnapshot(),
   };
   game.pendingAiClaims = [];
   if (game.mode === 'multi') {
@@ -4206,7 +4286,10 @@ function showStealToast(casterSeat, victimSeat, amount) {
 
 function abilityStateFor(seat) {
   if (!game.abilityState[seat]) {
-    game.abilityState[seat] = { cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false };
+    game.abilityState[seat] = {
+      cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false,
+      itemKnot: false, itemJade: false,
+    };
   }
   if (!game.abilityState[seat].cooldowns) game.abilityState[seat].cooldowns = {};
   return game.abilityState[seat];
@@ -4511,6 +4594,239 @@ function applyAbilityResult(msg) {
   }
   renderAbilityButtons();
   syncInkOverlay();
+}
+
+/* ------------------------------------------------------------------ *
+ * Sea items (1.4.203)
+ *
+ * The host owns every random roll and every money change. A pickup notice is
+ * broadcast to all four devices so the HUD, toast and the next settlement all
+ * agree on who holds 中國結／玉珮.
+ * ------------------------------------------------------------------ */
+
+/** Snapshot used by win notices: guests must settle with the same held flags. */
+function itemFlagsSnapshot() {
+  return {
+    knot: [0, 1, 2, 3].map((seat) => Boolean(abilityStateFor(seat).itemKnot)),
+    jade: [0, 1, 2, 3].map((seat) => Boolean(abilityStateFor(seat).itemJade)),
+  };
+}
+
+/** Prefer the winner's authoritative snapshot; older notices fall back locally. */
+function itemFlagsFromMeta(meta = null) {
+  const local = itemFlagsSnapshot();
+  // Accept both a win `meta` wrapper and the bare flags passed to settlement.
+  const flags = meta?.itemFlags ?? meta;
+  return {
+    knot: [0, 1, 2, 3].map((seat) => (typeof flags?.knot?.[seat] === 'boolean'
+      ? flags.knot[seat] : local.knot[seat])),
+    jade: [0, 1, 2, 3].map((seat) => (typeof flags?.jade?.[seat] === 'boolean'
+      ? flags.jade[seat] : local.jade[seat])),
+  };
+}
+
+function showItemToast(msg) {
+  const def = ITEM_DEFS[msg.itemId];
+  if (!def) return;
+  const mine = msg.seat === game.seat;
+  const who = mine ? '你' : scoreSeatName(msg.seat);
+  const amount = moneyText(msg.amount ?? 0);
+  if (msg.itemId === 'knot' || msg.itemId === 'jade') {
+    if (mine) showToast(msg.held
+      ? `已持有${def.name}，效果不能疊加。`
+      : `你拾得${def.name}！${def.desc}`);
+    else showToast(`${who} 拾得${def.name}！`);
+  } else if (msg.itemId === 'lai-see') {
+    showToast(mine
+      ? `你拾得利是！獲得 ${amount}（全場資金 ${msg.pct ?? 0}%）。`
+      : `${who} 拾得利是！獲得 ${amount}。`);
+  } else if (msg.itemId === 'pocket') {
+    showToast(mine
+      ? `你拾得破洞錢包！失去 ${amount}（資金 ${msg.pct ?? 0}%），剩餘 ${moneyText(msg.remaining ?? 0)}。`
+      : `${who} 拾得破洞錢包！失去 ${amount}。`);
+  } else {
+    showToast(mine ? `你拾得${def.name}！${def.desc}` : `${who} 拾得${def.name}！`);
+  }
+}
+
+function showItemBankruptEnd(seat, itemId, amount, pct) {
+  if (game.itemBankruptShown) return;
+  game.itemBankruptShown = true;
+  if (game.match) game.match.over = true;
+  const def = ITEM_DEFS[itemId];
+  showHandEndOverlay({
+    title: '破產',
+    message: `${scoreSeatName(seat)}拾得${def?.name ?? '道具'}失去 ${moneyText(amount ?? 0)}（資金 ${pct ?? 0}%），資金為0或以下，比賽結束！`,
+  });
+}
+
+/** Apply one host-broadcast pickup notice; never re-roll or re-charge money. */
+function applyItemNotice(msg) {
+  if (!msg || !ITEM_DEFS[msg.itemId]) return;
+  const key = msg.actionId ?? `${msg.seat}:${msg.itemId}:${Date.now()}`;
+  if (game.seenItems.has(key)) return;
+  game.seenItems.add(key);
+  const state = abilityStateFor(msg.seat);
+  if (msg.itemId === 'knot' && !msg.held) state.itemKnot = true;
+  if (msg.itemId === 'jade' && !msg.held) state.itemJade = true;
+  if ((msg.itemId === 'compass' || msg.itemId === 'ink') && msg.seat === game.seat) {
+    game.pendingItemPick = msg.itemId;
+    // The notice can beat the returning hook; open now only if the rod is home.
+    if (game.state === S.AWAIT_CAST && !modalOpen()) {
+      game.pendingItemPick = null;
+      openItemPicker(msg.itemId);
+    }
+  }
+  if (msg.bankrupt) showItemBankruptEnd(msg.seat, msg.itemId, msg.amount, msg.pct);
+  showItemToast(msg);
+  updateHUD();
+}
+
+/** Host/solo: roll and apply an item at the instant its fish is hooked. */
+function applyItemPickup({ seat, itemId, actionId = null }) {
+  const def = ITEM_DEFS[itemId];
+  if (!def) return;
+  const state = abilityStateFor(seat);
+  const notice = {
+    t: 'item', seat, itemId,
+    actionId: actionId ?? `${Date.now()}-${seat}-${itemId}-${Math.random()}`,
+  };
+  const ai = game.aiStates[seat];
+  if (itemId === 'knot' || itemId === 'jade') {
+    const field = itemId === 'knot' ? 'itemKnot' : 'itemJade';
+    notice.held = Boolean(state[field]);
+    state[field] = true;
+  } else if (itemId === 'lai-see') {
+    const pct = randomGoldPercent();
+    const result = laiSeeTransfer({
+      money: game.match?.money ?? [0, 0, 0, 0],
+      seat, pct, activeSeats: activeSeatIndices(),
+    });
+    if (game.match) game.match.money = result.money;
+    notice.pct = result.pct;
+    notice.amount = result.amount;
+    notice.houseCredit = result.houseCredit;
+  } else if (itemId === 'pocket') {
+    const pct = randomGoldPercent();
+    const result = pocketLoss({ money: game.match?.money ?? [0, 0, 0, 0], seat, pct });
+    if (game.match) game.match.money[seat] = result.money;
+    notice.pct = result.pct;
+    notice.amount = result.amount;
+    notice.remaining = result.money;
+    notice.bankrupt = result.bankrupt;
+    if (result.bankrupt) showItemBankruptEnd(seat, itemId, result.amount, result.pct);
+  } else if (itemId === 'compass') {
+    const wind = WINDS[Math.floor(Math.random() * WINDS.length)];
+    notice.windTile = wind;
+    if (ai) {
+      // The AI takes a wind tile as its draw through the normal reel path.
+      state.caught = wind;
+      state.caughtItem = null;
+      state.caughtKing = false;
+      state.rod.phase = 'reeling';
+    } else if (seat === game.seat) {
+      game.pendingItemPick = 'compass';
+    }
+  } else if (itemId === 'ink') {
+    if (ai) {
+      const candidates = state.hand
+        .map((tile, index) => ({ tile, index }))
+        .filter(({ tile }) => tile.id !== WILDCARD_ID)
+        .map(({ index }) => index);
+      const index = candidates.length
+        ? candidates[Math.floor(Math.random() * candidates.length)] : 0;
+      if (state.hand[index]) {
+        const previous = state.hand[index].id;
+        const next = randomNonFlowerTile();
+        state.hand[index].id = next;
+        notice.fromTile = previous;
+        notice.toTile = next;
+      }
+    } else if (seat === game.seat) {
+      game.pendingItemPick = 'ink';
+    }
+  }
+  if (game.mode === 'multi' && net.isHost) {
+    net.broadcast(notice);
+    net.broadcast({ t: 'match', match: cloneMatch(game.match) });
+  }
+  applyItemNotice(notice);
+  updateHUD();
+}
+
+function closeItemPicker() {
+  if (!ui.itemPicker) return;
+  ui.itemPicker.classList.remove('show');
+  ui.itemPicker.hidden = true;
+  if (ui.itemPickerOptions) ui.itemPickerOptions.innerHTML = '';
+  game.itemPickerMode = null;
+}
+
+/** 羅盤 picks a wind tile; 墨筆 picks one of the player's own tiles. */
+function openItemPicker(itemId) {
+  if (!ui.itemPicker || !ITEM_DEFS[itemId]) return;
+  closeItemPicker();
+  game.itemPickerMode = itemId;
+  ui.itemPickerTitle.textContent = itemId === 'compass' ? '羅盤・選擇風牌' : '墨筆・選擇手牌';
+  ui.itemPickerHint.textContent = ITEM_DEFS[itemId].desc;
+  ui.itemPickerOptions.className = `item-picker-options${itemId === 'ink' ? ' item-picker-hand' : ''}`;
+  if (itemId === 'compass') {
+    for (const wind of WINDS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'item-picker-btn skill-target-btn';
+      const tile = document.createElement('span');
+      tile.className = 'item-picker-tile';
+      addTileTo(tile, wind);
+      const label = document.createElement('span');
+      label.className = 'skill-target-text';
+      label.textContent = `${tileName(wind)}風 ${wind}`;
+      button.append(tile, label);
+      button.addEventListener('click', () => chooseCompassWind(wind));
+      ui.itemPickerOptions.appendChild(button);
+    }
+  } else {
+    game.hand.forEach((tile, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'item-picker-btn skill-target-btn';
+      const face = document.createElement('span');
+      face.className = 'item-picker-tile';
+      addTileTo(face, tile);
+      button.appendChild(face);
+      button.addEventListener('click', () => chooseInkTile(index));
+      ui.itemPickerOptions.appendChild(button);
+    });
+  }
+  ui.itemPicker.hidden = false;
+  openModal('itemPicker');
+}
+
+function chooseCompassWind(wind) {
+  if (game.itemPickerMode !== 'compass') return;
+  closeItemPicker();
+  if (!WINDS.includes(wind)) return;
+  const uid = game.nextUid++;
+  game.hand.push({ id: wind, uid });
+  sortHand();
+  game.lastDraw = { id: wind, uid, source: 'item', itemId: 'compass' };
+  game.grabPending = true;
+  setState(S.RESOLVE_DRAW);
+  resolveDraw();
+  showToast(`羅盤選了${tileName(wind)}風，請打出這張牌。`);
+}
+
+function chooseInkTile(index) {
+  if (game.itemPickerMode !== 'ink') return;
+  closeItemPicker();
+  const tile = game.hand[index];
+  if (!tile) return;
+  const previous = tile.id;
+  const next = randomNonFlowerTile();
+  tile.id = next;
+  game.lastDraw = null;
+  updateHUD();
+  showToast(`墨筆把${tileName(previous)}變成${tileName(next)}。`);
 }
 
 function broadcastOrSend(msg) {
@@ -5813,6 +6129,7 @@ function finishMultiWin(seat, result, fanTotal, meta = {}) {
     result,
     selfDraw,
     kongClaim: Boolean(meta.kongClaim),
+    itemFlags: meta.itemFlags ?? null,
   });
   if (seat === game.seat) {
     game.fanTotal = fanTotal ?? game.fanTotal + (result?.totalFan ?? 0);
@@ -6246,6 +6563,11 @@ function wireNetEvents() {
   });
 
   net.on('fishCaught', (msg) => applyFishCaught(msg));
+
+  net.on('item', (msg) => {
+    // The host rolls and charges items once; guests only mirror the notice.
+    if (!net.isHost) applyItemNotice(msg);
+  });
 
   net.on('flowers', (msg) => {
     if (!Array.isArray(msg.flowers)) return;
@@ -7036,23 +7358,73 @@ function drawFrozenOverlay(f, rotation = 0) {
   ctx.restore();
 }
 
+/** 1.4.203: sea items are canvas tokens, not new image assets. The glyph and
+ *  name travel with the item id, so they look identical on every device. */
+function drawItemToken(context, itemId, x, y, width, height, { rotation = 0, alpha = 1, shadow = true } = {}) {
+  const def = ITEM_DEFS[itemId];
+  if (!def) return;
+  context.save();
+  context.globalAlpha = alpha;
+  context.translate(x, y);
+  if (rotation) context.rotate(rotation);
+  if (shadow) {
+    context.shadowColor = 'rgba(0,0,0,0.45)';
+    context.shadowBlur = 10;
+    context.shadowOffsetY = 5;
+  }
+  const w = width;
+  const h = height;
+  const gradient = context.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+  gradient.addColorStop(0, '#fff8e8');
+  gradient.addColorStop(0.55, def.colour);
+  gradient.addColorStop(1, '#123b4d');
+  context.fillStyle = gradient;
+  context.strokeStyle = 'rgba(255,255,255,0.9)';
+  context.lineWidth = 3;
+  context.beginPath();
+  if (context.roundRect) context.roundRect(-w / 2, -h / 2, w, h, 14);
+  else context.rect(-w / 2, -h / 2, w, h);
+  context.fill();
+  context.stroke();
+  context.shadowColor = 'transparent';
+  context.shadowBlur = 0;
+  context.shadowOffsetY = 0;
+  context.fillStyle = 'rgba(4,32,44,0.28)';
+  context.beginPath();
+  if (context.roundRect) context.roundRect(-w / 2 + 8, -h / 2 + 8, w - 16, h * 0.44, 8);
+  else context.rect(-w / 2 + 8, -h / 2 + 8, w - 16, h * 0.44);
+  context.fill();
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.font = `bold ${Math.round(h * 0.40)}px "Noto Sans TC", sans-serif`;
+  context.fillText(def.glyph, 0, -h * 0.16);
+  context.fillStyle = '#fff';
+  context.font = `bold ${Math.round(h * 0.15)}px "Noto Sans TC", sans-serif`;
+  context.fillText(def.name, 0, h * 0.30);
+  context.restore();
+}
+
 function drawFish() {
   const t = performance.now() / 1000;
   for (const f of game.fish) {
     const rotation = f.rotation + Math.sin(t * 2.4 + f.phase) * 0.07;
-    drawTile(ctx, f.tileId, f.x * view.width, f.y, f.w, f.h, {
-      images: game.images,
-      shadow: true,
-      // Hooked tiles are drawn face-up by drawRod(), so the flash never hides
-      // the tile once the player has caught it.
-      faceDown: fishFaceDown(f),
-      // Each fish has its own full 360° orientation; the small wobble is just
-      // extra life. Never mirror the face, even for fish swimming left.
-      rotation,
-      // 1.4.175: the dragon is baked into the face, so it rotates and scales
-      // with the tile everywhere — including the sea and 副露.
-      king: Boolean(f.king),
-    });
+    if (f.itemId) {
+      drawItemToken(ctx, f.itemId, f.x * view.width, f.y, f.w, f.h, { rotation });
+    } else {
+      drawTile(ctx, f.tileId, f.x * view.width, f.y, f.w, f.h, {
+        images: game.images,
+        shadow: true,
+        // Hooked tiles are drawn face-up by drawRod(), so the flash never hides
+        // the tile once the player has caught it.
+        faceDown: fishFaceDown(f),
+        // Each fish has its own full 360° orientation; the small wobble is just
+        // extra life. Never mirror the face, even for fish swimming left.
+        rotation,
+        // 1.4.175: the dragon is baked into the face, so it rotates and scales
+        // with the tile everywhere — including the sea and 副露.
+        king: Boolean(f.king),
+      });
+    }
     if ((f.frozenUntil ?? 0) > nowSec()) drawFrozenOverlay(f, rotation);
   }
 }
@@ -7185,7 +7557,7 @@ function drawLineAndHook(tipX, tipY, hookX, hookY, width = HOOK_LINE_W) {
   ctx.restore();
 }
 
-function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caughtKing = false) {
+function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caughtKing = false, caughtItem = null) {
   // Opponents ride the same cat-on-boat and hold the same rod as the player,
   // drawn transparent. Their boat rides the seat's own host-clock drift, so
   // every device agrees on where it is without a new network message.
@@ -7242,9 +7614,13 @@ function drawGhostRod(seat, position, phase, caughtTile = null, label = '', caug
   // Show the grabbed tile riding the hook back up, just like the player's rod.
   if (caughtTile && phase === 'reeling') {
     const tileY = Math.min(position.hookY + 112, WORLD_H - TILE_H / 2 - 8);
-    drawTile(ctx, caughtTile, position.hookX, tileY, TILE_W, TILE_H, {
-      images: game.images, shadow: true, king: caughtKing,
-    });
+    if (caughtItem) {
+      drawItemToken(ctx, caughtItem, position.hookX, tileY, TILE_W, TILE_H);
+    } else {
+      drawTile(ctx, caughtTile, position.hookX, tileY, TILE_W, TILE_H, {
+        images: game.images, shadow: true, king: caughtKing,
+      });
+    }
   }
   // Identifier so everyone can tell whose ghost hook this is.
   if (label) {
@@ -7285,13 +7661,13 @@ function renderGhostRods() {
   }
   for (const state of Object.values(game.aiStates)) {
     drawGhostRod(state.seat, aiHookPosition(state), state.rod.phase, state.caught,
-      seatLabel(state.seat), Boolean(state.caughtKing));
+      seatLabel(state.seat), Boolean(state.caughtKing), state.caughtItem ?? null);
   }
   for (const [seat, hook] of Object.entries(game.hookPeers)) {
     const value = Number(seat);
     if (value === game.seat || game.aiStates[value] || !isActiveSeat(value)) continue;
     drawGhostRod(value, { hookX: hook.renderX * view.width, hookY: hook.renderY }, hook.phase,
-      hook.caught, seatLabel(value), Boolean(hook.caughtKing));
+      hook.caught, seatLabel(value), Boolean(hook.caughtKing), hook.caughtItem ?? null);
   }
 }
 
@@ -7364,9 +7740,13 @@ function drawRod() {
   // Show whatever the hook has caught, including flowers and kong replacements.
   if (game.lastDraw && (game.state === S.REELING || game.state === S.RESOLVE_DRAW)) {
     const tileY = Math.min(hookY + 112, WORLD_H - TILE_H / 2 - 8);
-    drawTile(ctx, game.lastDraw.id, hookX, tileY, TILE_W, TILE_H, {
-      images: game.images, shadow: true, king: Boolean(game.lastDraw.king),
-    });
+    if (game.lastDraw.itemId) {
+      drawItemToken(ctx, game.lastDraw.itemId, hookX, tileY, TILE_W, TILE_H);
+    } else {
+      drawTile(ctx, game.lastDraw.id, hookX, tileY, TILE_W, TILE_H, {
+        images: game.images, shadow: true, king: Boolean(game.lastDraw.king),
+      });
+    }
   }
   ctx.restore();
 }
@@ -7513,6 +7893,7 @@ function broadcastSeaSnapshot() {
     fish: game.fish.map((fish) => ({
       id: fish.id,
       tileId: fish.tileId,
+      itemId: fish.itemId ?? null,
       king: Boolean(fish.king),
       // x is a fraction of the host sea, vx a fraction of REFERENCE_W per
       // second; both are device-independent. Never rescale them here.
@@ -7544,6 +7925,7 @@ function applySea(msg) {
     return {
       id: fish.id,
       tileId: fish.tileId,
+      itemId: fish.itemId ?? null,
       king: Boolean(fish.king),
       x: old ? old.x : x,
       y: old ? old.y : fish.y,
@@ -7601,6 +7983,7 @@ function broadcastHookState(dt) {
     t: 'hook', seat: game.seat, x: own.hookX / view.width, y: own.hookY,
     phase: game.state, caught: game.state === S.REELING ? game.lastDraw?.id ?? null : null,
     caughtKing: game.state === S.REELING ? Boolean(game.lastDraw?.king) : false,
+    caughtItem: game.state === S.REELING ? game.lastDraw?.itemId ?? null : null,
   });
   for (const state of Object.values(game.aiStates)) {
     const position = aiHookPosition(state);
@@ -7609,6 +7992,7 @@ function broadcastHookState(dt) {
       x: position.hookX / view.width, y: position.hookY,
       phase: state.rod.phase, caught: state.caught ?? null,
       caughtKing: Boolean(state.caughtKing),
+      caughtItem: state.caughtItem ?? null,
     });
   }
 }
@@ -7632,7 +8016,7 @@ function applyHook(msg) {
   const vy = old && !phaseChanged ? (old.vy ?? 0) * 0.5 + measuredVy * 0.5 : 0;
   game.hookPeers[msg.seat] = {
     x, y, phase: msg.phase, caught: msg.caught ?? null,
-    caughtKing: Boolean(msg.caughtKing), seen: now,
+    caughtKing: Boolean(msg.caughtKing), caughtItem: msg.caughtItem ?? null, seen: now,
     targetX: x, targetY: y, targetAt: now, vx, vy,
     renderX: old?.renderX ?? x, renderY: old?.renderY ?? y,
   };
@@ -7648,11 +8032,15 @@ function spawnFish(count) {
     const speedFactor = 0.8 + Math.random() * 0.4;
     const minY = WATER_TOP + TILE_H / 2 + 30;
     const maxY = WATER_BOTTOM - TILE_H / 2 - 10;
+    // 1.4.203: roll the item first. An item replaces the tile entirely, so it
+    // never becomes a fish, flower or 王牌 — the flower chance stays 8/144.
+    const itemId = Math.random() < ITEM_DROP_CHANCE ? randomItemId() : null;
     game.fish.push({
       id: `f${++game.fishSeq}`,
-      tileId: randomTileKind(),
+      tileId: itemId ? null : randomTileKind(),
+      itemId,
       // 1.4.174: each new sea tile rolls once for 王牌, regardless of dragon count.
-      king: rollKingTile(),
+      king: itemId ? false : rollKingTile(),
       x: direction > 0 ? -TILE_W / view.width : 1 + TILE_W / view.width,
       y: minY + Math.random() * (maxY - minY),
       // Use a fixed reference width, never the host's current canvas width.
@@ -7664,7 +8052,7 @@ function spawnFish(count) {
       rotation: Math.random() * Math.PI * 2,
       phase: Math.random() * Math.PI * 2,
       age: 0,
-      memoryFlip: Math.random() < MEMORY_FLIP_CHANCE,
+      memoryFlip: itemId ? false : Math.random() < MEMORY_FLIP_CHANCE,
     });
   }
   broadcastSeaSnapshot();
@@ -7703,8 +8091,14 @@ function abilityPercentNote(log, seat, delta) {
     ? abilities.changes.find((entry) => entry?.seat === seat)
     : null;
   const character = change?.character ?? abilities[seat]?.character;
+  const transfers = abilities.moneyTransfers ?? {};
+  const parts = [];
+  // Sea items are shown even when the seat has no money passive at all.
+  if (delta > 0 && abilities.itemFlags?.knot?.[seat]
+    && Number(transfers.itemEarnBySeat?.[seat]) > 0) {
+    parts.push(`中國結 +${Math.round(ITEM_EARN_PCT * 100)}%`);
+  }
   if (character === 'cat-boat' && delta > 0) {
-    const parts = [];
     const earn = Number(abilities.earnPct);
     if (Number.isFinite(earn) && earn > 0) {
       parts.push(`招財貓 +${Math.round(earn * 100)}%`);
@@ -7713,17 +8107,20 @@ function abilityPercentNote(log, seat, delta) {
     if ((abilities.winStreak?.[seat] ?? 0) >= 2 && Number.isFinite(streak) && streak > 0) {
       parts.push(`連勝 +${Math.round(streak * 100)}%`);
     }
-    return parts.join('・');
+  }
+  if (character === 'phoenix' && delta > 0
+    && (Number(transfers.phoenixDoubleExtra) || 0) > 0) {
+    parts.push('朱雀 ×2');
   }
   if (character === 'turtle' && delta < 0) {
     const lose = Number(abilities.losePct);
-    if (Number.isFinite(lose) && lose > 0) return `玄武 -${Math.round(lose * 100)}%`;
+    if (Number.isFinite(lose) && lose > 0) parts.push(`玄武 -${Math.round(lose * 100)}%`);
   }
-  if (character === 'phoenix' && delta > 0
-    && (Number(abilities.moneyTransfers?.phoenixDoubleExtra) || 0) > 0) {
-    return '朱雀 ×2';
+  if (delta < 0 && abilities.itemFlags?.jade?.[seat]
+    && Number(transfers.itemSavedBySeat?.[seat]) > 0) {
+    parts.push(`玉珮 -${Math.round(ITEM_REDUCE_PCT * 100)}%`);
   }
-  return '';
+  return parts.join('・');
 }
 
 /** Ranked four-seat purse board, shared by the 計分 panel and hand-end overlay.
@@ -7756,7 +8153,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.145`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.203`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8148,6 +8545,7 @@ function updateHUD() {
   if (ui.seatWind) ui.seatWind.textContent = TILE_INFO[game.seatWind]?.name ?? '';
   updateTimer();
   renderFlowers();
+  renderItemsHeld();
   renderClaim();
   renderHand();
   renderMelds();
@@ -8300,6 +8698,22 @@ function renderFlowers() {
   game.flowers.forEach((id, index) => {
     addTileTo(ui.flowers, { id, king: Boolean(game.flowerKings[index]) }, 'flower-tile');
   });
+}
+
+/** 1.4.203: show the two holdable items so players can see what will fire. */
+function renderItemsHeld() {
+  if (!ui.itemsHeld) return;
+  ui.itemsHeld.innerHTML = '';
+  const state = abilityStateFor(game.seat);
+  const held = ITEM_IDS.filter((id) => (id === 'knot' ? state.itemKnot : (id === 'jade' ? state.itemJade : false)));
+  ui.itemsHeld.hidden = held.length === 0;
+  for (const id of held) {
+    const chip = document.createElement('span');
+    chip.className = 'held-item';
+    chip.title = ITEM_DEFS[id].desc;
+    chip.textContent = `${ITEM_DEFS[id].glyph} ${ITEM_DEFS[id].name}`;
+    ui.itemsHeld.appendChild(chip);
+  }
 }
 
 function updateTimer() {
@@ -8757,6 +9171,7 @@ function showMenu() {
   if (ui.abilityButtons) ui.abilityButtons.innerHTML = '';
   hideCharacterTip();
   closeGiraffeTargetPicker();
+  closeItemPicker();
   cancelFreezeSelection();
   if (ui.menuTiles) {
     ui.menuTiles.innerHTML = '';
@@ -9070,6 +9485,19 @@ function wireInput() {
   ui.giraffeTargetPicker?.addEventListener('click', (event) => {
     if (event.target === ui.giraffeTargetPicker) closeGiraffeTargetPicker();
   });
+  // 1.4.203: cancelling an item picker simply forfeits that item's effect.
+  ui.itemPickerCancel?.addEventListener('click', () => {
+    const mode = game.itemPickerMode;
+    closeItemPicker();
+    if (mode) showToast(`已放棄${ITEM_DEFS[mode].name}效果。`);
+  });
+  ui.itemPicker?.addEventListener('click', (event) => {
+    if (event.target === ui.itemPicker) {
+      const mode = game.itemPickerMode;
+      closeItemPicker();
+      if (mode) showToast(`已放棄${ITEM_DEFS[mode].name}效果。`);
+    }
+  });
   ui.roomEmojiBtn?.addEventListener('click', () => toggleEmojiPanel(ui.roomEmojiBtn));
   ui.roomHelpBtn?.addEventListener('click', () => {
     switchHelpTab('rules');
@@ -9178,8 +9606,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.119'),
-    load('assets/icons/fishing-rod.png?v=1.4.119'),
+    load('assets/icons/cat-on-boat.png?v=1.4.203'),
+    load('assets/icons/fishing-rod.png?v=1.4.203'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9214,13 +9642,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.202';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.203';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.202';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.203';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9305,6 +9733,11 @@ if (new URLSearchParams(location.search).has('test')) {
     // 1.4.170: penguin tile freeze
     openPenguinFreezeMode, cancelFreezeSelection, pickFreezeFishAt, canHookFish, frozenBy,
     FREEZE_SECONDS, drawFrozenOverlay, requestAbility, resolveAbility, updateFish,
+    // 1.4.203: sea item plumbing for browser regressions.
+    ITEM_DEFS, ITEM_IDS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE, FLOWER_SPAWN_CHANCE,
+    randomItemId, randomGoldPercent, randomNonFlowerTile, laiSeeTransfer, pocketLoss,
+    applyItemPickup, applyItemNotice, itemFlagsSnapshot, showItemToast,
+    openItemPicker, closeItemPicker, chooseCompassWind, chooseInkTile,
   };
 }
 

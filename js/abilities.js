@@ -82,10 +82,14 @@ function distributeInteger(amount, weights) {
  * requirement for multiplayer settlement idempotency. `doublePending[seat]` is
  * the 朱雀 flag for "next win payout ×2" after a revive. `catStreak[seat]` is
  * true when this win is 招財貓's 2nd+ consecutive win, and `catStreakPct[seat]`
- * is the host-rolled 0.20..1.00 bonus for that streak.
+ * is the host-rolled 0.20..1.00 bonus for that streak. The sea-item flags
+ * `itemEarn`/`itemReduce` work the same way as cat/turtle: 中國結 adds +10% to
+ * that seat's next win, 玉珮 cuts 10% from that seat's next loss, and both are
+ * consumed by `nextItemEarn`/`nextItemReduce`.
  */
 export function applyAbilityMoney({
   before, settledMoney, characters, revived, doublePending, catStreak, catStreakPct, earnPct, losePct,
+  itemEarn, itemEarnPct, itemReduce, itemReducePct,
 }) {
   const money = [];
   const changes = [];
@@ -102,10 +106,14 @@ export function applyAbilityMoney({
   const payerExtraBySeat = seats.map(() => 0);
   const turtleSavedBySeat = seats.map(() => 0);
   const winnerReductionBySeat = seats.map(() => 0);
+  const itemEarnBySeat = seats.map(() => 0);
+  const itemSavedBySeat = seats.map(() => 0);
   const moneyTransfers = {
     catExtra: 0, catStreakExtra: 0, phoenixDoubleExtra: 0,
     payerExtra: 0, turtleSaved: 0, winnerReduction: 0,
+    itemEarnExtra: 0, itemSaved: 0,
     payerExtraBySeat, turtleSavedBySeat, winnerReductionBySeat,
+    itemEarnBySeat, itemSavedBySeat,
   };
 
   // Winner-side amplification: the extra gain is collected from the payers.
@@ -153,6 +161,26 @@ export function applyAbilityMoney({
         nextDoublePending[seat] = false;
       }
     }
+    // 中國結: +10% on this seat's next win, collected from the actual payers.
+    if (itemEarn?.[seat] && baseDeltas[seat] > 0) {
+      const earn = Math.max(0, itemEarnPct?.[seat] ?? 0);
+      if (earn > 0) {
+        const currentGain = workDeltas[seat];
+        const targetGain = Math.round(currentGain * (1 + earn));
+        const extra = targetGain - currentGain;
+        if (extra > 0 && payers.length) {
+          const shares = distributeInteger(extra, payers.map((payer) => -baseDeltas[payer]));
+          payers.forEach((payer, index) => {
+            workDeltas[payer] -= shares[index];
+            payerExtraBySeat[payer] += shares[index];
+          });
+          moneyTransfers.itemEarnExtra += extra;
+          moneyTransfers.itemEarnBySeat[seat] += extra;
+          moneyTransfers.payerExtra += extra;
+          workDeltas[seat] = targetGain;
+        }
+      }
+    }
   }
 
   // Payer-side relief: a 玄武 pays less, so the winner receives less.
@@ -178,6 +206,29 @@ export function applyAbilityMoney({
     moneyTransfers.winnerReduction += saved;
   }
 
+  // 玉珮: -10% on this seat's next loss, taken back from the winner's gain.
+  for (const seat of payers) {
+    if (!itemReduce?.[seat]) continue;
+    const reduce = Math.min(1, Math.max(0, itemReducePct?.[seat] ?? 0));
+    if (reduce <= 0) continue;
+    const currentLoss = -workDeltas[seat];
+    if (currentLoss <= 0) continue;
+    const targetLoss = Math.round(currentLoss * (1 - reduce));
+    const saved = currentLoss - targetLoss;
+    if (saved <= 0 || !receivers.length) continue;
+    const weights = receivers.map((receiver) => Math.max(0, workDeltas[receiver]));
+    if (weights.every((weight) => weight === 0)) continue;
+    const shares = distributeInteger(saved, weights);
+    receivers.forEach((receiver, index) => {
+      workDeltas[receiver] -= shares[index];
+      winnerReductionBySeat[receiver] += shares[index];
+    });
+    workDeltas[seat] = -targetLoss;
+    itemSavedBySeat[seat] += saved;
+    moneyTransfers.itemSaved += saved;
+    moneyTransfers.winnerReduction += saved;
+  }
+
   for (const seat of seats) {
     const id = characters?.[seat];
     let delta = workDeltas[seat];
@@ -195,6 +246,8 @@ export function applyAbilityMoney({
   }
   return {
     money, changes, revived: nextRevived, doublePending: nextDoublePending, moneyTransfers,
+    nextItemEarn: seats.map((seat) => Boolean(itemEarn?.[seat]) && !receivers.includes(seat)),
+    nextItemReduce: seats.map((seat) => Boolean(itemReduce?.[seat]) && !payers.includes(seat)),
   };
 }
 

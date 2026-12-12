@@ -1096,3 +1096,26 @@ body { background-color: #fffaf0; background-image: repeating-linear-gradient(90
 #inkOverlay, #ink-overlay { position: absolute; inset: 0; z-index: 64; background: transparent; pointer-events: none; overflow: hidden; }
 .ink-splash { position: absolute; pointer-events: none; opacity: 1; transform: rotate(var(--ink-rotate, 0deg)); animation: ink-pulse 1.2s ease-in-out infinite; }
 @keyframes ink-pulse { 0%, 100% { transform: rotate(var(--ink-rotate, 0deg)) scale(0.86); } 50% { transform: rotate(var(--ink-rotate, 0deg)) scale(1.14); } }
+
+/* 1.4.203: held-item chips and the 羅盤／墨筆 selectors. */
+.items-held { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.items-held[hidden] { display: none; }
+.held-item {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; border-radius: 9px;
+  background: rgba(255, 248, 232, 0.94); color: #7a1f1f;
+  border: 1px solid #f3d7a1; font-size: 11px; font-weight: 700;
+}
+#itemPicker { z-index: 81; }
+.item-picker-card { width: min(92vw, 360px); padding: 12px 14px; }
+.item-picker-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.item-picker-options.item-picker-hand {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  max-height: 28vh; overflow-y: auto;
+}
+.item-picker-btn { justify-content: center; padding: 6px 4px; }
+.item-picker-tile { display: inline-flex; align-items: center; justify-content: center; }
+.item-picker-tile .tile-img img,
+.item-picker-tile .tile-img.fallback { height: 52px; }
+.item-picker-hand .item-picker-tile .tile-img img,
+.item-picker-hand .item-picker-tile .tile-img.fallback { height: 42px; }

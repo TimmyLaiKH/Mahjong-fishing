@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=1.4.202" />
+<link rel="stylesheet" href="css/style.css?v=1.4.203" />
 </head>
 <body>
 <canvas id="game" aria-label="釣魚遊戲畫面"></canvas>
@@ -56,6 +56,7 @@
   </section>
   <div id="tilesMeta" class="tiles-meta" aria-label="花牌與暗槓">
     <div id="flowers" class="flowers"></div>
+    <div id="itemsHeld" class="items-held" aria-label="持有的道具" hidden></div>
     <div id="exposedKongs" class="meld-list"></div>
   </div>
   <div id="hand" class="hand" aria-label="手牌"></div>
@@ -83,6 +84,16 @@
 </div>
 
 <div id="peekPanel" class="peek-panel" role="dialog" aria-live="polite" hidden></div>
+
+<!-- 1.4.203: 羅盤／墨筆 pickers. The sea keeps moving while a choice is open. -->
+<div id="itemPicker" class="modal" role="dialog" aria-modal="true" aria-labelledby="itemPickerTitle" hidden>
+  <div class="modal-card small skill-target-card item-picker-card">
+    <h2 id="itemPickerTitle">選擇道具效果</h2>
+    <p id="itemPickerHint" class="skill-target-hint"></p>
+    <div id="itemPickerOptions" class="item-picker-options"></div>
+    <button id="itemPickerCancel" class="chip skill-target-cancel" type="button">放棄道具</button>
+  </div>
+</div>
 
 <div id="loading" class="modal show" role="status">
   <div class="modal-card small">
@@ -267,6 +278,7 @@
         <li>平糊可用字牌作將；七對子必須七種不同牌，四張相同牌不可當兩對；小四喜不再另計混一色。</li>
         <li>番數以香港麻雀協會《香港麻雀總例》為準：花么九 4 番；小四喜、大四喜、坎坎胡、十三么、十八羅漢、連槓開花、天胡、地胡、字一色、清么九、九子連環與大花糊均為 10 番。七對子、人胡、綠一色與藍一色為本遊戲保留的自訂牌型，在牌型一覽標示。門前清則沿用本遊戲既有花牌制計 1 番。</li>
         <li>所有玩家共用同一片無限魚海：魚的牌種隨機產生，普通牌與花牌維持 4：1 加權；沒有發牌輔助，也沒有四張上限，四家都可能同時搶同一種牌。</li>
+        <li>海底偶爾會出現道具，出現率約為花牌的一半：中國結（本場下次胡牌 +10%）與玉珮（本場下次輸錢 -10%）各只能持有一個；利是即時獲得全場資金 1～10%；破洞錢包即時失去自己資金 1～10%（最少 $1，可破產）；羅盤讓你選一張風牌當作本次釣牌；墨筆把你選的手牌變成隨機非花牌。</li>
         <li>畫面會顯示胡牌聽牌；打牌階段會顯示目前選中的牌打出後的聽牌。設定的每局時間到仍未胡牌即為「流局」。</li>
       </ol>
     </div>
@@ -385,6 +397,6 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='js/vendor/peerjs.min.js'"></script>
-<script type="module" src="js/game.js?v=1.4.202"></script>
+<script type="module" src="js/game.js?v=1.4.203"></script>
 </body>
 </html>
