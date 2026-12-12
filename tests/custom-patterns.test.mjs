@@ -153,5 +153,26 @@ test('creative custom patterns stack and absorb correctly', () => {
   }
 });
 
+test('自訂牌型關閉時七對子不再是胡牌牌型', () => {
+  const sevenPairs = tiles('m1 m1 m3 m3 p2 p2 p7 p7 s4 s4 E E C C');
+  const on = evaluateHand({ concealed: sevenPairs, context: { customPatterns: true } });
+  assert.equal(on.isWin, true);
+  assert.ok(names(on).includes('七對子'));
+  const off = evaluateHand({ concealed: sevenPairs, context: { customPatterns: false } });
+  assert.equal(off.isWin, false, '七對子必須完全不能胡，而不只是拿掉番數');
+  assert.equal(off.patterns.length, 0);
+  assert.equal(rules.isValidWinningHand(sevenPairs, [], { customPatterns: false }), false);
+  assert.equal(rules.isValidWinningHand(sevenPairs, []), true);
+});
+
+test('自訂牌型關閉時十三么與九子連環仍然胡牌', () => {
+  const orphans = tiles('m1 m9 p1 p9 s1 s9 E S W N C F B m1');
+  const nineGates = tiles('m1 m1 m1 m2 m3 m4 m5 m6 m7 m8 m9 m9 m9 m5');
+  for (const hand of [orphans, nineGates]) {
+    const off = evaluateHand({ concealed: hand, context: { customPatterns: false } });
+    assert.equal(off.isWin, true, `官方牌型不應受自訂牌型開關影響：${hand.join(' ')}`);
+  }
+});
+
 console.log(`結果：${passed} 通過，${failed} 失敗`);
 process.exitCode = failed ? 1 : 0;

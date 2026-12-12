@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>麻雀百搭牌胡牌畫面回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 900px; height: 700px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-wildcard-display-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+      };
+
+      try {
+        mf.game.mode = 'solo';
+        mf.game.seat = 0;
+        mf.game.match = {
+          active: true, money: [128, 128, 128, 128], winds: 1, base: 1,
+          minFan: 0, fanCap: Infinity, handNumber: 0, dealerSeat: 0,
+          repeatCount: 0, history: [], over: false,
+        };
+        mf.game.settings = { ...mf.game.settings, fanCap: Infinity };
+        mf.game.flowers = [];
+        mf.game.melds = [];
+        const context = { selfDraw: true, customPatterns: true, fanCap: Infinity };
+
+        // 1. 七對子 is a 自訂牌型: with the toggle off it must not be a win at
+        //    all — not a 雞糊 with the 七對子 fan row merely removed.
+        const sevenPairs = ['m1', 'm1', 'm3', 'm3', 'p2', 'p2', 'p7', 'p7',
+          's4', 's4', 'E', 'E', 'C', 'C'];
+        const pairsOff = mf.evaluateWithWildcard({
+          concealed: sevenPairs, melds: [], winningTile: null,
+          context: { ...context, customPatterns: false }, flowers: [], seatWind: 'E',
+        });
+        check('自訂牌型關閉時七對子不能胡（瀏覽器路徑）', pairsOff.isWin === false);
+        const pairsOn = mf.evaluateWithWildcard({
+          concealed: sevenPairs, melds: [], winningTile: null,
+          context, flowers: [], seatWind: 'E',
+        });
+        check('自訂牌型開啟時七對子仍可胡',
+          pairsOn.isWin === true && pairsOn.patterns.some((p) => p.id === '七對子'));
+
+        // 2. A 麻雀 win is scored with WILD replaced by a concrete tile. The
+        //    result must remember the original hand for display purposes.
+        const concealed = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7',
+          'p1', 'p2', 'p3', 'E', 'E', 'WILD', 'm8'];
+        const result = mf.evaluateWithWildcard({
+          concealed, melds: [], winningTile: 'm8',
+          context, flowers: [], seatWind: 'E',
+        });
+        check('百搭牌可以完成胡牌', result.isWin === true);
+        check('計分手牌已把百搭牌換成具體牌', !result.concealed.includes('WILD'));
+        check('胡牌結果保留原始百搭手牌', result.displayConcealed?.includes('WILD') === true);
+
+        const endTiles = mf.handEndTiles(result);
+        check('胡牌畫面顯示百搭牌而非替代牌',
+          endTiles.some((tile) => tile.id === 'WILD')
+          && !endTiles.some((tile) => tile.id === 'm9'),
+          endTiles.map((tile) => tile.id).join(','));
+        check('胡牌畫面仍保留胡牌那張', endTiles.some((tile) => tile.id === 'm8'));
+
+        // 3. The compact notice sent to every device must carry the same
+        //    display hand, so guests also paint WILD on their win screen.
+        const compact = mf.compactWinResult(result);
+        check('聯機胡牌結果攜帶原始百搭手牌',
+          compact.displayConcealed?.includes('WILD') === true);
+        check('聯機胡牌畫面也顯示百搭牌',
+          mf.handEndTiles(compact).some((tile) => tile.id === 'WILD'));
+
+        // 4. The overlay really paints the wildcard PNG.
+        mf.showOverlay({
+          title: '測試',
+          message: '胡牌！\n\n牌型：\n• 雞糊（0 番）\n\n共 3 番',
+          inlineTiles: endTiles,
+        });
+        const wildImgs = [...doc.querySelectorAll('#overlay .win-tiles img')]
+          .filter((img) => img.getAttribute('src').includes('wildcard.png'));
+        check('胡牌版面出現百搭牌圖示', wildImgs.length === 1,
+          `wildcard img: ${wildImgs.length}`);
+      } catch (error) {
+        errors.push(String(error));
+      }
+
+      const failed = lines.filter((line) => line.startsWith('FAIL')).length;
+      output.textContent = [
+        ...lines,
+        errors.length ? `例外：${errors.join('；')}` : '沒有例外',
+        `結果：${lines.length - failed} 通過，${failed} 失敗`,
+      ].join('\n');
+    }
+  </script>
+</body>
+</html>

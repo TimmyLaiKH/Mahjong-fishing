@@ -536,11 +536,12 @@ export function decompose(concealed, meldCount = 0) {
   return results;
 }
 
-export function isValidWinningHand(concealed, melds = []) {
+export function isValidWinningHand(concealed, melds = [], context = {}) {
   const normalized = typeof melds === 'number'
     ? normalizeMelds(new Array(melds).fill('E'))
     : normalizeMelds(melds);
-  return decompose(concealed, normalized.length).length > 0 || isSpecialHand(concealed, normalized);
+  return decompose(concealed, normalized.length).length > 0
+    || isSpecialHand(concealed, normalized, context);
 }
 
 export function isThirteenOrphans(tiles) {
@@ -572,8 +573,13 @@ export function isNineGates(tiles) {
   return counts[1] >= 3 && counts[9] >= 3 && counts.slice(2, 9).every((n) => n >= 1);
 }
 
-function isSpecialHand(concealed, melds) {
-  if (melds.length === 0 && (isThirteenOrphans(concealed) || isNineGates(concealed) || isSevenPairs(concealed))) return true;
+function isSpecialHand(concealed, melds, context = {}) {
+  // 七對子 is a 自訂牌型: when the room disables customs it must stop being a
+  // winning hand shape entirely, not merely lose its fan row. 十三么 and
+  // 九子連環 are official special hands and stay valid either way.
+  const allowSevenPairs = context.customPatterns !== false;
+  if (melds.length === 0 && (isThirteenOrphans(concealed) || isNineGates(concealed)
+    || (allowSevenPairs && isSevenPairs(concealed)))) return true;
   return melds.length === 4 && melds.every((m) => m.type === 'kong')
     && concealed.length === 2 && concealed[0] === concealed[1];
 }
@@ -1091,7 +1097,7 @@ export function evaluateHand({ concealed = [], melds = [], winningTile = null, c
   };
   const decompositions = decompose(concealed, normalizedMelds.length);
   const candidates = decompositions.length ? decompositions
-    : (isSpecialHand(concealed, normalizedMelds) ? [[]] : []);
+    : (isSpecialHand(concealed, normalizedMelds, ctx) ? [[]] : []);
 
   let best = null;
   for (const groups of candidates) {

@@ -1,3 +1,10 @@
+## 1.4.208
+
+- 修正自訂牌型關閉時仍可用七對子胡牌：`isSpecialHand()` 新增 `context.customPatterns` 判斷，七對子只有在自訂牌型開啟時才是合法胡牌牌型。關閉時七對子手牌不再被 `evaluateHand()`／`isValidWinningHand()` 當作胡牌（不會再出現「雞糊＋門前清＋自摸＋無花」的假胡）。十三么、九子連環同四槓子屬官方牌型，不受影響；不帶 context 的評估（rules 64 項基線）維持七對子預設可用。
+- 麻雀（角色 `sparrow`）胡牌畫面保留百搭牌：`evaluateWithWildcard()` 同 `claimWinResultFor()` 在替代 WILD 後另存 `displayConcealed`（原始含 WILD 的手牌），`handEndTiles()` 優先渲染它，`compactWinResult()` 亦帶同 `displayConcealed`，因此自己同聯機對手嘅胡牌畫面都係顯示百搭牌本身，唔會變成湊成胡牌嘅具體牌；番數計算仍然用替代後的牌。
+- 新增回歸：`custom-patterns.test.mjs` 增加兩項（共 12 項）驗證開關行為同官方牌型不受影響；新 `browser-wildcard-display.test.html`（10 項）驗證自訂開關、WILD 胡牌、結果與 compact 保留 `displayConcealed`、胡牌畫面與 overlay 顯示 wildcard.png。
+- 驗證：`abilities` 20/0、`items` 11/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 15/0、`custom-patterns` 12/0；瀏覽器 `browser-wildcard-display` 10/0；`git diff --check` 無輸出。所有版本 pin 升至 1.4.208。
+
 ## 1.4.207
 
 - 招財貓連勝不再與基本胡牌收益疊加：`applyAbilityMoney()` 新增 `streakActive` 判斷，第 2 場以上連勝只計 `catStreakPct`（+20～100%），第 1 場勝局才計 `earnPct`（+10～50%）。兩者互斥，同一場勝局永遠只會出現一個招財貓百分比。

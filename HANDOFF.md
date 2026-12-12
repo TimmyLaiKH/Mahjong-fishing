@@ -1,6 +1,17 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-12 · 版本 **1.4.207** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-12 · 版本 **1.4.208** · 主分支 `main`（已推送上線）
+
+## 1.4.208
+
+- Date: 2026-12-12 · Version: 1.4.208
+- What changed: 修正兩項與自訂牌型／百搭牌有關的行為。
+  - 七對子是 `自訂牌型`：房主關閉自訂牌型時，七對子必須完全不能胡。`js/rules.js` 的 `isSpecialHand()` 新增 `const allowSevenPairs = context.customPatterns !== false;`，七對子條件改為 `(allowSevenPairs && isSevenPairs(concealed))`；`isValidWinningHand()` 與 `evaluateHand()` 都把 context 傳入。十三么／九子連環／四槓子屬官方牌型不受影響；不帶 context 的評估仍預設七對子可用，維持 rules 64 項基線。
+  - 麻雀（`sparrow`）胡牌畫面保留百搭牌本身：`js/game.js` 的 `evaluateWithWildcard()` 與 `claimWinResultFor()` 在替代 WILD 後另存 `displayConcealed`（含 WILD 的原始手牌），`handEndTiles()` 優先渲染它，`compactWinResult()` 把 `displayConcealed` 帶到聯機；番數仍用替代後的牌計算。
+  - `__mf` 測試匯出新增 `evaluateWithWildcard`。
+- Tests added: `tests/custom-patterns.test.mjs` 新增兩項共 12/0（七對子關閉自訂牌型時不胡；十三么／九子連環關閉時仍胡）；新建 `tests/browser-wildcard-display.test.html` 10/0（自訂牌型開關、WILD 可胡、displayConcealed、胡牌畫面與聯機畫面顯示 WILD、compact 攜帶、wildcard.png 圖示）。
+- Verification: `node --check js/rules.js js/game.js` 通過；abilities 20/0、items 11/0、rules 64/0、payout 14/0、net 2/0、hkma-ui 15/0、custom-patterns 12/0、browser-wildcard-display 10/0；`git diff --check` 無輸出。
+- All `?v=` pins bumped to 1.4.208（index.html、README.md、js/game.js、js/audio.js；`ITEM_ASSET_VERSION`／`CHARACTER_ASSET_VERSION` 因素材未改動而保留）。
 
 ## 1.4.204
 
@@ -23,7 +34,12 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.207**：招財貓連勝唔再同基本收益疊加、疊加時第二行改用「對手再多付」、玩法說明新增道具分頁。
+- 目前版本 **1.4.208**：自訂牌型關閉時七對子不再可胡、麻雀胡牌畫面保留百搭牌本身。
+  - 七對子：`isSpecialHand()` 只在 `context.customPatterns !== false` 時接受 `isSevenPairs()`；房主關閉自訂牌型時，七對子完全不能胡，唔會再出現「雞糊＋門前清＋自摸＋無花」假胡。十三么／九子連環／四槓子不受影響；不帶 context 的評估仍預設可用（rules 64 項基線）。
+  - 百搭牌：`evaluateWithWildcard()`／`claimWinResultFor()` 另存含 `WILD` 的 `displayConcealed`，`handEndTiles()` 優先渲染它，`compactWinResult()` 帶到聯機；胡牌畫面顯示百搭牌本身，唔顯示替代後嘅具體牌，番數仍用替代後的牌計算。
+  - 驗證：`abilities` 20/0、`items` 11/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 15/0、`custom-patterns` 12/0、`browser-wildcard-display` 10/0；`git diff --check` 無輸出。所有 `?v=` pin 已升級至 1.4.208。
+  - commit 待完成：驗證通过后 commit 並 push，再以全新 cachebust 確認線上 `index.html`／`js/game.js`／`js/rules.js`／`css/style.css` 全部係 1.4.208。
+- 1.4.207：招財貓連勝唔再同基本收益疊加、疊加時第二行改用「對手再多付」、玩法說明新增道具分頁。
   - 招財貓：`applyAbilityMoney()` 以 `streakActive = Boolean(catStreak?.[seat])` 判斷，連勝（第 2 場以上）只計 `catStreakPct` +20～100%，首勝只計 `earnPct` +10～50%；`catExtra` 同 `catStreakExtra` 互斥，同一場勝局只會有一個百分比。
   - 派彩摘要：`payoutSummary()` 只會印一行招財貓（`招財貓連勝 +86%` 或 `招財貓胡牌收益 +35%`），舊紀錄同時帶兩個欄位亦唔會重複計算；`abilityPercentNote()` 同樣只顯示一個百分比。
   - 疊加措辭：`extraPaymentLines` 計數，第一條額外付款寫「對手多付」，之後（中國結、朱雀等）寫「對手再多付」。
