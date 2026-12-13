@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  Renders still images of the 門風 scenes from js/scenery.js for the
+  menu / room / loading backdrop (assets/bg/menu-{e,s,w,n}.jpg, 3200×560).
+  Usage: open tools/render-menu-bg.html?scene=E — window.done holds a PNG
+  data URL when finished. Optional ?w=1600&top=210&n=2&t=3.
+-->
+<meta charset="utf-8">
+<title>render menu backdrop</title>
+<body style="margin:0;background:#222">
+<canvas id="c"></canvas>
+<script type="module">
+import { drawScenery, drawWaterGlint } from '../js/scenery.js';
+const q = new URLSearchParams(location.search);
+const scene = q.get('scene') || 'E';
+const W = Number(q.get('w') || 1600);
+const TOP = Number(q.get('top') || 210);
+const N = Number(q.get('n') || 2);
+const H = Number(q.get('h') || 280);
+const t = Number(q.get('t') || 3);
+const cv = document.getElementById('c');
+cv.width = W * N;
+cv.height = H * N;
+const ctx = cv.getContext('2d');
+ctx.scale(N, N);
+drawScenery(ctx, { width: W, top: TOP, k: N, t, scene });
+// Water band under the scenery so the reflection / night sea has a base.
+const g = ctx.createLinearGradient(0, TOP, 0, H);
+if (scene === 'S') { g.addColorStop(0, '#13284a'); g.addColorStop(1, '#081631'); }
+else { g.addColorStop(0, '#4f9a8c'); g.addColorStop(1, '#1d6b66'); }
+ctx.fillStyle = g;
+ctx.fillRect(0, TOP, W, H - TOP);
+drawWaterGlint(ctx, { width: W, top: TOP, height: H, t, scene });
+window.done = cv.toDataURL('image/png');
+</script>
+</body>

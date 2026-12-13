@@ -1,5 +1,5 @@
 /*
- * 門風 scenery (1.4.212, 3D pass in 1.4.213, detail pass in 1.4.218):
+ * 門風 scenery (1.4.212, 3D pass in 1.4.213, detail pass in 1.4.218, one dam + one rock in 1.4.219):
  * everything above the waterline (0..WATER_TOP), plus reflections and sea
  * life just below it.
  *
@@ -324,13 +324,13 @@ function eastDam(c, x0, x1, top, out) {
   hills.lineTo(x0 - 10, top - 48);
   hills.quadraticCurveTo(x0 + span * 0.22, top - 74, x0 + span * 0.42, top - 58);
   hills.quadraticCurveTo(x0 + span * 0.66, top - 44, x0 + span * 0.84, top - 62);
-  hills.quadraticCurveTo(x1 + 30, top - 70, x1 + 90, top - 30);
-  hills.lineTo(x1 + 90, top);
+  hills.quadraticCurveTo(x1 + 36, top - 68, x1 + 70, top - 34);
+  hills.quadraticCurveTo(x1 + 96, top - 8, x1 + 124, top);
   hills.closePath();
   c.fillStyle = 'rgb(90, 134, 96)';
   c.fill(hills);
-  peakShade(c, hills, x0 - 10, x0 + span * 0.22, x1 + 90, true, 0.22, 0.26);
-  shrubs(c, hills, x0 - 10, x1 + 90, top - 76, top - 20, 77, span / 1.6,
+  peakShade(c, hills, x0 - 10, x0 + span * 0.22, x1 + 124, true, 0.22, 0.26);
+  shrubs(c, hills, x0 - 10, x1 + 124, top - 76, top - 20, 77, span / 1.6,
     ['rgba(56, 100, 62, 0.6)', 'rgba(136, 176, 110, 0.55)', 'rgba(74, 120, 76, 0.6)']);
   // Bare granite scars on the slopes.
   const rs = seeded(78);
@@ -384,28 +384,6 @@ function eastDam(c, x0, x1, top, out) {
     }
   }
   out.dam = [x0, x1];
-}
-
-/** A headland / island: a shrubby hill crown behind a cliff of columns. */
-function columnIsland(c, x0, x1, top, cliff, hill, seed) {
-  const rand = seeded(seed);
-  const crown = new Path2D();
-  const n = Math.max(12, Math.round((x1 - x0) / 14));
-  crown.moveTo(x0, top);
-  for (let i = 0; i <= n; i += 1) {
-    const f = i / n;
-    const bump = Math.pow(Math.max(0, hill.at(f)), 0.8);
-    crown.lineTo(x0 + (x1 - x0) * f, top - cliff(f) - hill.h * bump - rand() * 2);
-  }
-  crown.lineTo(x1, top);
-  crown.closePath();
-  c.fillStyle = 'rgb(92, 138, 86)';
-  c.fill(crown);
-  peakShade(c, crown, x0, x0 + (x1 - x0) * hill.peak, x1, true, 0.22, 0.26);
-  shrubs(c, crown, x0, x1, top - 140, top, seed + 7, (x1 - x0) / 1.8,
-    ['rgba(54, 98, 56, 0.6)', 'rgba(140, 180, 104, 0.55)', 'rgba(76, 122, 70, 0.6)']);
-  basalt(c, x0, x1, top, cliff, seed + 11);
-  grassCap(c, x0, x1, top, cliff, 5, seed + 13);
 }
 
 /** Sightseeing speedboat (快艇) with a wake. */
@@ -465,57 +443,43 @@ const EAST = {
     c.fillStyle = haze;
     c.fill(sharp);
 
-    const cx = W * 0.56;
+    // 1.4.219: only one dam and one column rock — 萬宜水庫東壩 on the left,
+    // open sea, then 破邊洲 alone; the far right is just hazy distant hills.
+    const far = new Path2D();
+    far.moveTo(W * 0.8, top);
+    far.quadraticCurveTo(W * 0.86, top - 30, W * 0.92, top - 24);
+    far.quadraticCurveTo(W * 0.97, top - 20, W + 10, top - 28);
+    far.lineTo(W + 10, top);
+    far.closePath();
+    c.fillStyle = 'rgb(104, 140, 128)';
+    c.fill(far);
+    peakShade(c, far, W * 0.8, W * 0.87, W + 10, true, 0.12, 0.14);
+    const farHaze = c.createLinearGradient(0, top - 30, 0, top);
+    farHaze.addColorStop(0, 'rgba(226, 232, 220, 0.25)');
+    farHaze.addColorStop(1, 'rgba(226, 232, 220, 0.55)');
+    c.fillStyle = farHaze;
+    c.fill(far);
+
+    const cx = W * 0.66;
     out.cx = cx;
-    const dEnd = Math.min(W * 0.36, cx - 120);
-    eastDam(c, -10, dEnd + 10, top, out);
-    // Headland where the dam meets the column cliffs (the geopark face).
-    const hl0 = dEnd - 24;
-    const hl1 = cx - 74;
-    columnIsland(c, hl0, hl1, top, (f) => 30 + 22 * Math.pow(f, 0.7) + 3 * Math.sin(f * 13),
-      { h: 26, peak: 0.6, at: (f) => Math.sin(Math.PI * (0.15 + f * 0.7)) }, 301);
-    basalt(c, hl1 + 6, hl1 + 17, top, () => 17, 309, { w0: 3, wr: 1 });
-    basalt(c, hl1 + 22, hl1 + 28, top, () => 9, 310, { w0: 3, wr: 1 });
-    // 破邊洲 itself: a tall stack of columns with a green crown.
-    const sw = 118;
-    const sh = (f) => 94 + Math.sin(f * Math.PI) * 8 - f * 6;
+    const dEnd = W * 0.4;
+    eastDam(c, -10, dEnd, top, out);
+    // 破邊洲 itself: one tall stack of columns with a green crown.
+    const sw = 136;
+    const sh = (f) => 100 + Math.sin(f * Math.PI) * 9 - f * 8;
     basalt(c, cx - sw / 2, cx + sw / 2, top, sh, 302, { w0: 5.5, wr: 2.6 });
-    grassCap(c, cx - sw / 2, cx + sw / 2, top, sh, 9, 2);
+    grassCap(c, cx - sw / 2, cx + sw / 2, top, sh, 10, 2);
     // The famous cleft that splits the island, and a sea cave.
     c.fillStyle = 'rgba(18, 16, 18, 0.7)';
     c.beginPath();
-    c.moveTo(cx + 14, top - 96);
-    c.lineTo(cx + 18, top - 96);
-    c.lineTo(cx + 17, top);
-    c.lineTo(cx + 12, top);
+    c.moveTo(cx + 16, top - 104);
+    c.lineTo(cx + 21, top - 104);
+    c.lineTo(cx + 20, top);
+    c.lineTo(cx + 14, top);
     c.closePath();
     c.fill();
-    ellipse(c, cx - 20, top - 2, 10, 8, 'rgba(14, 18, 22, 0.75)');
-    // Low columns trailing east, then 糧船灣洲 islands and headlands to the edge.
-    basalt(c, cx + 64, cx + 112, top, (f) => 34 - f * 18, 303);
-    const r0 = cx + 140;
-    const L = W + 10 - r0;
-    const isles = L > 320
-      ? [[r0, r0 + L * 0.42, 0], [r0 + L * 0.42 + 46, W + 10, 1]]
-      : [[r0, W + 10, 1]];
-    out.surf = [cx - sw / 2, cx + sw / 2, hl1, hl1 + 17, cx + 112];
-    isles.forEach(([a, b, open], i) => {
-      const cliff = open
-        ? (f) => 8 + 32 * Math.pow(Math.min(1, f * 1.6), 0.5) + 5 * Math.sin(f * 9)
-        : (f) => 6 + 30 * Math.pow(Math.sin(Math.PI * f), 0.45);
-      const hill = open
-        ? { h: 34, peak: 0.55, at: (f) => Math.sin(Math.PI * Math.min(1, f * 0.95 + 0.05)) }
-        : { h: 24, peak: 0.45, at: (f) => Math.sin(Math.PI * f) };
-      columnIsland(c, a, b, top, cliff, hill, 304 + i * 20);
-      out.surf.push(a, b);
-      for (let x = a + 70; x < b; x += 150) out.surf.push(x);
-    });
-    // Scattered rocks in the channel between the islands.
-    const rr = seeded(311);
-    for (let i = 0; i < W / 160; i += 1) {
-      const x = cx + 80 + rr() * (W - cx - 80);
-      basalt(c, x, x + 5 + rr() * 6, top, () => 3 + rr() * 6, 320 + i, { w0: 2.5, wr: 1.5 });
-    }
+    ellipse(c, cx - 24, top - 2, 11, 9, 'rgba(14, 18, 22, 0.75)');
+    out.surf = [cx - sw / 2, cx - sw / 4, cx + sw / 2, cx + sw / 4, dEnd + 14];
     for (let x = 30; x < dEnd; x += 90) out.surf.push(x);
   },
   sky(ctx, W, top) {
@@ -540,7 +504,7 @@ const EAST = {
     for (let x = -10; x < W + 10; x += 8) {
       ellipse(ctx, x + Math.sin(t * 1.3 + x) * 1.5, top - 0.4, 5, 1.3, 'rgba(255, 255, 255, 0.6)');
     }
-    const b = voyage(t, W * 0.62, W * 0.96, 0.025);
+    const b = voyage(t, W * 0.44, W * 0.98, 0.025);
     speedboat(ctx, b.x, top - 0.6 + Math.sin(t * 2) * 0.5, b.dir, t);
   },
 };
@@ -1046,15 +1010,16 @@ function bigBuddha(c, x, base, s) {
   });
   const by = -14;
   const bronze = c.createLinearGradient(-20, by - 50, 22, by);
-  bronze.addColorStop(0, '#fbe2a2');
-  bronze.addColorStop(0.35, '#d7a95b');
-  bronze.addColorStop(0.7, '#946a33');
-  bronze.addColorStop(1, '#4e3818');
-  const outline = 'rgba(40, 26, 10, 0.75)';
+  // Weathered, matte bronze (dull brown with a faint green patina), not gold.
+  bronze.addColorStop(0, '#a48f68');
+  bronze.addColorStop(0.35, '#86724f');
+  bronze.addColorStop(0.7, '#63543b');
+  bronze.addColorStop(1, '#3d3426');
+  const outline = 'rgba(34, 28, 20, 0.7)';
   c.lineJoin = 'round';
   c.lineCap = 'round';
   // Lotus throne.
-  ellipse(c, 0, by - 1.5, 19, 2.6, '#6e4c22');
+  ellipse(c, 0, by - 1.5, 19, 2.6, '#4a3f2e');
   for (let i = -4; i <= 4; i += 1) {
     const px = i * 4.2;
     c.beginPath();
@@ -1070,6 +1035,7 @@ function bigBuddha(c, x, base, s) {
   }
   // Body silhouette: crossed legs, torso, neck, head, ears, ushnisha.
   const fig = new Path2D();
+  fig.moveTo(0 + 17.5, by - 9.5);
   fig.ellipse(0, by - 9.5, 17.5, 4.8, 0, 0, TAU);
   fig.moveTo(-10.5, by - 10);
   fig.quadraticCurveTo(-12.2, by - 24, -10.6, by - 31);
@@ -1079,9 +1045,13 @@ function bigBuddha(c, x, base, s) {
   fig.quadraticCurveTo(12.2, by - 24, 10.5, by - 10);
   fig.closePath();
   fig.rect(-2.3, by - 37.5, 4.6, 4);
+  fig.moveTo(0 + 5.2, by - 41.6);
   fig.ellipse(0, by - 41.6, 5.2, 6, 0, 0, TAU);
+  fig.moveTo(0 + 3.2, by - 48);
   fig.ellipse(0, by - 48, 3.2, 2.5, 0, 0, TAU);
+  fig.moveTo(-5.3 + 1.3, by - 40.4);
   fig.ellipse(-5.3, by - 40.4, 1.3, 3.7, 0, 0, TAU);
+  fig.moveTo(5.3 + 1.3, by - 40.4);
   fig.ellipse(5.3, by - 40.4, 1.3, 3.7, 0, 0, TAU);
   c.strokeStyle = outline;
   c.lineWidth = 1.1;
@@ -1118,8 +1088,10 @@ function bigBuddha(c, x, base, s) {
   c.stroke();
   // Raised right hand (palm out, fingers up) and resting left hand.
   const hand = new Path2D();
+  hand.moveTo(-15.8 + 2.1, by - 30.4);
   hand.ellipse(-15.8, by - 30.4, 2.1, 2.6, 0, 0, TAU);
   for (const fx of [-17.2, -16.2, -15.2, -14.3]) hand.rect(fx - 0.4, by - 34.4, 0.85, 3.4);
+  hand.moveTo(4 + 2.8, by - 13.4);
   hand.ellipse(4, by - 13.4, 2.8, 1.4, 0, 0, TAU);
   c.strokeStyle = outline;
   c.lineWidth = 0.7;
@@ -1144,7 +1116,7 @@ function bigBuddha(c, x, base, s) {
   }
   c.stroke();
   // Curled hair (螺髮) on the crown and ushnisha.
-  c.fillStyle = 'rgba(60, 38, 14, 0.55)';
+  c.fillStyle = 'rgba(40, 32, 22, 0.55)';
   for (let yy = by - 50; yy < by - 43; yy += 1.1) {
     for (let xx = -5; xx <= 5; xx += 1.1) {
       const dx = xx / 5.2;
@@ -1152,7 +1124,7 @@ function bigBuddha(c, x, base, s) {
       const inHead = dx * dx + dy * dy < 1 && yy < by - 44;
       const ux = xx / 3.2;
       const uy = (yy - (by - 48)) / 2.5;
-      if (inHead || ux * ux + uy * uy < 1) ellipse(c, xx + ((yy * 7) % 1) * 0.3, yy, 0.32, 0.32, 'rgba(60, 38, 14, 0.55)');
+      if (inHead || ux * ux + uy * uy < 1) ellipse(c, xx + ((yy * 7) % 1) * 0.3, yy, 0.32, 0.32, 'rgba(40, 32, 22, 0.5)');
     }
   }
   // Face: lowered eyes, brows, nose, lips, 白毫.
@@ -1173,7 +1145,7 @@ function bigBuddha(c, x, base, s) {
   c.moveTo(-1.2, by - 38.4);
   c.quadraticCurveTo(0, by - 37.9, 1.2, by - 38.4);
   c.stroke();
-  ellipse(c, 0, by - 44.2, 0.4, 0.4, 'rgba(255, 240, 200, 0.9)');
+  ellipse(c, 0, by - 44.2, 0.4, 0.4, 'rgba(70, 58, 40, 0.8)');
   // Neck folds (三道).
   c.beginPath();
   c.moveTo(-2, by - 35.8);
@@ -1181,10 +1153,12 @@ function bigBuddha(c, x, base, s) {
   c.moveTo(-2.1, by - 36.8);
   c.lineTo(2.1, by - 36.8);
   c.stroke();
-  // Specular highlights from the morning sun on the left.
-  ellipse(c, -2, by - 43.5, 1.4, 2, 'rgba(255, 246, 214, 0.55)');
-  ellipse(c, -6.6, by - 25, 1.4, 5, 'rgba(255, 246, 214, 0.3)');
-  ellipse(c, -12, by - 10.5, 3.5, 1.4, 'rgba(255, 246, 214, 0.3)');
+  // Matte bronze: faint verdigris patches and soft sunlit sides, no shine.
+  [[-6, by - 22, 2.2, 4], [7, by - 27, 1.8, 3], [-3, by - 46.5, 1.6, 1], [11, by - 9.5, 3, 1.2]].forEach(([px, py, rx, ry]) => {
+    ellipse(c, px, py, rx, ry, 'rgba(96, 124, 104, 0.18)');
+  });
+  ellipse(c, -2.4, by - 42.5, 1.6, 2.4, 'rgba(214, 200, 168, 0.14)');
+  ellipse(c, -7, by - 24, 1.6, 6, 'rgba(214, 200, 168, 0.1)');
   c.restore();
 }
 

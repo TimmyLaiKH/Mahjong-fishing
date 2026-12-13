@@ -547,8 +547,8 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
  * 1.4.211 「黃昏海港」 menu / lobby / modal redesign
  *
  * - Menu + room screens share the harbour backdrop
- *   (1.4.212: assets/bg/harbour-morning.jpg, a still render of the 東 scene
- *   in js/scenery.js). 1.4.212 removed the lanterns and moved the menu,
+ *   (1.4.219: a random still of one of the four 門風 scenes,
+ *   assets/bg/menu-{e,s,w,n}.jpg, chosen by an inline script in index.html). 1.4.212 removed the lanterns and moved the menu,
  *   header bands and plaques from black/cinnabar to jade-green lacquer.
  * - Main menu card = black-lacquer signboard (招牌) with gold double frame;
  *   its buttons are ivory mahjong-tile faces (background stays #fff — the
@@ -563,14 +563,14 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 .room-screen {
   background:
     linear-gradient(180deg, rgba(8, 48, 44, 0) 0%, rgba(8, 48, 44, 0) 38vh, rgba(8, 52, 46, 0.6) 50vh, rgba(4, 30, 28, 0.92) 100%),
-    url('../assets/bg/harbour-morning.jpg') center top / auto max(46vh, 240px) repeat-x,
+    var(--menu-bg, url('../assets/bg/menu-e.jpg')) center top / auto max(46vh, 240px) repeat-x,
     linear-gradient(180deg, #7fbde4 0%, #ffe3bd 40vh, #1d6b66 46vh, #0a3a36 100%);
   overflow: hidden;
 }
 .room-screen {
   background:
     linear-gradient(180deg, rgba(6, 40, 36, 0.15) 0%, rgba(6, 40, 36, 0.35) 34vh, rgba(4, 30, 28, 0.9) 52vh, rgba(3, 22, 20, 0.97) 100%),
-    url('../assets/bg/harbour-morning.jpg') center top / auto max(46vh, 240px) repeat-x,
+    var(--menu-bg, url('../assets/bg/menu-e.jpg')) center top / auto max(46vh, 240px) repeat-x,
     linear-gradient(180deg, #7fbde4 0%, #ffe3bd 40vh, #1d6b66 46vh, #0a3a36 100%);
 }
 .modal-card { position: relative; z-index: 1; }
@@ -779,7 +779,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 #loading {
   background:
     linear-gradient(180deg, rgba(8, 48, 44, 0) 38vh, rgba(4, 30, 28, 0.92) 62vh),
-    url('../assets/bg/harbour-morning.jpg') center top / auto max(46vh, 240px) repeat-x,
+    var(--menu-bg, url('../assets/bg/menu-e.jpg')) center top / auto max(46vh, 240px) repeat-x,
     linear-gradient(180deg, #7fbde4 0%, #ffe3bd 40vh, #1d6b66 46vh, #0a3a36 100%);
   /* Must stay fully opaque (browser-abilities-all): a refresh must not
      reveal the live canvas behind the loading screen. Exact colour is
@@ -829,8 +829,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 /* Primary buttons: jade lacquer with a gold hairline. */
 .room-actions button.primary,
 #roomReady.primary,
-.button-row button,
-.claim-actions button:not([data-pass]) {
+.button-row button {
   background: var(--jade-btn);
   color: #fff;
   border: 1px solid var(--jade-btn-press);
@@ -839,16 +838,14 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 .room-actions button.primary:hover:not(:disabled),
 #roomReady.primary:hover:not(:disabled),
 #roomReady.primary:focus-visible:not(:disabled),
-.button-row button:hover:not(:disabled),
-.claim-actions button:not([data-pass]):hover:not(:disabled) {
+.button-row button:hover:not(:disabled) {
   background: var(--jade-btn-hover);
   border-color: var(--gold);
   filter: none;
 }
 .room-actions button.primary:active:not(:disabled),
 #roomReady.primary:active:not(:disabled),
-.button-row button:active:not(:disabled),
-.claim-actions button:not([data-pass]):active:not(:disabled) {
+.button-row button:active:not(:disabled) {
   background: var(--jade-btn-press);
   transform: translateY(1px);
 }
@@ -972,3 +969,21 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 #helpPanel .modal-head { top: calc(-1 * var(--pad)); }
 /* 1.4.217: table headers (牌型／說明／番數、倍率表) are dark ink, not jade. */
 .modal-card th, #helpPanel th { color: var(--text-dark); }
+
+/* 1.4.219: 胡／碰／上／槓 claim buttons are vermilion red (pass stays slate). */
+.claim-actions button:not([data-pass]) {
+  background: #c62828;
+  color: #fff;
+  border: 1px solid #8e1b1b;
+  box-shadow: 0 4px 12px rgba(120, 20, 20, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.claim-actions button:not([data-pass]):hover:not(:disabled) {
+  background: #d93a2f;
+  border-color: var(--gold);
+  filter: none;
+}
+.claim-actions button:not([data-pass]):active:not(:disabled) {
+  background: #9e1c1c;
+  transform: translateY(1px);
+}
+

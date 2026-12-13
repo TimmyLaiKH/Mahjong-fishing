@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.218';
-import { createMusic } from './audio.js?v=1.4.218';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.218';
-import { createNet, randomPlayerId } from './net.js?v=1.4.218';
+} from './tiles.js?v=1.4.219';
+import { createMusic } from './audio.js?v=1.4.219';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.219';
+import { createNet, randomPlayerId } from './net.js?v=1.4.219';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.218';
+} from './rules.js?v=1.4.219';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.218';
+} from './abilities.js?v=1.4.219';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.218';
+} from './items.js?v=1.4.219';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -779,9 +779,11 @@ function showEmojiBubble(seat, content, text = false) {
   const active = ui.emojiLayer.querySelectorAll('.emoji-bubble').length;
   const stagger = active % 4;
   bubble.style.zIndex = String(stagger + 1);
+  // 1.4.219: in the room, bubbles float over the centre of the sender's
+  // player row instead of hugging its left edge.
   const roomAvatar = document.body.classList.contains('waiting-room')
     && ui.room?.classList.contains('show')
-    ? ui.roomPlayers?.querySelectorAll('.room-player-character')[seat] : null;
+    ? ui.roomPlayers?.querySelectorAll('.room-player')[seat] : null;
   if (text) {
     // 1.4.189: chat messages were pinned to the sender's seat, which put the
     // local player's bubble at the far left on a narrow phone. Keep typed
@@ -799,7 +801,7 @@ function showEmojiBubble(seat, content, text = false) {
   } else if (roomAvatar) {
     const rect = roomAvatar.getBoundingClientRect();
     bubble.style.left = `${rect.left + rect.width / 2 + (stagger - 1.5) * 18}px`;
-    bubble.style.top = `${rect.bottom + 8 + stagger * 10}px`;
+    bubble.style.top = `${rect.top + rect.height / 2 - 22 + stagger * 10}px`;
   } else {
     const spread = Math.min(160, view.width / 10);
     const offsets = [-spread, -spread * 0.45, spread * 0.45, spread];
@@ -5249,7 +5251,9 @@ function renderRoom() {
         pic.alt = characterDef(player.character).name;
         label.append(pic);
       }
-      label.appendChild(document.createTextNode(`${playerDisplayName(player)}（${player.wind ?? ''}）`));
+      // 1.4.219: 風位 is not shown in the room; it is drawn at random when the
+      // game starts (the dealer seat is re-rolled in startRoomGame / startMultiGame).
+      label.appendChild(document.createTextNode(playerDisplayName(player)));
       const role = document.createElement('span');
       role.className = 'room-player-role';
       role.textContent = player.isEmpty ? '等待加入'
@@ -5392,7 +5396,8 @@ function startRoomGame() {
   // 1.4.172: deliberately not stored; each page load starts at 05:00.
   game.hookSpeed = game.roomSettings.hookSpeed;
   game.settings.gameSeconds = game.roomSettings.gameSeconds;
-  resetMatch(setup, game.match?.dealerSeat ?? null);
+  // 1.4.219: a fresh dealer (and so a fresh 門風 for every seat) each start.
+  resetMatch(setup);
   game.players = defaultSoloPlayers();
   closeModal('roomScreen');
   closeModal('joinScreen');
@@ -5418,6 +5423,11 @@ function startMultiGame() {
   if (game.match?.over) resetMatch(game.matchSetup);
   game.readySeats = [];
   fillEmptySeatsWithBots();
+  // 1.4.219: 風位 are assigned at random only when a fresh match starts.
+  if (game.match && game.match.handNumber === 0 && !game.match.history.length) {
+    const seats = activeSeatIndices();
+    game.match.dealerSeat = seats[Math.floor(Math.random() * seats.length)] ?? 0;
+  }
   const seatWind = seatZeroWind(game.match);
   const msg = {
     t: 'start',
@@ -8120,7 +8130,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.218`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.219`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9642,7 +9652,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.218';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.219';
   });
 }
 
@@ -9654,8 +9664,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.218'),
-    load('assets/icons/fishing-rod.png?v=1.4.218'),
+    load('assets/icons/cat-on-boat.png?v=1.4.219'),
+    load('assets/icons/fishing-rod.png?v=1.4.219'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9702,13 +9712,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.218';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.219';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.218';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.219';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
