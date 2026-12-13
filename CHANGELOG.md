@@ -1,3 +1,15 @@
+## 1.4.212
+
+- 遊戲背景按玩家門風切換（`drawScenery`／`drawWaterGlint` 新增 `scene` 參數，`game.js` 傳入 `game.seatWind`，未有門風時用東）：
+  - 東：破邊洲六角柱石海蝕柱、蚺蛇尖、西貢海鮮街（間條帆布篷、發光海鮮缸、會揮鉗的大紅蟹招牌）、魚排、街渡（早上）。
+  - 南：維港夜景，港島天際線（國金二期、中銀大廈、中環廣場變色塔頂）、摩天輪、太平山頂凌霄閣與上落的山頂纜車、天星小輪、幻彩詠香江光束、星星月亮、水面霓虹倒影（晚上）。
+  - 西：鳳凰山、昂坪天壇大佛、寶蓮寺、昂坪360水晶車廂、大澳棚屋與曬鹹魚架、跳出水面的中華白海豚（早上）。
+  - 北：米埔自然保護區，紅樹林、蘆葦搖曳、基圍蝦塘寮、浮橋觀鳥屋、泥灘上的白鷺與黑臉琵鷺、人字形鷺鳥飛過、遠處深圳天際線（早上）。
+- 主選單改為早上：背景換成 `assets/bg/harbour-morning.jpg`（東景靜態渲染），刪除 `harbour-dusk.jpg`；移除「福」字燈籠（刪除 `assets/ui/lantern.svg`）。
+- 配色改為翡翠綠：主選單招牌卡由黑漆改為綠漆金框，牌面按鈕牌背改深綠；對話框標題帶、房間代碼牌匾、紙卡邊框由朱紅改為翡翠綠＋金。`#roomStart` 仍為 #c62828，主選單按鈕預設仍為白色，`#loading` 背景色仍為 #06384a。
+- 所有 `?v=` pin 升至 1.4.212；`tests/hkma-ui.test.mjs` 版本正則同步更新。
+- 驗證：Node 測試全部通過（abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0）；瀏覽器 abilities-all 49/0、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0、ai-discard 通過；四個場景在 1700 及 793 世界寬度預覽無錯誤；320／375／390／768／1073／1366px 無水平溢出。
+
 ## 1.4.211
 
 - 遊戲背景「黃昏海港」：新增 `js/scenery.js`（純 canvas、無遊戲狀態），取代 `game.js` 舊有的 `drawMountains／drawLand／drawHouse／drawBambooCluster／drawShore`。黃昏漸層天空、太陽光暈、飄雲與海鷗；左岸大澳棚屋配燈籠串、中間維港天際線（窗燈閃爍）、右岸寶塔山與竹林；紅帆船沿水平線來回；水面下加暖色反光。靜態層以離屏 canvas 快取（按寬度＋像素比例），每幀只畫動態部分。`WATER_TOP`／`WORLD_H` 不變。

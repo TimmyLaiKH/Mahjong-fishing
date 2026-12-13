@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.211';
-import { createMusic } from './audio.js?v=1.4.211';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.211';
-import { createNet, randomPlayerId } from './net.js?v=1.4.211';
+} from './tiles.js?v=1.4.212';
+import { createMusic } from './audio.js?v=1.4.212';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.212';
+import { createNet, randomPlayerId } from './net.js?v=1.4.212';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.211';
+} from './rules.js?v=1.4.212';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.211';
+} from './abilities.js?v=1.4.212';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.211';
+} from './items.js?v=1.4.212';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -7169,7 +7169,7 @@ function hookPosition() {
 /** Distant mountain ridges above the waterline. */
 function drawBackground() {
   const t = performance.now() / 1000;
-  drawScenery(ctx, { width: view.width, top: WATER_TOP, k: view.scale * view.dpr, t });
+  drawScenery(ctx, { width: view.width, top: WATER_TOP, k: view.scale * view.dpr, t, scene: game.seatWind || 'E' });
 
   if (game.bg?.complete && game.bg.naturalWidth) {
     const scale = Math.max(view.width / game.bg.naturalWidth, WORLD_H / game.bg.naturalHeight);
@@ -7192,7 +7192,7 @@ function drawBackground() {
     ctx.fillRect(0, WATER_TOP, view.width, WORLD_H - WATER_TOP);
   }
 
-  drawWaterGlint(ctx, { width: view.width, top: WATER_TOP, t });
+  drawWaterGlint(ctx, { width: view.width, top: WATER_TOP, t, scene: game.seatWind || 'E' });
 
   // Animated water surface + faint caustic shimmer.
   ctx.save();
@@ -8098,7 +8098,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.211`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.212`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8190,7 +8190,7 @@ function abilityLabel(id, def = null) {
 }
 
 /**
- * 1.4.211: skill "orb" — character portrait inside a cooldown ring, skill name
+ * 1.4.212: skill "orb" — character portrait inside a cooldown ring, skill name
  * on a ribbon, remaining seconds in the centre. Built once, then only the ring,
  * number and state classes are updated so the click listener survives.
  */
@@ -9632,8 +9632,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.211'),
-    load('assets/icons/fishing-rod.png?v=1.4.211'),
+    load('assets/icons/cat-on-boat.png?v=1.4.212'),
+    load('assets/icons/fishing-rod.png?v=1.4.212'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9680,13 +9680,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.211';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.212';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.211';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.212';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
