@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.217';
-import { createMusic } from './audio.js?v=1.4.217';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.217';
-import { createNet, randomPlayerId } from './net.js?v=1.4.217';
+} from './tiles.js?v=1.4.218';
+import { createMusic } from './audio.js?v=1.4.218';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.218';
+import { createNet, randomPlayerId } from './net.js?v=1.4.218';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.217';
+} from './rules.js?v=1.4.218';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.217';
+} from './abilities.js?v=1.4.218';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.217';
+} from './items.js?v=1.4.218';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -7198,7 +7198,7 @@ function drawBackground() {
     ctx.fillRect(0, WATER_TOP, view.width, WORLD_H - WATER_TOP);
   }
 
-  drawWaterGlint(ctx, { width: view.width, top: WATER_TOP, t, scene: game.seatWind || 'E' });
+  drawWaterGlint(ctx, { width: view.width, top: WATER_TOP, height: WORLD_H, t, scene: game.seatWind || 'E' });
 
   // Animated water surface + faint caustic shimmer.
   ctx.save();
@@ -8120,7 +8120,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.217`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.218`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9642,7 +9642,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.217';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.218';
   });
 }
 
@@ -9654,8 +9654,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.217'),
-    load('assets/icons/fishing-rod.png?v=1.4.217'),
+    load('assets/icons/cat-on-boat.png?v=1.4.218'),
+    load('assets/icons/fishing-rod.png?v=1.4.218'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9702,13 +9702,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.217';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.218';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.217';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.218';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
