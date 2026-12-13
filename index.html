@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=1.4.209" />
-<link rel="stylesheet" href="css/theme.css?v=1.4.209" />
+<link rel="stylesheet" href="css/style.css?v=1.4.210" />
+<link rel="stylesheet" href="css/theme.css?v=1.4.210" />
 </head>
 <body>
 <canvas id="game" aria-label="釣魚遊戲畫面"></canvas>
@@ -35,11 +35,11 @@
     <div id="game-options" class="option-row">
       <button id="settingsBtn" class="chip" type="button">設定</button>
       <button id="helpBtn" class="chip" type="button">玩法說明</button>
-      <button id="emojiBtn" class="chip" type="button" aria-haspopup="true" aria-expanded="false" aria-label="表情與文字" title="表情與文字">💬</button>
+      <button id="scoreBtn" class="chip" type="button">本局信息</button>
     </div>
     <div id="timer" class="timer" aria-label="剩餘時間">05:00</div>
     <div class="hud-right">
-      <button id="scoreBtn" class="chip" type="button">本局信息</button>
+      <button id="emojiBtn" class="chip" type="button" aria-haspopup="true" aria-expanded="false" aria-label="表情與文字" title="表情與文字">💬</button>
       <div class="round-block">
         <div id="roundInfo" class="round-info" aria-label="場次"></div>
         <div id="counters" class="counters">
@@ -404,6 +404,6 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='js/vendor/peerjs.min.js'"></script>
-<script type="module" src="js/game.js?v=1.4.209"></script>
+<script type="module" src="js/game.js?v=1.4.210"></script>
 </body>
 </html>

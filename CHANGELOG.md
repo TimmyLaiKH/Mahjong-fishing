@@ -1,4 +1,13 @@
-## Unreleased — UI 翻新（海港茶樓主題）
+## 1.4.210
+
+- HUD 按鈕對調：`#scoreBtn`（本局信息）移到左邊 `#game-options`（設定、玩法說明之後），`#emojiBtn`（💬）移到右邊 `.hud-right`、場次／資金之前。ID 與事件不變。
+- 技能按鈕改為「技能球」：`paintAbilityButton()` 建立 `.ability-orb`（角色頭像 `.ability-portrait` + 冷卻環 + 中央秒數 `.ability-count`）與名稱絲帶 `.ability-name`。冷卻環由 CSS 變數 `--cd`（1 = 剛用完、0 = 可用）以 `conic-gradient` 繪製；可用時金色光暈脈動，冷卻時頭像變灰、名稱絲帶轉灰，冰凍時環變冰藍並顯示 ❄。按鈕仍不設 `disabled`；`aria-label` 保留 `技能: ${abilityLabel(...)} Ns` 文案。`renderAbilityButtons()` 只建一次子元素，`updateAbilityCountdown()` 只更新環、秒數與狀態，點擊監聽器不會被移除。
+- 手機版（≤700px）HUD 重排為兩行：「設定／玩法說明／本局信息 ⋯ 計時器」＋「場次 ⋯ 資金 ｜💬」。`style.css` 在 ≤768px 把 `.hud-bar` 改為 flex-wrap，`theme.css` 以 `#hud .hud-bar { display: grid }` 強制網格。各家副露卡片收窄、隱藏「各家(副露)」標題；手牌 `--tile-h` 依螢幕寬度計算，14 張一行放得下。390×844 下 HUD 由 407px 減至約 307px；320px 時按鈕縮細不換行。
+- 闊屏左欄版面門檻由 1100px 降至 920px（右欄先讓位），1073px 下 HUD 由 367px 減至 264px。
+- 所有 `?v=` pin 由 1.4.209 升至 1.4.210（index.html、README.md、js/game.js、js/audio.js、css/theme.css 連結；`CHARACTER_ASSET_VERSION` 不變）；`tests/hkma-ui.test.mjs` 版本正則同步更新。
+- 驗證：`node --check js/game.js` 通過；abilities 20/0、items 11/0、rules 64/0、payout 14/0、net 2/0、hkma-ui 15/0、custom-patterns 12/0、payout-order 3/0；瀏覽器 abilities-all 49/0、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0、ai-discard 通過；320／375／390／768／1073／1366px 無水平溢出、無 console 錯誤。
+
+## 1.4.209-ui — UI 翻新（海港茶樓主題，PR #1）
 
 - 新增 `css/theme.css`，喺 `style.css` 之後載入，純樣式覆寫：冇改任何 ID、class、DOM 結構或 `game.js`，刪走 `index.html` 嗰行 `<link>` 即可還原。
 - 遊戲畫面：HUD 最低高度由 `clamp(416px, 46vh, 470px)` 降至 `clamp(250px, 33vh, 330px)`；1280×720 下 HUD 由 415px 減至 250px，魚海由約 42% 增至約 65% 畫面，海中牌亦相應放大。闊屏（≥1100px）將各家副露移到左欄卡片，手牌置中於翡翠綠牌架；選中牌會上浮。手機版維持單欄，HUD 亦由 440px 減至 407px。

@@ -6,24 +6,24 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.209';
-import { createMusic } from './audio.js?v=1.4.209';
-import { createNet, randomPlayerId } from './net.js?v=1.4.209';
+} from './tiles.js?v=1.4.210';
+import { createMusic } from './audio.js?v=1.4.210';
+import { createNet, randomPlayerId } from './net.js?v=1.4.210';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.209';
+} from './rules.js?v=1.4.210';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.209';
+} from './abilities.js?v=1.4.210';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.209';
+} from './items.js?v=1.4.210';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -8225,7 +8225,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.209`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.210`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8316,6 +8316,37 @@ function abilityLabel(id, def = null) {
     ?? def?.name ?? '技能';
 }
 
+/**
+ * 1.4.210: skill "orb" — character portrait inside a cooldown ring, skill name
+ * on a ribbon, remaining seconds in the centre. Built once, then only the ring,
+ * number and state classes are updated so the click listener survives.
+ */
+function paintAbilityButton(btn, myId, { cooling, frozen, remain }) {
+  const def = characterAbility(myId);
+  const label = `技能: ${abilityLabel(myId, def)}${cooling && remain ? ` ${remain}s` : ''}`;
+  if (!btn.querySelector('.ability-orb')) {
+    const orb = document.createElement('span');
+    orb.className = 'ability-orb';
+    const portrait = document.createElement('img');
+    portrait.className = 'ability-portrait';
+    portrait.alt = '';
+    portrait.src = `assets/characters/${characterDef(game.playerCharacter).id}.png?v=${CHARACTER_ASSET_VERSION}`;
+    const count = document.createElement('span');
+    count.className = 'ability-count';
+    orb.append(portrait, count);
+    const name = document.createElement('span');
+    name.className = 'ability-name';
+    name.textContent = abilityLabel(myId, def);
+    btn.replaceChildren(orb, name);
+  }
+  const total = Math.max(1, def?.cdSeconds ?? 1);
+  const left = cooling ? Math.min(1, remain / total) : 0;
+  btn.style.setProperty('--cd', left.toFixed(3));
+  btn.querySelector('.ability-count').textContent = frozen ? '❄' : (cooling && remain ? String(remain) : '');
+  btn.classList.toggle('is-frozen', frozen);
+  btn.setAttribute('aria-label', frozen ? `${label}（冰凍中）` : label);
+}
+
 /** 角色技能按鈕：只為玩家角色顯示主動技能。冷卻中仍可按，按了會說明還要等多久。 */
 function renderAbilityButtons() {
   if (!ui.abilityButtons) return;
@@ -8340,7 +8371,7 @@ function renderAbilityButtons() {
   // exactly the confusion this button is meant to avoid.
   btn.classList.toggle('is-cooling', cooling || frozen);
   btn.setAttribute('aria-disabled', cooling || frozen ? 'true' : 'false');
-  btn.textContent = `技能: ${abilityLabel(myId, def)}${cooling && remain ? ` ${remain}s` : ''}`;
+  paintAbilityButton(btn, myId, { cooling, frozen, remain });
   btn.title = def.desc ?? '';
   btn.addEventListener('click', () => {
     if (paused()) return;
@@ -8386,7 +8417,7 @@ function updateAbilityCountdown() {
   const remain = Math.max(0, Math.ceil((cd[myId] ?? 0) - nowSec()));
   const cooling = cooldownReady(cd, myId, nowSec()) === false;
   const frozen = isFrozen(game.seat);
-  btn.textContent = `技能: ${abilityLabel(myId)}${cooling && remain ? ` ${remain}s` : ''}`;
+  paintAbilityButton(btn, myId, { cooling, frozen, remain });
   btn.classList.toggle('is-cooling', cooling || frozen);
   btn.setAttribute('aria-disabled', cooling || frozen ? 'true' : 'false');
 }
@@ -9728,8 +9759,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.209'),
-    load('assets/icons/fishing-rod.png?v=1.4.209'),
+    load('assets/icons/cat-on-boat.png?v=1.4.210'),
+    load('assets/icons/fishing-rod.png?v=1.4.210'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9776,13 +9807,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.209';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.210';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.209';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.210';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

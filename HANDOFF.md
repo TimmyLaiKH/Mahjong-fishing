@@ -1,6 +1,17 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-12 · 版本 **1.4.209** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-13 · 版本 **1.4.210** · 主分支 `main`（已推送上線）
+
+## 1.4.210
+
+- Date: 2026-12-13 · Version: 1.4.210
+- What changed: UI 調整（接續 PR #1 的 `css/theme.css` 主題）。
+  - `index.html`：`#scoreBtn` 與 `#emojiBtn` 對調（本局信息在左、💬 在右）。
+  - `js/game.js`：新增 `paintAbilityButton()`，技能按鈕改為頭像＋冷卻環＋名稱絲帶的「技能球」；`renderAbilityButtons()`／`updateAbilityCountdown()` 改為呼叫它，不再直接寫 `textContent`。
+  - `css/theme.css`：技能球樣式；≤700px 手機 HUD 兩行網格、各家卡片收窄、手牌一行；闊屏左欄門檻 1100→920px；≤360px 按鈕縮細。
+  - 所有 `?v=` pin 升至 1.4.210。
+- Verification: 見 CHANGELOG 1.4.210；全部 Node 與瀏覽器測試通過，六個寬度無水平溢出。
+- Pending: 真機（iPhone Safari）確認技能球 `conic-gradient` 冷卻環與手牌一行的點擊準確度。
 
 ## 1.4.209
 
@@ -44,7 +55,8 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.209**：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
+- 目前版本 **1.4.210**：HUD 按鈕對調、技能球、手機 HUD 兩行版面（詳見上方 1.4.210）。
+- 1.4.209：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
   - 計算：`applyAbilityMoney()` 每位輸家先玄武後玉珮；金額與零和不變，只把兩個全域迴圈合併成一個 payer 迴圈。
   - 顯示：`payoutSummary()` 玉珮改在玄武之後；`abilityPercentNote()` 中國結改在招財貓／朱雀之後，計分板與摘要次序跟返計算次序。
   - 驗證：`abilities` 20/0、`items` 11/0、`rules` 64/0、`payout` 14/0、`net` 2/0、`hkma-ui` 15/0、`custom-patterns` 12/0、`payout-order` 3/0；瀏覽器 `browser-payout-order` 10/0、`browser-item-drop` 30/0、`browser-scoring-fixes` 27/0；`git diff --check` 無輸出。所有 `?v=` pin 已升級至 1.4.209。
@@ -289,7 +301,8 @@ git diff --cached --check
 | 檔案 | 用途 |
 | --- | --- |
 | `index.html` | 純 markup：canvas、HUD、大廳、modals、claim bars、計分、說明。無 inline CSS/JS。 |
-| `css/style.css` | 所有樣式與響應式規則；固定 HUD 高度。 |
+| `css/style.css` | 原有樣式與響應式規則（測試以正則檢查內容，勿刪規則）。 |
+| `css/theme.css` | 1.4.209-ui 起的主題覆寫層（HUD、手牌架、主選單、房間、對話框、技能球、手機版面），在 style.css 之後載入。 |
 | `js/tiles.js` | Node-safe 牌 ID／名稱／圖片路徑／繪製 helper（34 常規 + 8 花）。 |
 | `js/rules.js` | Pure 規則引擎：`evaluateHand`、`findWaits`、`PATTERN_TABLE`、`FLOWER_PATTERN_TABLE`、`ABSORBS` 等。 |
 | `js/payout.js` | Pure 派彩／結算：`payoutMultiplier`、`winPayout`、`settleRound`（non-mutating）。 |
