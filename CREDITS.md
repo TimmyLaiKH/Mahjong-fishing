@@ -20,12 +20,8 @@
 
 ## 海底背景
 
-- 來源：[Soleil à travers un paysage sous-marin de Bretagne (Ifremer 00378-48922 - 902)](https://commons.wikimedia.org/wiki/File:Soleil_%C3%A0_travers_un_paysage_sous-marin_de_Bretagne_%28Ifremer_00378-48922_-_902%29.jpg)，經 Wikimedia Commons。
-- 攝影：**Olivier Dugornay / Ifremer**。
-- 授權：**CC BY 4.0**（https://creativecommons.org/licenses/by/4.0/）。
-- 處理方式：使用 1920px 縮圖，壓縮為 `assets/bg/underwater.jpg`（小於 400 KB）並在遊戲中加入暗色遮罩。
-
-> Background: Olivier Dugornay / Ifremer, CC BY 4.0, via Wikimedia Commons.
+- `assets/bg/underwater.jpg`（3840×1200）由本專案以 canvas 程式自行繪畫（`tools/render-sea.html`，1.4.215 起），不再使用外部相片；隨本專案授權發佈。
+- 內容：陽光光柱、水面焦散、遠處礁石與沉沒紅帆船、水母與魚群、珊瑚花園（腦珊瑚、枝狀珊瑚、海扇、管海綿、海葵）、海草、海帶、海星、海膽、貝殼、鐵錨、氣泡。
 
 ## 背景音樂
 

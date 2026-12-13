@@ -659,7 +659,7 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 
 .menu-screen {
   background: linear-gradient(rgba(3, 22, 32, 0.5), rgba(3, 22, 32, 0.85)),
-    url('../assets/bg/underwater.jpg') center / cover;
+    url('../assets/bg/underwater.jpg?v=1.4.215') center / cover;
 }
 .menu-card { width: min(92vw, 520px); text-align: center; }
 .menu-card h1.menu-title {
@@ -707,7 +707,7 @@ button:focus-visible { outline: 2px solid #ffe58f; outline-offset: 2px; }
 .room-player-name, .settings-player-name { margin: 8px 0; }
 .room-screen {
   background: linear-gradient(rgba(3, 22, 32, 0.94), rgba(3, 22, 32, 0.98)),
-    url('../assets/bg/underwater.jpg') center / cover;
+    url('../assets/bg/underwater.jpg?v=1.4.215') center / cover;
 }
 body.waiting-room #game,
 body.waiting-room #hud,

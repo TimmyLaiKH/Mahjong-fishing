@@ -1,3 +1,12 @@
+## 1.4.215
+
+- 海底背景改為自家繪畫：新增 `tools/render-sea.html`（純 canvas、固定亂數種子，可重現），輸出 3840×1200 的 `assets/bg/underwater.jpg`，取代 Wikimedia 相片（已刪除 `underwater.source.jpg`，`CREDITS.md` 同步更新）。內容：陽光光柱、扭曲焦散水紋、遠處礁石與沉沒紅帆船、水母、魚群、海洋雪；海床有立體明暗礁石、腦珊瑚、枝狀珊瑚、海扇、管海綿、海葵、海草、兩旁海帶、海星、海膽、貝殼、鐵錨與氣泡。中段保持平靜，令麻雀牌清晰；手機只見中間約 880px，所以珊瑚花園放在正中。
+- 海底圖片網址加上 `?v=` pin（`game.js`、`style.css`、`theme.css`），確保瀏覽器載入新圖。
+- 按鈕改為翡翠綠（`css/theme.css` 尾段 1.4.215）：「開始遊戲」改為實心翡翠綠 #1f7a4d 加金邊；主選單按鈕仍預設白色，hover／focus 轉綠（不再轉紅），文字改深綠；準備就緒、房間主／次按鈕、結算按鈕、碰／槓／食糊等吃牌按鈕、關閉掣、說明分頁、技能名稱牌、已選角色、自己一行、角色提示框、偷看面板等全部由紅改綠。紅色只保留在有意義的地方：輸錢數字、莊家標記、紅中牌。
+- `tests/browser-abilities-all.test.html`：`#roomStart` 背景斷言由 rgb(198, 40, 40) 改為 rgb(31, 122, 77)。
+- 所有 `?v=` pin 升至 1.4.215。
+- 驗證：Node 測試全部通過（abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0）；瀏覽器 abilities-all 49/0（含新「房間開始遊戲為翡翠綠」）、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0、ai-discard 通過；320／375／390／768／1073／1366px 無水平溢出；桌面及手機遊戲畫面截圖確認牌面清晰。
+
 ## 1.4.214
 
 - 修復遊戲間中「凍結」：AI 玩家釣到 **羅盤** 或 **墨筆** 道具時，`applyItemPickup()` 錯把釣竿／手牌寫到 `abilityStateFor(seat)`（技能狀態，沒有 `rod`／`hand`），拋出 `TypeError: Cannot set properties of undefined (setting 'phase')`。因為這在 `gameLoop() → aiTick() → aiCheckCatch() → handleCatchRequest()` 路徑上，例外令 `requestAnimationFrame` 不再排程，整個畫面停住。現改用 AI 狀態 `game.aiStates[seat]`：羅盤令 AI 收竿取得風牌，墨筆隨機改變 AI 一隻手牌。

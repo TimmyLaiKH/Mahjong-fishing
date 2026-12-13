@@ -334,7 +334,7 @@
         check('主選單房間選擇掣預設非紅色',
           menuBgs.every((color) => color === 'rgb(255, 255, 255)'), menuBgs.join('/'));
         const startBg = win.getComputedStyle(startBtn).backgroundColor;
-        check('房間開始遊戲維持紅色', startBg === 'rgb(198, 40, 40)', startBg);
+        check('房間開始遊戲為翡翠綠', startBg === 'rgb(31, 122, 77)', startBg);
 
         // 10. 表情面板：對話框圖示、表情格與文字輸入。
         mf.toggleEmojiPanel(doc.getElementById('emojiBtn'));

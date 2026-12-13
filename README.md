@@ -1,6 +1,6 @@
 # 香港麻雀釣魚
 
-**立即遊玩：** https://timmylaikh.github.io/Mahjong-fishing/?v=1.4.214
+**立即遊玩：** https://timmylaikh.github.io/Mahjong-fishing/?v=1.4.215
 
 一個**純靜態**的香港麻雀釣魚小遊戲：在海底釣起麻將牌，湊成四組一將並胡牌。沒有框架、沒有打包步驟；所有規則判定都由 `js/rules.js` 這個純模組負責，因此 `node tests/rules.test.mjs` 可以直接在 Node 執行。
 
@@ -48,7 +48,7 @@ js/net.js               PeerJS 房間連線與訊息 relay
 js/vendor/peerjs.min.js CDN 無法連線時的 PeerJS 本機備份
 js/audio.js             背景音樂播放（五段 CC0 曲目隨機切換）
 assets/tiles/faces/*.png 43 張 RGBA 120×181 牌面（含 8 張 CC0 花牌，只烘焙平滑邊層）
-assets/bg/underwater.jpg 海底背景
+assets/bg/underwater.jpg 海底背景（由 tools/render-sea.html 自家繪畫）
 assets/audio/*.mp3       CC0 中國風器樂
 scripts/                素材下載與處理腳本
 tests/rules.test.mjs    64 項規則測試（含 T1–T13 與 1000 場模擬）

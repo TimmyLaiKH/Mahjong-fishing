@@ -237,7 +237,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   letter-spacing: 0.06em;
 }
 .room-actions button.primary {
-  /* Stays solid #c62828 (asserted by browser-abilities-all). */
+  /* Superseded by the 1.4.215 jade block at the end of this file. */
   background: #c62828;
   border: 1px solid var(--cinnabar-deep);
   box-shadow: 0 4px 12px rgba(125, 26, 20, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
@@ -251,7 +251,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   background:
     radial-gradient(80% 60% at 50% 20%, rgba(232, 194, 106, 0.12), transparent 60%),
     linear-gradient(rgba(3, 22, 32, 0.35), rgba(3, 22, 32, 0.85)),
-    url('../assets/bg/underwater.jpg') center / cover;
+    url('../assets/bg/underwater.jpg?v=1.4.215') center / cover;
 }
 .menu-card {
   width: min(92vw, 500px);
@@ -554,7 +554,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
  *   its buttons are ivory mahjong-tile faces (background stays #fff — the
  *   "not red until hover/focus" rule is asserted by browser-abilities-all).
  * - Paper cards (room, join, settings, help, score) gain a lacquer header
- *   band with a gold title. #roomStart stays solid #c62828.
+ *   band with a gold title. (1.4.215: #roomStart is now jade #1f7a4d.)
  * ==================================================================== */
 .modal-card { --pad: clamp(14px, 2.4vw, 26px); }
 
@@ -805,3 +805,149 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
     inset 0 0 0 5px rgba(201, 162, 79, 0.55),
     var(--shadow-lg);
 }
+
+/* -------------------------------------------------------------------- *
+ * 1.4.215 翡翠綠按鈕: every red action button / hover / press is now jade.
+ * Red stays only where it carries meaning: money losses (.score-delta.loss),
+ * the 莊 marker and the 紅中 tile. Main-menu buttons are still white until
+ * hover/focus (asserted); #roomStart is solid #1f7a4d (asserted).
+ * -------------------------------------------------------------------- */
+:root {
+  --cinnabar: #1f7a4d;
+  --cinnabar-deep: #0f4a2f;
+  --jade-btn: #1f7a4d;
+  --jade-btn-hover: #17633e;
+  --jade-btn-press: #0f4a2f;
+  --jade-btn-edge: #a8dcbc;
+  --jade-ink: #14533a;
+}
+.modal-card input[type='text']:focus,
+.modal-card select:focus { box-shadow: 0 0 0 3px rgba(31, 122, 77, 0.18); }
+.modal-card a:hover { color: var(--jade-btn); }
+.menu-subtitle::before, .menu-subtitle::after { color: var(--gold); }
+
+/* Primary buttons: jade lacquer with a gold hairline. */
+.room-actions button.primary,
+#roomReady.primary,
+.button-row button,
+.claim-actions button:not([data-pass]) {
+  background: var(--jade-btn);
+  color: #fff;
+  border: 1px solid var(--jade-btn-press);
+  box-shadow: 0 4px 12px rgba(15, 74, 47, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.room-actions button.primary:hover:not(:disabled),
+#roomReady.primary:hover:not(:disabled),
+#roomReady.primary:focus-visible:not(:disabled),
+.button-row button:hover:not(:disabled),
+.claim-actions button:not([data-pass]):hover:not(:disabled) {
+  background: var(--jade-btn-hover);
+  border-color: var(--gold);
+  filter: none;
+}
+.room-actions button.primary:active:not(:disabled),
+#roomReady.primary:active:not(:disabled),
+.button-row button:active:not(:disabled),
+.claim-actions button:not([data-pass]):active:not(:disabled) {
+  background: var(--jade-btn-press);
+  transform: translateY(1px);
+}
+
+/* Secondary buttons: white with jade ink, fill jade on hover / press. */
+.room-actions button.secondary,
+#roomReady.secondary,
+.jump-btn {
+  color: var(--jade-ink);
+  border-color: var(--jade-ink);
+}
+.room-actions button.secondary:hover:not(:disabled),
+#roomReady.secondary:hover:not(:disabled),
+#roomReady.secondary:focus-visible:not(:disabled) {
+  background: var(--jade-btn);
+  color: #fff;
+  border-color: var(--jade-btn-edge);
+}
+.jump-btn:hover { background: #e8f5ec; }
+
+/* Close button, help tabs, quit. */
+.close-btn { background: var(--jade-btn); box-shadow: 0 2px 6px rgba(15, 74, 47, 0.35); }
+.close-btn:hover { background: var(--jade-btn-press); }
+.help-tab { color: var(--jade-ink); border-color: var(--jade-btn); }
+.help-tab:hover { background: #e8f5ec; }
+.help-tab.active { background: var(--jade-btn); color: #fff; border-color: var(--jade-btn); }
+
+/* Main menu: ivory tiles with jade ink; hover/focus turns jade (never red). */
+.menu-actions button { color: var(--jade-ink); }
+.menu-actions button:hover:not(:disabled),
+.menu-actions button:focus-visible:not(:disabled) {
+  background: var(--jade-btn);
+  color: #fff;
+  border-color: var(--jade-btn-edge);
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 6px 0 #0a2c20,
+    0 7px 0 rgba(232, 194, 106, 0.6),
+    0 12px 18px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(120, 220, 160, 0.5);
+}
+.menu-actions button:active:not(:disabled) { background: var(--jade-btn-press); color: #fff; }
+.menu-actions #menuStart {
+  box-shadow:
+    inset 0 -4px 0 #efe6d0,
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 4px rgba(31, 122, 77, 0.4),
+    0 5px 0 #0a2c20,
+    0 7px 0 rgba(232, 194, 106, 0.6),
+    0 12px 18px rgba(0, 0, 0, 0.5);
+}
+.menu-actions #menuHelp:hover:not(:disabled),
+.menu-actions #menuSettings:hover:not(:disabled),
+.menu-actions #menuHelp:focus-visible:not(:disabled),
+.menu-actions #menuSettings:focus-visible:not(:disabled) { color: #fff; }
+
+/* 開始遊戲: solid jade with a gold ring (asserted rgb(31, 122, 77)). */
+#roomStart,
+.room-actions #roomStart.primary {
+  background: #1f7a4d;
+  border: 1px solid #0f4a2f;
+  box-shadow:
+    0 0 0 2px rgba(232, 194, 106, 0.75),
+    0 6px 16px rgba(15, 74, 47, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+#roomStart:hover:not(:disabled) { background: #1f7a4d; filter: brightness(1.12); }
+#roomStart:active:not(:disabled) { filter: brightness(0.9); transform: translateY(1px); }
+
+/* Skill name pill and "you" marker follow the jade theme. */
+.ability-name { background: linear-gradient(180deg, #2f9a64, var(--jade-btn-press)); }
+.room-player.you { border-left-color: var(--gold); }
+.room-player { border-left-color: var(--jade-btn); }
+
+/* 1.4.215: remaining red selection / accent states → jade (and gold). */
+.room-player.you,
+.score-row.you { background: #e3f3e8; border-color: rgba(31, 122, 77, 0.4); }
+.character-choice.selected { border-color: var(--jade-btn); background: rgba(31, 122, 77, 0.1); }
+#roomEmojiBtn, #roomHelpBtn,
+.room-card #roomCopy,
+.room-seat-btn { color: var(--jade-ink); border-color: var(--jade-ink); }
+#roomEmojiBtn:hover, #roomHelpBtn:hover,
+.room-card #roomCopy:hover,
+.room-seat-btn:hover:not(:disabled) { background: var(--jade-btn); color: #fff; border-color: var(--jade-btn-edge); }
+.room-ready-badge { color: var(--jade-ink); border-color: var(--jade-ink); }
+.room-guest-info, .room-wait-hint, .match-setup-title, .pattern-category,
+.overlay-round-info, .overlay-match-winner, .score-money,
+.help-character-cd, .skill-target-wind, .peek-title, .peek-meld-label,
+.character-tip b, .modal-card a { color: var(--jade-ink); }
+.match-setup { border-color: rgba(31, 122, 77, 0.35); background: rgba(31, 122, 77, 0.05); }
+.score-history-item { border-left-color: var(--jade-btn); }
+.menu-card .chip.primary,
+.help-character-kind.active,
+.character-tip-kind.active { background: var(--jade-btn); }
+.character-tip, .peek-panel, .skill-target-btn { border-color: var(--jade-btn); }
+.character-tip::before { border-top-color: var(--jade-btn); }
+.character-tip.below::before { border-top-color: transparent; border-bottom-color: var(--jade-btn); }
+.menu-card h1.menu-title { text-shadow: 0 2px 0 #fff, 0 4px 14px rgba(15, 74, 47, 0.2); }
+.menu-actions button.primary,
+.menu-actions button.secondary { color: var(--jade-ink); border-color: #cfe3d6; }
+.menu-actions #menuHelp,
+.menu-actions #menuSettings { color: #4d6a5a; }
