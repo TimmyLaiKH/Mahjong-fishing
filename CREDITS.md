@@ -8,13 +8,13 @@
 
 ## 牌面圖片
 
-- 1.4.220 起，全部 43 張牌（34 張數字／字牌、8 張花牌、1 張牌背）、42 張王牌變體及百搭牌均為本專案**原創繪畫**，不再使用任何外部牌面素材；隨本專案授權發佈。
-- 繪製工具：`tools/render-tiles.html` 以 canvas 路徑繪畫每張牌面（象牙白牌面、萬子藏青數字配紅「萬」、筒子藍綠紅銅錢、索子竹枝、一索為米埔翠鳥、一筒為蓮花紋章、白板藍框、花牌：春桃花燕子、夏荷花、秋楓葉、冬雪松、梅、蘭、菊、竹；牌背為翡翠綠青海波紋）。原圖以 240×320 存放於 `assets/tiles/raw/original/`。
+- 1.4.220 起（1.4.221 改為手繪塗鴉風格），全部 43 張牌（34 張數字／字牌、8 張花牌、1 張牌背）、42 張王牌變體及百搭牌均為本專案**原創繪畫**，不再使用任何外部牌面素材；隨本專案授權發佈。
+- 繪製工具：`tools/render-tiles.html` 以 canvas 路徑繪畫每張牌面，風格為手繪墨線塗鴉（線條微微抖動、顏色略為錯位套印）：萬子藏青毛筆數字配紅「萬」、筒子藍綠紅漩渦銅錢、索子分節竹枝、一索為米埔胖翠鳥啣小魚、一筒為錦鯉銅錢、白板手繪藍框、花牌：春桃花燕子、夏荷花、秋楓葉、冬雪松、梅、蘭、菊、竹；牌背為翡翠綠青海波紋）。原圖以 240×320 存放於 `assets/tiles/raw/original/`。
 - 處理方式：`python3 scripts/bake_tiles.py`（或 `scripts/process_assets.py`）把原圖縮放為 120×160，再由 `scripts/restyle_tiles.py` 烘焙綠／灰兩層平滑邊與圓角，輸出 120×181 RGBA 的 `assets/tiles/faces/*.png`；王牌變體加上本專案龍紋徽章 `assets/tiles/raw/king-badge.png`；百搭牌以空白牌面加上本專案麻雀角色 `assets/characters/sparrow.png`。
-- 牌面漢字使用字型 [霞鶩文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC)，作者 LXGW，**SIL Open Font License 1.1**；字型檔不包含在專案內，只把烘焙後的字形像素存入 PNG。
+- 牌面漢字使用行草毛筆字型 [志莽行書（Zhi Mang Xing）](https://fonts.google.com/specimen/Zhi+Mang+Xing)，**SIL Open Font License 1.1**；字型檔不包含在專案內，只把烘焙後的字形像素存入 PNG。該字型沒有繁體「萬、東、發、蘭」，這四字以同一字型的部件組合而成（艹＋禺、柬＋中橫、癶＋弓＋殳、艹＋门＋柬；草書「門」作「门」）。
 - 已移除舊有的 FluffyStuff／Lilia Chen May Wither CC0 牌面原始檔及 `scripts/fetch_assets.sh`。
 
-> Tiles: original artwork (Mahjong-fishing). Glyph font: LXGW WenKai TC, SIL OFL 1.1.
+> Tiles: original artwork (Mahjong-fishing). Glyph font: Zhi Mang Xing, SIL OFL 1.1.
 
 ## 海底背景
 
@@ -50,7 +50,7 @@
 ## 字型
 
 - [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC)，透過 Google Fonts 載入，SIL Open Font License 1.1。
-- 牌面漢字：[霞鶩文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC)，SIL Open Font License 1.1，只用於烘焙牌面 PNG。
+- 牌面漢字：[志莽行書（Zhi Mang Xing）](https://fonts.google.com/specimen/Zhi+Mang+Xing)，SIL Open Font License 1.1，只用於烘焙牌面 PNG。
 - 若無法連線，會退回系統字型（PingFang TC / Microsoft JhengHei / system-ui）。
 
 ## 遊戲內標示
@@ -60,7 +60,7 @@
 完整字串：
 
 ```
-Background & sea: original artwork. Tiles: original artwork, glyph font LXGW WenKai TC (SIL OFL 1.1). Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: original low-frequency tile thud, CC0.
+Background & sea: original artwork. Tiles: original artwork, glyph font Zhi Mang Xing (SIL OFL 1.1). Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: original low-frequency tile thud, CC0.
 ```
 - 主選單招財貓與 favicon：`assets/icons/maneki-neko-gemini.png`，由 Gemini 於 2026-11-26 生成，提示關鍵字為卡通招財貓持釣竿與發牌、繁體「招福」，透明背景；棋牌 PNG 未改動。
 - 示範用貓咪釣魚船與魚竿：`assets/icons/cat-on-boat.png`、`assets/icons/fishing-rod.png`，由 Gemini 於 2026-11-26 生成，透明背景；角色與竿分層，魚線與鉤子仍由程式繪製。
