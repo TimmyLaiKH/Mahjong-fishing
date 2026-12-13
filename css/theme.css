@@ -251,7 +251,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   background:
     radial-gradient(80% 60% at 50% 20%, rgba(232, 194, 106, 0.12), transparent 60%),
     linear-gradient(rgba(3, 22, 32, 0.35), rgba(3, 22, 32, 0.85)),
-    url('../assets/bg/underwater.jpg?v=1.4.215') center / cover;
+    url('../assets/bg/underwater.jpg?v=1.4.216') center / cover;
 }
 .menu-card {
   width: min(92vw, 500px);
@@ -951,3 +951,22 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 .menu-actions button.secondary { color: var(--jade-ink); border-color: #cfe3d6; }
 .menu-actions #menuHelp,
 .menu-actions #menuSettings { color: #4d6a5a; }
+
+/* 1.4.216: text is not green — only buttons are. 玩法說明 and other paper
+   cards use dark ink for headings, labels, links and numbers. */
+#helpPanel h1, #helpPanel h2, #helpPanel h3, #helpPanel h4,
+#helpPanel .help-tab:not(.active),
+#helpPanel .pattern-category,
+#helpPanel .help-character-cd,
+#helpPanel a,
+#helpPanel b, #helpPanel strong,
+.room-guest-info, .room-wait-hint, .match-setup-title, .pattern-category,
+.overlay-round-info, .overlay-match-winner, .score-money,
+.help-character-cd, .skill-target-wind, .peek-title, .peek-meld-label,
+.character-tip b, .modal-card a, .modal-card a:hover { color: var(--text-dark); }
+.modal-card:not(.menu-card) h1, .modal-card:not(.menu-card) h3 { color: var(--text-dark); }
+#helpPanel .help-tab:not(.active) { border-color: #cbbf9f; }
+#helpPanel .help-tab:not(.active):hover { background: #f3ecdc; }
+/* The sticky jade header used to stick one padding-width low and cover
+   the tab row; stick it at its natural (negative-margin) position. */
+#helpPanel .modal-head { top: calc(-1 * var(--pad)); }

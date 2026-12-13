@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.215';
-import { createMusic } from './audio.js?v=1.4.215';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.215';
-import { createNet, randomPlayerId } from './net.js?v=1.4.215';
+} from './tiles.js?v=1.4.216';
+import { createMusic } from './audio.js?v=1.4.216';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.216';
+import { createNet, randomPlayerId } from './net.js?v=1.4.216';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.215';
+} from './rules.js?v=1.4.216';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.215';
+} from './abilities.js?v=1.4.216';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.215';
+} from './items.js?v=1.4.216';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -176,13 +176,15 @@ const S = Object.freeze({
 
 const WORLD_H = 1080;
 const REFERENCE_W = 1920;
-const WATER_TOP = 90;
+// 1.4.216: lowered from 90 so more of the 門風 scenery shows above the sea.
+const WATER_TOP = 190;
 const WATER_BOTTOM = 1030;
 const TILE_W = 132;
 const HOOK_EDGE_MARGIN = 20;
 const TILE_H = 176;
-const ROD_BASE_Y = 4;
 const ROD_LENGTH = 86;
+// The resting hook sits on the waterline: ROD_BASE_Y + ROD_LENGTH === WATER_TOP.
+const ROD_BASE_Y = WATER_TOP - ROD_LENGTH;
 const AIM_PREVIEW_LEN = 80;
 const HOOK_SPEED_FIXED = 1;
 // The drawn rod is held still on the right; the line+hook pendulum is the only motion.
@@ -7174,7 +7176,9 @@ function drawBackground() {
   drawScenery(ctx, { width: view.width, top: WATER_TOP, k: view.scale * view.dpr, t, scene: game.seatWind || 'E' });
 
   if (game.bg?.complete && game.bg.naturalWidth) {
-    const scale = Math.max(view.width / game.bg.naturalWidth, WORLD_H / game.bg.naturalHeight);
+    // 1.4.216: cover only the water column (WATER_TOP → WORLD_H), top-aligned.
+    const seaH = WORLD_H - WATER_TOP;
+    const scale = Math.max(view.width / game.bg.naturalWidth, seaH / game.bg.naturalHeight);
     const w = game.bg.naturalWidth * scale;
     const h = game.bg.naturalHeight * scale;
     ctx.save();
@@ -7182,15 +7186,15 @@ function drawBackground() {
     ctx.rect(0, WATER_TOP, view.width, WORLD_H - WATER_TOP);
     ctx.clip();
     ctx.globalAlpha = 0.82;
-    ctx.drawImage(game.bg, (view.width - w) / 2, (WORLD_H - h) / 2, w, h);
+    ctx.drawImage(game.bg, (view.width - w) / 2, WATER_TOP, w, h);
     const veil = ctx.createLinearGradient(0, WATER_TOP, 0, WORLD_H);
-    veil.addColorStop(0, 'rgba(4,50,70,0.28)');
-    veil.addColorStop(1, 'rgba(2,24,40,0.5)');
+    veil.addColorStop(0, 'rgba(8,52,48,0.16)');
+    veil.addColorStop(1, 'rgba(4,28,26,0.42)');
     ctx.fillStyle = veil;
     ctx.fillRect(0, WATER_TOP, view.width, WORLD_H - WATER_TOP);
     ctx.restore();
   } else {
-    ctx.fillStyle = '#07516b';
+    ctx.fillStyle = '#2f6a60';
     ctx.fillRect(0, WATER_TOP, view.width, WORLD_H - WATER_TOP);
   }
 
@@ -8116,7 +8120,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.215`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.216`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9638,7 +9642,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.215';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.216';
   });
 }
 
@@ -9650,8 +9654,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.215'),
-    load('assets/icons/fishing-rod.png?v=1.4.215'),
+    load('assets/icons/cat-on-boat.png?v=1.4.216'),
+    load('assets/icons/fishing-rod.png?v=1.4.216'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9698,13 +9702,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.215';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.216';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.215';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.216';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

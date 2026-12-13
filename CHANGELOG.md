@@ -1,3 +1,11 @@
+## 1.4.216
+
+- 海底背景改為樸素的香港近岸海水：移除珊瑚、沉船、魚群、水母、鐵錨等所有裝飾，改為翡翠綠至橄欖綠的混濁海水、泥沙雲、微弱光柱、懸浮微粒與泥濘海床（`tools/render-sea.html` 重寫，輸出 3840×1000，約 95 KB）。
+- 降低水平線：`WATER_TOP` 由 90 改為 190，`ROD_BASE_Y = WATER_TOP - ROD_LENGTH`，鉤子仍停在水面；海底圖只覆蓋水面至海床（WATER_TOP→WORLD_H），遮罩改為偏綠，令上方門風景色露出約一倍。
+- 玩法說明及其他紙卡文字（標題、粗體、連結、未選分頁、房間提示、結算標題、偷看標籤等）改回黑色，只有按鈕與標籤保留翡翠綠；修正說明視窗頂部綠色標題遮住分頁列。
+- 所有 `?v=` pin 升至 1.4.216（包括 CSS 內 `underwater.jpg?v=`）。
+- 驗證：Node 測試 abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0；瀏覽器測試 abilities-all 49/0、ai-discard 通過、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0；320–1366px 無橫向溢出；手機 50 秒自動遊玩無卡頓。
+
 ## 1.4.215
 
 - 海底背景改為自家繪畫：新增 `tools/render-sea.html`（純 canvas、固定亂數種子，可重現），輸出 3840×1200 的 `assets/bg/underwater.jpg`，取代 Wikimedia 相片（已刪除 `underwater.source.jpg`，`CREDITS.md` 同步更新）。內容：陽光光柱、扭曲焦散水紋、遠處礁石與沉沒紅帆船、水母、魚群、海洋雪；海床有立體明暗礁石、腦珊瑚、枝狀珊瑚、海扇、管海綿、海葵、海草、兩旁海帶、海星、海膽、貝殼、鐵錨與氣泡。中段保持平靜，令麻雀牌清晰；手機只見中間約 880px，所以珊瑚花園放在正中。
