@@ -1,3 +1,12 @@
+## 1.4.211
+
+- 遊戲背景「黃昏海港」：新增 `js/scenery.js`（純 canvas、無遊戲狀態），取代 `game.js` 舊有的 `drawMountains／drawLand／drawHouse／drawBambooCluster／drawShore`。黃昏漸層天空、太陽光暈、飄雲與海鷗；左岸大澳棚屋配燈籠串、中間維港天際線（窗燈閃爍）、右岸寶塔山與竹林；紅帆船沿水平線來回；水面下加暖色反光。靜態層以離屏 canvas 快取（按寬度＋像素比例），每幀只畫動態部分。`WATER_TOP`／`WORLD_H` 不變。
+- 主選單改為「黑漆金字招牌」：黑漆底、金色雙框與四角金角、金箔漸層標題、◆ 分隔副標題；按鈕改為象牙麻雀牌面（白色牌面＋翡翠綠牌背），hover 上浮轉紅、按下下沉；「單機遊戲」前加紅中牌。仍遵守「預設白色、hover／focus 才轉紅」。
+- 主選單、加入房間、房間及載入畫面共用新背景 `assets/bg/harbour-dusk.jpg`（由 scenery.js 靜態渲染），頂部兩盞搖曳「福」字燈籠 `assets/ui/lantern.svg`（`prefers-reduced-motion` 時停止）。
+- 紙卡對話框（房間、加入房間、設定、玩法說明、本局信息、載入）加朱漆金邊標題帶、金字標題、金色關閉掣；房間代碼改為黑漆金字牌匾；已選角色金色光環；玩家列加左側色條。`#roomStart` 維持 #c62828；`#loading` 背景色維持 #06384a（完全不透明）。1280×720 房間毋須捲動。
+- 所有 `?v=` pin 升至 1.4.211（新增 `scenery.js` import pin）；`tests/hkma-ui.test.mjs` 版本正則同步更新。
+- 驗證：Node 測試全部通過（abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0）；瀏覽器 abilities-all 49/0（主題開／關）、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0、ai-discard 通過；320／375／390／768／1073／1366px 無水平溢出、無 console 錯誤。
+
 ## 1.4.210
 
 - HUD 按鈕對調：`#scoreBtn`（本局信息）移到左邊 `#game-options`（設定、玩法說明之後），`#emojiBtn`（💬）移到右邊 `.hud-right`、場次／資金之前。ID 與事件不變。

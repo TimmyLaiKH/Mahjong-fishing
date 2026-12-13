@@ -1,6 +1,16 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-13 · 版本 **1.4.210** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-13 · 版本 **1.4.211** · 主分支 `main`（已推送上線）
+
+## 1.4.211
+
+- Date: 2026-12-13 · Version: 1.4.211
+- What changed: 遊戲背景與選單／房間 UI 重新設計。
+  - `js/scenery.js`（新）：`drawScenery(ctx, { width, top, k, t })` 畫天空至水線（黃昏天空、雲、海鷗、大澳棚屋、維港天際線、寶塔竹林、紅帆船、燈籠）；`drawWaterGlint(ctx, { width, top, t })` 畫水面下暖色反光。`game.js` 的 `drawBackground()` 呼叫兩者，舊海岸函數已刪除。
+  - `css/theme.css`：主選單黑漆招牌卡、麻雀牌面按鈕、燈籠、共用黃昏海港背景；紙卡朱漆標題帶。
+  - 新素材：`assets/bg/harbour-dusk.jpg`（scenery.js 靜態渲染，3200×560）、`assets/ui/lantern.svg`。
+  - 所有 `?v=` pin 升至 1.4.211。
+- Verification: 見 CHANGELOG 1.4.211；全部 Node 與瀏覽器測試通過，六個寬度無水平溢出。
 
 ## 1.4.210
 
@@ -55,7 +65,7 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.210**：HUD 按鈕對調、技能球、手機 HUD 兩行版面（詳見上方 1.4.210）。
+- 目前版本 **1.4.211**：黃昏海港遊戲背景（js/scenery.js）、黑漆招牌主選單、朱漆標題帶對話框（詳見上方 1.4.211）；1.4.210 的 HUD 按鈕對調、技能球、手機 HUD 兩行版面仍適用。
 - 1.4.209：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
   - 計算：`applyAbilityMoney()` 每位輸家先玄武後玉珮；金額與零和不變，只把兩個全域迴圈合併成一個 payer 迴圈。
   - 顯示：`payoutSummary()` 玉珮改在玄武之後；`abilityPercentNote()` 中國結改在招財貓／朱雀之後，計分板與摘要次序跟返計算次序。
@@ -302,6 +312,7 @@ git diff --cached --check
 | --- | --- |
 | `index.html` | 純 markup：canvas、HUD、大廳、modals、claim bars、計分、說明。無 inline CSS/JS。 |
 | `css/style.css` | 原有樣式與響應式規則（測試以正則檢查內容，勿刪規則）。 |
+| `js/scenery.js` | 1.4.211 起的遊戲背景（水線以上的黃昏海港景物＋水面反光），純 canvas，靜態層離屏快取。 |
 | `css/theme.css` | 1.4.209-ui 起的主題覆寫層（HUD、手牌架、主選單、房間、對話框、技能球、手機版面），在 style.css 之後載入。 |
 | `js/tiles.js` | Node-safe 牌 ID／名稱／圖片路徑／繪製 helper（34 常規 + 8 花）。 |
 | `js/rules.js` | Pure 規則引擎：`evaluateHand`、`findWaits`、`PATTERN_TABLE`、`FLOWER_PATTERN_TABLE`、`ABSORBS` 等。 |

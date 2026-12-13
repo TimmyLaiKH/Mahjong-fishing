@@ -542,3 +542,285 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   #hud .chip { padding: 5px 8px; font-size: 12px; }
   #hud .hud-bar > #timer { font-size: 21px; padding: 2px 7px; }
 }
+
+/* ==================================================================== *
+ * 1.4.211 「黃昏海港」 menu / lobby / modal redesign
+ *
+ * - Menu + room screens share the dusk harbour backdrop
+ *   (assets/bg/harbour-dusk.jpg is a still render of js/scenery.js) with
+ *   swaying 福 lanterns (assets/ui/lantern.svg).
+ * - Main menu card = black-lacquer signboard (招牌) with gold double frame;
+ *   its buttons are ivory mahjong-tile faces (background stays #fff — the
+ *   "not red until hover/focus" rule is asserted by browser-abilities-all).
+ * - Paper cards (room, join, settings, help, score) gain a lacquer header
+ *   band with a gold title. #roomStart stays solid #c62828.
+ * ==================================================================== */
+.modal-card { --pad: clamp(14px, 2.4vw, 26px); }
+
+/* ---- Backdrop ------------------------------------------------------- */
+.menu-screen,
+.room-screen {
+  background:
+    linear-gradient(180deg, rgba(10, 8, 30, 0) 0%, rgba(4, 26, 38, 0) 34vh, rgba(4, 26, 38, 0.72) 48vh, rgba(2, 14, 24, 0.94) 100%),
+    url('../assets/bg/harbour-dusk.jpg') center top / auto max(46vh, 240px) repeat-x,
+    linear-gradient(180deg, #1d1a44 0%, #0b3346 46vh, #06202e 100%);
+  overflow: hidden;
+}
+.room-screen {
+  background:
+    linear-gradient(180deg, rgba(4, 18, 30, 0.35) 0%, rgba(4, 26, 38, 0.55) 34vh, rgba(2, 14, 24, 0.95) 52vh, rgba(2, 12, 20, 0.98) 100%),
+    url('../assets/bg/harbour-dusk.jpg') center top / auto max(46vh, 240px) repeat-x,
+    linear-gradient(180deg, #1d1a44 0%, #0b3346 46vh, #06202e 100%);
+}
+/* Two hanging lanterns at the top corners. */
+.menu-screen::before,
+.menu-screen::after,
+.room-screen::before,
+.room-screen::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  width: clamp(38px, 5vw, 60px);
+  aspect-ratio: 60 / 170;
+  background: url('../assets/ui/lantern.svg') center / contain no-repeat;
+  filter: drop-shadow(0 0 14px rgba(255, 120, 70, 0.55));
+  transform-origin: 50% 0;
+  animation: lantern-sway 4.6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+.menu-screen::before, .room-screen::before { left: clamp(10px, 6vw, 90px); }
+.menu-screen::after, .room-screen::after {
+  right: clamp(10px, 6vw, 90px);
+  top: -30px;
+  animation-delay: -2.1s;
+  animation-duration: 5.3s;
+}
+.modal-card { position: relative; z-index: 1; }
+@keyframes lantern-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+/* ---- Main menu: lacquer signboard ---------------------------------- */
+.menu-card {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(232, 194, 106, 0.14), transparent 60%),
+    linear-gradient(180deg, #1b1512 0%, #0f0b09 100%);
+  color: #f6ead0;
+  border: 2px solid #c9a24f;
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 5px #120d0a,
+    inset 0 0 0 6px rgba(232, 194, 106, 0.55),
+    inset 0 0 40px rgba(0, 0, 0, 0.6),
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+/* Gold corner brackets. */
+.menu-card::before,
+.menu-card::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+  border-radius: 12px;
+  background:
+    linear-gradient(#e8c26a, #e8c26a) left top / 22px 2px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) left top / 2px 22px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) right top / 22px 2px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) right top / 2px 22px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) left bottom / 22px 2px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) left bottom / 2px 22px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) right bottom / 22px 2px no-repeat,
+    linear-gradient(#e8c26a, #e8c26a) right bottom / 2px 22px no-repeat;
+}
+.menu-card::after { display: none; }
+.menu-card h1.menu-title {
+  background: linear-gradient(180deg, #fff3c4 0%, #f0cf78 45%, #b9862e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 #4a1a10) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+  letter-spacing: 0.1em;
+}
+.menu-card .lucky-cat img { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
+.menu-subtitle {
+  color: rgba(243, 213, 138, 0.82);
+  letter-spacing: 0.32em;
+  font-size: 0.95em;
+}
+.menu-subtitle::before, .menu-subtitle::after { content: ' ◆ '; color: #b3261e; letter-spacing: 0; }
+.menu-tiles {
+  border: 1px solid rgba(232, 194, 106, 0.5);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 3px #0f0b09, 0 0 0 4px rgba(232, 194, 106, 0.25);
+}
+.menu-tiles .tile-img img { filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45)); }
+.menu-actions .player-name-input { color: rgba(243, 213, 138, 0.85); }
+.menu-card input[type='text'] {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(232, 194, 106, 0.55);
+  color: #fff6dc;
+}
+.menu-card input[type='text']:focus { border-color: #f0cf78; box-shadow: 0 0 0 3px rgba(232, 194, 106, 0.22); }
+
+/* Ivory tile-face buttons: white face, jade back peeking out underneath. */
+.menu-actions button {
+  position: relative;
+  border: 1px solid #e6dcc4;
+  border-radius: 12px;
+  color: #8c1d1d;
+  box-shadow:
+    inset 0 -3px 0 #efe6d0,
+    0 4px 0 #1f6b4f,
+    0 5px 0 #0f3f2e,
+    0 9px 14px rgba(0, 0, 0, 0.45);
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+.menu-actions button:hover:not(:disabled),
+.menu-actions button:focus-visible:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #ffcdd2;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 6px 0 #1f6b4f,
+    0 7px 0 #0f3f2e,
+    0 12px 18px rgba(0, 0, 0, 0.5),
+    0 0 18px rgba(232, 69, 47, 0.45);
+}
+.menu-actions button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15), 0 1px 0 #1f6b4f, 0 2px 0 #0f3f2e, 0 3px 6px rgba(0, 0, 0, 0.4);
+}
+.menu-actions #menuStart {
+  border: 1px solid #e6dcc4;
+  font-size: 1.22em;
+  letter-spacing: 0.2em;
+  box-shadow:
+    inset 0 -4px 0 #efe6d0,
+    inset 0 0 0 3px #fff,
+    inset 0 0 0 4px rgba(179, 38, 30, 0.35),
+    0 5px 0 #1f6b4f,
+    0 7px 0 #0f3f2e,
+    0 12px 18px rgba(0, 0, 0, 0.5);
+}
+.menu-actions #menuStart::before {
+  content: '';
+  display: inline-block;
+  width: 0.82em;
+  height: 1.24em;
+  margin-right: 0.45em;
+  vertical-align: -0.28em;
+  border-radius: 3px;
+  background: #fff url('../assets/tiles/faces/C.png') center / contain no-repeat;
+  box-shadow: 0 0 0 1px #d9ccb0, 0 2px 0 #1f6b4f;
+}
+.menu-actions #menuHelp,
+.menu-actions #menuSettings {
+  color: #6b5640;
+  border-color: #e6dcc4;
+}
+/* Credits: a quiet gold text link on the lacquer. */
+.menu-actions #menuCredits {
+  background: transparent !important;
+  color: rgba(243, 213, 138, 0.7);
+  box-shadow: none;
+  text-decoration: none;
+  font-size: 0.85em;
+  letter-spacing: 0.1em;
+}
+.menu-actions #menuCredits:hover,
+.menu-actions #menuCredits:focus-visible { color: #f0cf78; transform: none; box-shadow: none; text-decoration: underline; }
+
+/* ---- Lacquer header band on paper cards ----------------------------- */
+.modal-card .modal-head,
+.room-card > .room-title,
+#joinScreen .modal-card > h2,
+#loading .modal-card > h1 {
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 12px;
+  padding: 12px var(--pad);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 60%),
+    linear-gradient(180deg, #8f1f17 0%, #6b150f 100%);
+  border-bottom: 2px solid #c9a24f;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 2px 0 rgba(232, 194, 106, 0.35);
+}
+.modal-card .modal-head h2,
+.room-card > .room-title,
+#joinScreen .modal-card > h2,
+#loading .modal-card > h1 {
+  color: #f6d98a !important;
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 0 #3e0c08;
+}
+.modal-card .modal-head h2 { margin: 0; }
+#helpPanel .modal-head { background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 60%),
+    linear-gradient(180deg, #8f1f17 0%, #6b150f 100%); }
+.modal-head .close-btn {
+  background: #f6d98a;
+  color: #6b150f;
+  font-weight: 800;
+  box-shadow: 0 2px 0 #3e0c08;
+}
+.modal-head .close-btn:hover { background: #fff3c4; }
+.modal-head .jump-btn { border-color: #f6d98a; }
+.room-card > .room-title { text-align: center; font-size: clamp(22px, 4vw, 30px); }
+.room-card > .room-title::before,
+.room-card > .room-title::after { content: '◆'; color: #e8c26a; font-size: 0.5em; vertical-align: middle; margin: 0 0.6em; }
+#joinScreen .modal-card > h2,
+#loading .modal-card > h1 { text-align: center; }
+
+/* Room code: a big gold-on-lacquer plaque, easy to read out loud. */
+.room-code {
+  display: inline-block;
+  padding: 4px 18px 4px 26px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1b1512, #0f0b09);
+  color: #f0cf78 !important;
+  border: 1px solid #c9a24f;
+  box-shadow: inset 0 0 0 3px #0f0b09, inset 0 0 0 4px rgba(232, 194, 106, 0.4);
+}
+/* Character picker: a gold ring on the chosen portrait. */
+.character-choice {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.character-choice:hover:not(:disabled) { transform: translateY(-2px); }
+.character-choice.selected {
+  box-shadow: 0 0 0 3px #e8c26a, 0 0 14px rgba(232, 194, 106, 0.8) !important;
+}
+.room-player {
+  border-left: 4px solid #1f6b4f;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05);
+}
+.room-player.you { border-left-color: var(--cinnabar); }
+.room-host-controls {
+  background:
+    linear-gradient(180deg, #fbf3e2, #f7ecd4);
+  box-shadow: inset 0 0 0 3px #fbf3e2, inset 0 0 0 4px rgba(201, 162, 79, 0.45);
+}
+
+/* Loading: same backdrop as the menu so a refresh doesn't flash teal. */
+#loading {
+  background:
+    linear-gradient(180deg, rgba(4, 26, 38, 0) 34vh, rgba(2, 14, 24, 0.94) 60vh),
+    url('../assets/bg/harbour-dusk.jpg') center top / auto max(46vh, 240px) repeat-x,
+    linear-gradient(180deg, #1d1a44 0%, #0b3346 46vh, #06202e 100%);
+  /* Must stay fully opaque (browser-abilities-all): a refresh must not
+     reveal the live canvas behind the loading screen. Exact colour is
+     asserted as rgb(6, 56, 74). */
+  background-color: #06384a;
+}
+
+/* Desktop lobby must not scroll at 1280×720: slimmer band on wide screens. */
+@media (min-width: 960px) and (min-height: 560px) {
+  .room-card > .room-title { padding: 7px var(--pad); margin-bottom: 4px; font-size: 24px; }
+  .room-card > .room-wait-hint { margin: 0 0 4px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-screen::before, .menu-screen::after,
+  .room-screen::before, .room-screen::after { animation: none; }
+  .menu-actions button { transition: none; }
+}

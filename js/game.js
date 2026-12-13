@@ -6,24 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.210';
-import { createMusic } from './audio.js?v=1.4.210';
-import { createNet, randomPlayerId } from './net.js?v=1.4.210';
+} from './tiles.js?v=1.4.211';
+import { createMusic } from './audio.js?v=1.4.211';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.211';
+import { createNet, randomPlayerId } from './net.js?v=1.4.211';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.210';
+} from './rules.js?v=1.4.211';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.210';
+} from './abilities.js?v=1.4.211';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.210';
+} from './items.js?v=1.4.211';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -7166,138 +7167,9 @@ function hookPosition() {
 }
 
 /** Distant mountain ridges above the waterline. */
-function drawMountains() {
-  const layers = [
-    {
-      fill: 'rgba(38, 88, 104, 0.45)',
-      peaks: [0, 58, 0.12, 30, 0.24, 60, 0.38, 22, 0.52, 58, 0.67, 32, 0.82, 62, 1, 44],
-    },
-    {
-      fill: 'rgba(21, 66, 79, 0.68)',
-      peaks: [0, 76, 0.14, 48, 0.29, 74, 0.45, 44, 0.62, 72, 0.78, 48, 0.92, 76, 1, 64],
-    },
-  ];
-  for (const layer of layers) {
-    ctx.beginPath();
-    ctx.moveTo(0, WATER_TOP);
-    for (let i = 0; i < layer.peaks.length; i += 2) {
-      ctx.lineTo(layer.peaks[i] * view.width, layer.peaks[i + 1]);
-    }
-    ctx.lineTo(view.width, WATER_TOP);
-    ctx.closePath();
-    ctx.fillStyle = layer.fill;
-    ctx.fill();
-  }
-}
-
-/** Gentle, slightly uneven top edge of the bank. */
-function landTopAt(x) {
-  return WATER_TOP - 20 - Math.sin(x / 140) * 4 - Math.sin(x / 57) * 2;
-}
-
-/** Grass-topped bank with soil and a wet sand edge at the waterline. */
-function drawLand() {
-  ctx.beginPath();
-  ctx.moveTo(0, WATER_TOP);
-  for (let x = 0; x <= view.width; x += 16) ctx.lineTo(x, landTopAt(x));
-  ctx.lineTo(view.width, landTopAt(view.width));
-  ctx.lineTo(view.width, WATER_TOP);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(104, 76, 50, 0.95)';
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(0, landTopAt(0));
-  for (let x = 0; x <= view.width; x += 16) ctx.lineTo(x, landTopAt(x));
-  for (let x = view.width; x >= 0; x -= 16) ctx.lineTo(x, landTopAt(x) + 6);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(76, 118, 68, 0.96)';
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(202, 175, 124, 0.9)';
-  ctx.fillRect(0, WATER_TOP - 6, view.width, 6);
-}
-
-/** Small waterside cottage with a tiled roof and lit windows. */
-function drawHouse(x, baseY, width, height) {
-  ctx.fillStyle = 'rgba(228, 198, 154, 0.95)';
-  ctx.fillRect(x - width / 2, baseY - height, width, height);
-
-  ctx.fillStyle = 'rgba(88, 41, 36, 0.95)';
-  ctx.beginPath();
-  ctx.moveTo(x - width / 2 - 5, baseY - height);
-  ctx.lineTo(x, baseY - height - 14);
-  ctx.lineTo(x + width / 2 + 5, baseY - height);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(70, 40, 30, 0.9)';
-  ctx.fillRect(x - 4, baseY - 13, 8, 13);
-  ctx.fillStyle = 'rgba(255, 236, 160, 0.85)';
-  ctx.fillRect(x - width / 2 + 5, baseY - height + 6, 5, 5);
-  ctx.fillRect(x + width / 2 - 10, baseY - height + 6, 5, 5);
-}
-
-/** A few bamboo stalks with leaves, drawn as silhouettes. */
-function drawBambooCluster(x, baseY, height) {
-  ctx.save();
-  for (let i = 0; i < 3; i += 1) {
-    const sx = x + (i - 1) * 6;
-    const top = baseY - height * (0.78 + 0.11 * i);
-    ctx.strokeStyle = 'rgba(15, 74, 47, 0.9)';
-    ctx.lineWidth = 2.6 - i * 0.3;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(sx, baseY);
-    ctx.lineTo(sx + Math.sin(i * 1.7) * 3, top);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(9, 52, 33, 0.65)';
-    ctx.lineWidth = 1;
-    for (let ny = baseY - 13; ny > top + 8; ny -= 13) {
-      ctx.beginPath();
-      ctx.moveTo(sx - 2, ny);
-      ctx.lineTo(sx + 2, ny);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = 'rgba(26, 96, 56, 0.88)';
-    for (let j = 0; j < 3; j += 1) {
-      const ly = top + 9 + j * 13;
-      const dir = j % 2 ? 1 : -1;
-      ctx.beginPath();
-      ctx.moveTo(sx, ly);
-      ctx.quadraticCurveTo(sx + dir * 10, ly - 7, sx + dir * 17, ly - 2);
-      ctx.quadraticCurveTo(sx + dir * 9, ly + 2, sx, ly);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-
-/** Shoreline scenery replaces the old flat dock bar. */
-function drawShore() {
-  drawMountains();
-  drawLand();
-  const house1 = view.width * 0.34;
-  const house2 = view.width * 0.61;
-  drawHouse(house1, landTopAt(house1) + 2, 44, 27);
-  drawHouse(house2, landTopAt(house2) + 3, 34, 22);
-  for (const [fraction, height] of [[0.07, 62], [0.23, 48], [0.79, 54], [0.94, 64]]) {
-    const x = view.width * fraction;
-    drawBambooCluster(x, landTopAt(x) + 3, height);
-  }
-}
-
 function drawBackground() {
-  const sky = ctx.createLinearGradient(0, 0, 0, WATER_TOP);
-  sky.addColorStop(0, '#d9f3ff');
-  sky.addColorStop(0.7, '#8ecfe6');
-  sky.addColorStop(1, '#4aa7c4');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, view.width, WATER_TOP + 2);
-
-  drawShore();
+  const t = performance.now() / 1000;
+  drawScenery(ctx, { width: view.width, top: WATER_TOP, k: view.scale * view.dpr, t });
 
   if (game.bg?.complete && game.bg.naturalWidth) {
     const scale = Math.max(view.width / game.bg.naturalWidth, WORLD_H / game.bg.naturalHeight);
@@ -7320,8 +7192,9 @@ function drawBackground() {
     ctx.fillRect(0, WATER_TOP, view.width, WORLD_H - WATER_TOP);
   }
 
+  drawWaterGlint(ctx, { width: view.width, top: WATER_TOP, t });
+
   // Animated water surface + faint caustic shimmer.
-  const t = performance.now() / 1000;
   ctx.save();
   ctx.strokeStyle = 'rgba(230,255,255,0.7)';
   ctx.lineWidth = 4;
@@ -8225,7 +8098,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.210`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.211`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8317,7 +8190,7 @@ function abilityLabel(id, def = null) {
 }
 
 /**
- * 1.4.210: skill "orb" — character portrait inside a cooldown ring, skill name
+ * 1.4.211: skill "orb" — character portrait inside a cooldown ring, skill name
  * on a ribbon, remaining seconds in the centre. Built once, then only the ring,
  * number and state classes are updated so the click listener survives.
  */
@@ -9759,8 +9632,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.210'),
-    load('assets/icons/fishing-rod.png?v=1.4.210'),
+    load('assets/icons/cat-on-boat.png?v=1.4.211'),
+    load('assets/icons/fishing-rod.png?v=1.4.211'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9807,13 +9680,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.210';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.211';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.210';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.211';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
