@@ -1,3 +1,18 @@
+## 1.4.220
+
+- 全套麻雀牌重新設計，全部由本專案原創繪畫（`tools/render-tiles.html`），不再使用外部牌面素材：
+  - 萬子：藏青色漢字數字（一至九，五作「伍」）配紅色「萬」。
+  - 筒子：藍、綠、紅三色銅錢；一筒為大型蓮花紋章。
+  - 索子：立體竹枝（五索中央、七索頂部、九索中列為紅色）；一索為米埔翠鳥站在蘆葦上啣小魚，配紅色印章。
+  - 字牌：東南西北藏青、紅中、綠發；白板改為香港常見的藍色雙框。
+  - 花牌：四季（綠）春桃花燕子、夏荷花、秋楓葉、冬雪松；四君子（紅）梅、蘭、菊、竹；左上印章字、右上數字。
+  - 牌背：翡翠綠配淡青海波紋及金色內框。
+  - 42 張王牌變體沿用本專案龍紋徽章；百搭牌改為空白牌面加麻雀角色。
+- 牌面漢字字型：霞鶩文楷 TC（LXGW WenKai TC，SIL OFL 1.1），只烘焙入 PNG。
+- 新增 `scripts/bake_tiles.py`；`scripts/process_assets.py` 改為其包裝；移除 `scripts/fetch_assets.sh`、FluffyStuff 及花牌原始檔；牌面原圖存於 `assets/tiles/raw/original/`（240×320）。
+- `TILE_ASSET_VERSION` 8 → 9；資料來源面板、README 及 CREDITS 更新為原創素材（同時更正已過時的海底背景來源）。
+- 驗證：Node 測試 abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0；瀏覽器測試 abilities-all 49/0、ai-discard 通過、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0；手機版遊戲畫面截圖檢查手牌、海中牌及花牌顯示正常。
+
 ## 1.4.219
 
 - 東（破邊洲）：只保留一條萬宜水庫東壩及一塊破邊洲六角柱石（移除旁邊的柱狀岬角、糧船灣洲柱石島及散石），右方改為遠處朦朧山丘；東壩山坡末端改為自然斜落。

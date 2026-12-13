@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=1.4.219" />
-<link rel="stylesheet" href="css/theme.css?v=1.4.219" />
+<link rel="stylesheet" href="css/style.css?v=1.4.220" />
+<link rel="stylesheet" href="css/theme.css?v=1.4.220" />
 <script>
   // 1.4.219: the menu / room / loading backdrop is a random 門風 scene
   // (assets/bg/menu-{e,s,w,n}.jpg, rendered by tools/render-menu-bg.html).
@@ -18,7 +18,7 @@
     var s = ['e', 's', 'w', 'n'][Math.floor(Math.random() * 4)];
     var root = document.documentElement;
     root.setAttribute('data-menu-scene', s);
-    var url = new URL('assets/bg/menu-' + s + '.jpg?v=1.4.219', location.href).href;
+    var url = new URL('assets/bg/menu-' + s + '.jpg?v=1.4.220', location.href).href;
     root.style.setProperty('--menu-bg', 'url("' + url + '")');
   })();
 </script>
@@ -400,10 +400,8 @@
       <h2>資料來源</h2>
       <button class="close-btn" data-close="creditsPanel" type="button" aria-label="關閉">✕</button>
     </div>
-    <p>Background: Olivier Dugornay / Ifremer, CC BY 4.0, via Wikimedia Commons.</p>
-    <p><a href="https://commons.wikimedia.org/wiki/File:Soleil_%C3%A0_travers_un_paysage_sous-marin_de_Bretagne_%28Ifremer_00378-48922_-_902%29.jpg" target="_blank" rel="noopener noreferrer">背景原圖（Wikimedia Commons）</a>　·　<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
-    <p>Tiles: FluffyStuff / Lilia Chen May Wither, CC0.</p>
-    <p><a href="https://github.com/FluffyStuff/riichi-mahjong-tiles" target="_blank" rel="noopener noreferrer">牌面素材（FluffyStuff）</a>　·　<a href="https://github.com/DrCMWither/mahjong-tiles" target="_blank" rel="noopener noreferrer">花牌素材（Lilia Chen May Wither）</a>　·　<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a></p>
+    <p>Background, sea &amp; tiles: original artwork (Mahjong-fishing).</p>
+    <p>牌面漢字字型：<a href="https://github.com/lxgw/LxgwWenkaiTC" target="_blank" rel="noopener noreferrer">霞鶩文楷 TC（LXGW WenKai TC）</a>　·　<a href="https://openfontlicense.org/" target="_blank" rel="noopener noreferrer">SIL OFL 1.1</a></p>
     <p>Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound.</p>
     <p>SFX: Detective_Lemons, CC0, via Freesound.</p>
     <p>背景音樂：四段 CC0 中國風器樂，來自 Freesound（neolein、f-r-a-g-i-l-e、Ehved）。</p>
@@ -415,6 +413,6 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='js/vendor/peerjs.min.js'"></script>
-<script type="module" src="js/game.js?v=1.4.219"></script>
+<script type="module" src="js/game.js?v=1.4.220"></script>
 </body>
 </html>

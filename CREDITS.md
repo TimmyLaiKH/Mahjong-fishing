@@ -8,15 +8,13 @@
 
 ## 牌面圖片
 
-- 來源：[FluffyStuff / riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles)，`Export/Regular` 目錄。
-- 授權：**CC0 1.0**（公有領域貢獻）。
-- 處理方式：透明牌面疊加在 `Front.png` 上，縮放為 120×160，再由 `scripts/restyle_tiles.py` 只烘焙綠／灰兩層平滑邊與圓角（不烘焙陰影、不重調面色），輸出 120×181 RGBA 的 `assets/tiles/faces/*.png`。原始下載檔保留在 `assets/tiles/raw/`，`scripts/process_assets.py` 可完整重新產生。
-- 8 張花牌（春、夏、秋、冬、梅、蘭、菊、竹）改用 [DrCMWither/mahjong-tiles](https://github.com/DrCMWither/mahjong-tiles) 的 `tiles-tmp/1f.svg`–`8f.svg`，作者 **Lilia Chen May Wither**；artwork 延展自上述 FluffyStuff 牌面，並以 **CC0 1.0** 發布。原始 SVG 與預先柵格化的 PNG 存放於 `assets/tiles/raw/flowers/`，再由 `scripts/process_assets.py` 疊在上述 CC0 `Front.png` 底圖上、縮放為 120×160 並烘焙為 120×181 RGBA 的 `H1.png`–`H8.png`（只保留平滑邊層，無陰影、無面色重調）。
-- 「蘭」牌 `H6.png` 的紅色字樣已由簡體「兰」修正為繁體「蘭」，並改用潦草毛筆風格：以 [Liu Jian Mao Cao](https://fonts.google.com/specimen/Liu+Jian+Mao+Cao)（SIL Open Font License 1.1）的草書「艹」與「兰」組合成繁體字。字形輪廓已轉成路徑內嵌於 `6f.svg`；其餘花牌 artwork 保持原樣。
+- 1.4.220 起，全部 43 張牌（34 張數字／字牌、8 張花牌、1 張牌背）、42 張王牌變體及百搭牌均為本專案**原創繪畫**，不再使用任何外部牌面素材；隨本專案授權發佈。
+- 繪製工具：`tools/render-tiles.html` 以 canvas 路徑繪畫每張牌面（象牙白牌面、萬子藏青數字配紅「萬」、筒子藍綠紅銅錢、索子竹枝、一索為米埔翠鳥、一筒為蓮花紋章、白板藍框、花牌：春桃花燕子、夏荷花、秋楓葉、冬雪松、梅、蘭、菊、竹；牌背為翡翠綠青海波紋）。原圖以 240×320 存放於 `assets/tiles/raw/original/`。
+- 處理方式：`python3 scripts/bake_tiles.py`（或 `scripts/process_assets.py`）把原圖縮放為 120×160，再由 `scripts/restyle_tiles.py` 烘焙綠／灰兩層平滑邊與圓角，輸出 120×181 RGBA 的 `assets/tiles/faces/*.png`；王牌變體加上本專案龍紋徽章 `assets/tiles/raw/king-badge.png`；百搭牌以空白牌面加上本專案麻雀角色 `assets/characters/sparrow.png`。
+- 牌面漢字使用字型 [霞鶩文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC)，作者 LXGW，**SIL Open Font License 1.1**；字型檔不包含在專案內，只把烘焙後的字形像素存入 PNG。
+- 已移除舊有的 FluffyStuff／Lilia Chen May Wither CC0 牌面原始檔及 `scripts/fetch_assets.sh`。
 
-- 維基百科的香港麻將牌圖頁面只作牌面立體邊的**視覺參考**；其圖片（包括 `hk*.png`）沒有使用、下載或複製到本專案，不適用其 CC BY-SA 授權。最終 43 張牌圖全由上述 CC0 素材烘焙產生。
-
-> Tiles: FluffyStuff / Lilia Chen May Wither, CC0.
+> Tiles: original artwork (Mahjong-fishing). Glyph font: LXGW WenKai TC, SIL OFL 1.1.
 
 ## 海底背景
 
@@ -52,7 +50,7 @@
 ## 字型
 
 - [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC)，透過 Google Fonts 載入，SIL Open Font License 1.1。
-- 「蘭」花牌的潦草毛筆字形輪廓取自 [Liu Jian Mao Cao](https://fonts.google.com/specimen/Liu+Jian+Mao+Cao)，SIL Open Font License 1.1；字型檔不包含在專案內，只嵌入產生的向量輪廓。
+- 牌面漢字：[霞鶩文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC)，SIL Open Font License 1.1，只用於烘焙牌面 PNG。
 - 若無法連線，會退回系統字型（PingFang TC / Microsoft JhengHei / system-ui）。
 
 ## 遊戲內標示
@@ -62,9 +60,9 @@
 完整字串：
 
 ```
-Background: Olivier Dugornay / Ifremer, CC BY 4.0, via Wikimedia Commons. Tiles: FluffyStuff / Lilia Chen May Wither, CC0. Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: original low-frequency tile thud, CC0.
+Background & sea: original artwork. Tiles: original artwork, glyph font LXGW WenKai TC (SIL OFL 1.1). Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: original low-frequency tile thud, CC0.
 ```
 - 主選單招財貓與 favicon：`assets/icons/maneki-neko-gemini.png`，由 Gemini 於 2026-11-26 生成，提示關鍵字為卡通招財貓持釣竿與發牌、繁體「招福」，透明背景；棋牌 PNG 未改動。
 - 示範用貓咪釣魚船與魚竿：`assets/icons/cat-on-boat.png`、`assets/icons/fishing-rod.png`，由 Gemini 於 2026-11-26 生成，透明背景；角色與竿分層，魚線與鉤子仍由程式繪製。
 - 十二隻角色透明 PNG（`assets/characters/`）由 Gemini 於 2026-11-27 生成；招財貓寶船亦為同一批新設計。牌圖 PNG 未改動。
-- 麻雀百搭牌：`assets/tiles/wildcard.png`，以既有白版牌面加上透明麻雀角色圖合成的新素材；原有 43 張牌圖完全未改動。
+- 麻雀百搭牌：`assets/tiles/wildcard.png`，1.4.220 起以本專案原創空白牌面加上麻雀角色圖合成（由 `scripts/bake_tiles.py` 產生）。

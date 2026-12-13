@@ -1,0 +1,766 @@
+<!doctype html>
+<!--
+  1.4.220: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  paths in this file (no third-party tile art). Glyphs use the OFL-licensed
+  "LXGW WenKai TC" (霞鶩文楷 TC, Google Fonts) and are baked into the PNGs.
+
+  Open tools/render-tiles.html (optionally ?only=m1,p1 or ?scale=2, the default); when
+  finished `window.done` is { id: PNG data URL } of 120×160 faces drawn at
+  `scale`×. scripts/bake_tiles.py then downsamples them, adds the approved
+  green/grey edge bands (scripts/restyle_tiles.py) and rebuilds the 王牌 and
+  百搭 variants. Add ?sheet=1 to also show a contact sheet in the page.
+-->
+<meta charset="utf-8">
+<title>render tiles</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=block&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BC%8D%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D%E8%90%AC%E6%9D%B1%E5%8D%97%E8%A5%BF%E5%8C%97%E4%B8%AD%E7%99%BC%E6%98%A5%E5%A4%8F%E7%A7%8B%E5%86%AC%E6%A2%85%E8%98%AD%E8%8F%8A%E7%AB%B91234">
+<body style="margin:0;background:#20463a">
+<div id="sheet" style="display:flex;flex-wrap:wrap;gap:6px;padding:6px"></div>
+<script>
+const TAU = Math.PI * 2;
+const W = 120;
+const H = 160;
+const FONT = '"LXGW WenKai TC"';
+const INK = '#1c2d5a';
+const RED = '#c0262c';
+const GREEN = '#1d7a48';
+const BLUE = '#21479a';
+const IVORY = '#fbf8ef';
+
+/* ---------------- shared helpers ---------------- */
+
+function face(c) {
+  // Ivory face with rounded corners (transparent corners let restyle_tiles.py
+  // take the mask from alpha), a soft vertical gradient and a faint inner bevel.
+  const r = 9;
+  const path = new Path2D();
+  path.roundRect(0, 0, W, H, r);
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#fdfbf4');
+  g.addColorStop(0.55, '#f8f3e6');
+  g.addColorStop(1, '#efe7d3');
+  c.fillStyle = g;
+  c.fill(path);
+  const side = c.createLinearGradient(0, 0, W, 0);
+  side.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+  side.addColorStop(0.08, 'rgba(255, 255, 255, 0)');
+  side.addColorStop(0.92, 'rgba(120, 100, 60, 0)');
+  side.addColorStop(1, 'rgba(120, 100, 60, 0.12)');
+  c.fillStyle = side;
+  c.fill(path);
+  c.save();
+  c.clip(path);
+  c.strokeStyle = 'rgba(150, 128, 84, 0.16)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.roundRect(3, 3, W - 6, H - 6, 7);
+  c.stroke();
+  c.restore();
+}
+
+function glyph(c, ch, x, y, size, color, { weight = 700, stretchY = 1, shadow = true, bold = 0.04 } = {}) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, stretchY);
+  c.font = `${weight} ${size}px ${FONT}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  if (shadow) {
+    // Engraved look: a pale highlight below-right, then the lacquer fill.
+    c.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    c.fillText(ch, 0.9, 1.1);
+  }
+  c.fillStyle = color;
+  c.fillText(ch, 0, 0);
+  if (bold) {
+    // Extra stroke weight so the brush strokes stay legible on small tiles.
+    c.strokeStyle = color;
+    c.lineJoin = 'round';
+    c.lineWidth = size * bold;
+    c.strokeText(ch, 0, 0);
+  }
+  c.restore();
+}
+
+function dot(c, x, y, r, fill) {
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+  c.fillStyle = fill;
+  c.fill();
+}
+
+const COIN = {
+  blue: ['#21479a', '#3c69c2', '#16316e'],
+  green: ['#1d7a48', '#2f9a62', '#135532'],
+  red: ['#c0262c', '#de4a44', '#8a1a1e'],
+};
+
+/** One 筒 coin: coloured disc, ivory ring, inner flower of dots. */
+function coin(c, x, y, r, tone) {
+  const [base, light, dark] = COIN[tone];
+  // Engraved drop.
+  dot(c, x + r * 0.05, y + r * 0.07, r, 'rgba(90, 70, 40, 0.16)');
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, light);
+  g.addColorStop(0.7, base);
+  g.addColorStop(1, dark);
+  dot(c, x, y, r, g);
+  dot(c, x, y, r * 0.78, IVORY);
+  // Ring of small petals.
+  const n = r > 16 ? 12 : 8;
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * TAU;
+    dot(c, x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * (n === 12 ? 0.11 : 0.14), base);
+  }
+  dot(c, x, y, r * 0.36, base);
+  dot(c, x, y, r * 0.2, IVORY);
+  dot(c, x, y, r * 0.1, dark);
+}
+
+/** The 一筒 medallion: a large lotus-and-wave roundel. */
+function bigCoin(c, x, y) {
+  const R = 46;
+  dot(c, x + 1.6, y + 2, R, 'rgba(90, 70, 40, 0.16)');
+  const g = c.createRadialGradient(x - 16, y - 18, 4, x, y, R);
+  g.addColorStop(0, '#2f9a62');
+  g.addColorStop(0.75, '#1d7a48');
+  g.addColorStop(1, '#0f4a2c');
+  dot(c, x, y, R, g);
+  // Notched outer rim.
+  for (let i = 0; i < 32; i += 1) {
+    const a = (i / 32) * TAU;
+    dot(c, x + Math.cos(a) * (R - 4), y + Math.sin(a) * (R - 4), 1.7, IVORY);
+  }
+  dot(c, x, y, R - 8.5, IVORY);
+  dot(c, x, y, R - 11, '#c0262c');
+  dot(c, x, y, R - 14, IVORY);
+  // Eight lotus petals in blue.
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * TAU - Math.PI / 2;
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    c.beginPath();
+    c.moveTo(8, 0);
+    c.quadraticCurveTo(18, -10, 30, 0);
+    c.quadraticCurveTo(18, 10, 8, 0);
+    c.fillStyle = BLUE;
+    c.fill();
+    c.beginPath();
+    c.moveTo(12, 0);
+    c.lineTo(26, 0);
+    c.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    c.lineWidth = 1;
+    c.stroke();
+    c.restore();
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * TAU - Math.PI / 2 + Math.PI / 8;
+    dot(c, x + Math.cos(a) * 24, y + Math.sin(a) * 24, 2.4, '#c0262c');
+  }
+  dot(c, x, y, 9, '#c0262c');
+  dot(c, x, y, 6, IVORY);
+  dot(c, x, y, 3.2, '#1d7a48');
+}
+
+/** One 索 bamboo stick, centred at (x, y), `len` tall. */
+function stick(c, x, y, len, tone = 'green', angle = 0, w = 14) {
+  const col = tone === 'red'
+    ? ['#c0262c', '#e2554c', '#7e171b']
+    : tone === 'blue' ? ['#21479a', '#4a74c8', '#142e66'] : ['#1d7a48', '#3aa86c', '#0f4a2c'];
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  const half = len / 2;
+  // Shadow.
+  c.fillStyle = 'rgba(90, 70, 40, 0.16)';
+  c.beginPath();
+  c.roundRect(-w / 2 + 0.8, -half + 1, w, len, w / 2);
+  c.fill();
+  const g = c.createLinearGradient(-w / 2, 0, w / 2, 0);
+  g.addColorStop(0, col[2]);
+  g.addColorStop(0.3, col[1]);
+  g.addColorStop(0.55, col[0]);
+  g.addColorStop(1, col[2]);
+  c.fillStyle = g;
+  c.beginPath();
+  c.roundRect(-w / 2, -half, w, len, w / 2);
+  c.fill();
+  // Nodes: top, middle, bottom, with flared rings.
+  for (const ny of [-half + 3.2, 0, half - 3.2]) {
+    c.fillStyle = col[2];
+    c.beginPath();
+    c.roundRect(-w / 2 - 1, ny - 1.5, w + 2, 3, 1.5);
+    c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    c.fillRect(-w / 2 + 1, ny - 0.4, w - 2, 0.8);
+  }
+  // Central groove and highlight between nodes.
+  c.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-w * 0.18, -half + 6);
+  c.lineTo(-w * 0.18, -2.5);
+  c.moveTo(-w * 0.18, 2.5);
+  c.lineTo(-w * 0.18, half - 6);
+  c.stroke();
+  c.restore();
+}
+
+/* ---------------- 萬 ---------------- */
+const NUMS = ['一', '二', '三', '四', '伍', '六', '七', '八', '九'];
+function man(c, n) {
+  const ch = NUMS[n - 1];
+  const thin = n <= 3;
+  glyph(c, ch, 60, thin ? 40 : 42, thin ? 64 : 58, INK, { stretchY: thin ? 1.1 : 1 });
+  glyph(c, '萬', 60, 112, 68, RED, { stretchY: 1.06 });
+}
+
+/* ---------------- 筒 ---------------- */
+function pin(c, n) {
+  const L = {
+    2: [[60, 46, 27, 'green'], [60, 114, 27, 'blue']],
+    3: [[31, 35, 19, 'blue'], [60, 80, 19, 'red'], [89, 125, 19, 'green']],
+    4: [[35, 48, 21, 'blue'], [85, 48, 21, 'green'], [35, 112, 21, 'green'], [85, 112, 21, 'blue']],
+    5: [[32, 38, 18, 'blue'], [88, 38, 18, 'green'], [60, 80, 18, 'red'], [32, 122, 18, 'green'], [88, 122, 18, 'blue']],
+    6: [[38, 30, 17, 'green'], [82, 30, 17, 'green'], [38, 86, 17, 'red'], [82, 86, 17, 'red'], [38, 128, 17, 'red'], [82, 128, 17, 'red']],
+    7: [[28, 24, 13, 'green'], [60, 40, 13, 'green'], [92, 56, 13, 'green'],
+      [40, 95, 16, 'red'], [80, 95, 16, 'red'], [40, 133, 16, 'red'], [80, 133, 16, 'red']],
+    8: [[40, 25, 15, 'blue'], [80, 25, 15, 'blue'], [40, 61, 15, 'blue'], [80, 61, 15, 'blue'],
+      [40, 99, 15, 'blue'], [80, 99, 15, 'blue'], [40, 135, 15, 'blue'], [80, 135, 15, 'blue']],
+    9: [30, 60, 90].flatMap((x) => [[x, 32, 14, 'blue'], [x, 80, 14, 'red'], [x, 128, 14, 'green']]),
+  };
+  if (n === 1) bigCoin(c, 60, 80);
+  else L[n].forEach(([x, y, r, t]) => coin(c, x, y, r, t));
+}
+
+/* ---------------- 索 ---------------- */
+function kingfisher(c) {
+  // 一索: a Mai Po kingfisher (翠鳥) on a reed stem, with a little fish.
+  c.save();
+  // Reed stems.
+  c.strokeStyle = '#6f8f3a';
+  c.lineCap = 'round';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(18, 152);
+  c.quadraticCurveTo(40, 120, 98, 104);
+  c.stroke();
+  c.lineWidth = 1.6;
+  c.strokeStyle = '#8aa64a';
+  c.beginPath();
+  c.moveTo(96, 152);
+  c.quadraticCurveTo(100, 130, 108, 112);
+  c.moveTo(88, 152);
+  c.quadraticCurveTo(86, 136, 80, 124);
+  c.stroke();
+  // Tail.
+  c.fillStyle = '#16557e';
+  c.beginPath();
+  c.moveTo(70, 104);
+  c.lineTo(94, 138);
+  c.lineTo(84, 140);
+  c.lineTo(62, 110);
+  c.closePath();
+  c.fill();
+  // Body: turquoise back, orange chest.
+  const back = new Path2D();
+  back.moveTo(40, 60);
+  back.bezierCurveTo(56, 44, 84, 56, 82, 84);
+  back.bezierCurveTo(80, 104, 70, 116, 58, 118);
+  back.bezierCurveTo(42, 116, 32, 96, 36, 76);
+  back.closePath();
+  const bg = c.createLinearGradient(40, 50, 84, 110);
+  bg.addColorStop(0, '#2aa9c9');
+  bg.addColorStop(1, '#14628c');
+  c.fillStyle = bg;
+  c.fill(back);
+  const chest = new Path2D();
+  chest.moveTo(38, 72);
+  chest.bezierCurveTo(34, 92, 42, 112, 58, 118);
+  chest.bezierCurveTo(66, 110, 66, 92, 56, 78);
+  chest.bezierCurveTo(50, 72, 44, 70, 38, 72);
+  chest.closePath();
+  const cg = c.createLinearGradient(36, 72, 60, 118);
+  cg.addColorStop(0, '#f39a3e');
+  cg.addColorStop(1, '#d2611e');
+  c.fillStyle = cg;
+  c.fill(chest);
+  // Wing with feather rows.
+  c.fillStyle = '#17739e';
+  c.beginPath();
+  c.moveTo(56, 70);
+  c.bezierCurveTo(74, 66, 86, 84, 80, 106);
+  c.bezierCurveTo(70, 104, 58, 92, 56, 70);
+  c.fill();
+  c.fillStyle = 'rgba(150, 230, 240, 0.9)';
+  for (let i = 0; i < 9; i += 1) dot(c, 62 + (i % 3) * 5 + Math.floor(i / 3) * 2, 76 + Math.floor(i / 3) * 7, 1.3, 'rgba(160, 236, 246, 0.9)');
+  // Head.
+  dot(c, 44, 56, 15, '#1f8db4');
+  c.fillStyle = 'rgba(160, 236, 246, 0.85)';
+  for (let i = 0; i < 6; i += 1) dot(c, 38 + i * 3.6, 46 + (i % 2) * 2, 1.1, 'rgba(160, 236, 246, 0.85)');
+  // Orange cheek stripe and white throat.
+  c.fillStyle = '#f08a32';
+  c.beginPath();
+  c.ellipse(46, 60, 7, 3.6, 0.2, 0, TAU);
+  c.fill();
+  c.fillStyle = '#fff6e8';
+  c.beginPath();
+  c.ellipse(38, 66, 5, 3.4, -0.4, 0, TAU);
+  c.fill();
+  // Long dagger beak.
+  c.fillStyle = '#26211d';
+  c.beginPath();
+  c.moveTo(34, 52);
+  c.lineTo(6, 60);
+  c.lineTo(33, 59);
+  c.closePath();
+  c.fill();
+  // Eye.
+  dot(c, 40, 54, 2.6, '#111');
+  dot(c, 39.3, 53.3, 0.9, '#fff');
+  // Red feet gripping the reed.
+  c.strokeStyle = '#d0402f';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(54, 116);
+  c.lineTo(52, 124);
+  c.moveTo(60, 116);
+  c.lineTo(60, 122);
+  c.stroke();
+  // A little silver fish leaping below.
+  c.translate(30, 136);
+  c.rotate(-0.5);
+  c.fillStyle = '#8fa9b8';
+  c.beginPath();
+  c.ellipse(0, 0, 8, 3.2, 0, 0, TAU);
+  c.fill();
+  c.beginPath();
+  c.moveTo(7, 0);
+  c.lineTo(13, -4);
+  c.lineTo(13, 4);
+  c.closePath();
+  c.fill();
+  dot(c, -4.5, -0.8, 0.9, '#123');
+  c.restore();
+  // Red seal-style corner mark (一).
+  c.fillStyle = RED;
+  c.beginPath();
+  c.roundRect(94, 10, 16, 16, 3);
+  c.fill();
+  glyph(c, '一', 102, 18, 13, '#fff', { shadow: false });
+}
+
+function sou(c, n) {
+  const L = 46;
+  const S = {
+    2: [[60, 46, L + 6], [60, 114, L + 6]],
+    3: [[60, 46, L + 6], [36, 114, L + 6], [84, 114, L + 6]],
+    4: [[38, 46, L + 6], [82, 46, L + 6], [38, 114, L + 6], [82, 114, L + 6]],
+    5: [[30, 46, L + 6], [90, 46, L + 6], [60, 80, L + 6, 'red'], [30, 114, L + 6], [90, 114, L + 6]],
+    6: [30, 60, 90].flatMap((x) => [[x, 46, L + 6], [x, 114, L + 6]]),
+    7: [[60, 30, 40, 'red'], ...[30, 60, 90].flatMap((x) => [[x, 84, 40], [x, 132, 40]])],
+    9: [28, 60, 92].flatMap((x) => [31, 80, 129].map((y) => [x, y, 42, x === 60 ? 'red' : 'green'])),
+  };
+  if (n === 1) { kingfisher(c); return; }
+  if (n === 8) {
+    // Λ over V: outer sticks upright, inner pair leaning together.
+    for (const [y, s] of [[46, 1], [114, -1]]) {
+      stick(c, 20, y, L + 6, 'green', 0, 11);
+      stick(c, 100, y, L + 6, 'green', 0, 11);
+      stick(c, 47, y, L + 8, 'green', 0.34 * s, 11);
+      stick(c, 73, y, L + 8, 'green', -0.34 * s, 11);
+    }
+    return;
+  }
+  S[n].forEach(([x, y, len, tone]) => stick(c, x, y, len, tone || 'green', 0, n >= 6 ? 13 : 14));
+}
+
+/* ---------------- 字牌 ---------------- */
+function honor(c, id) {
+  if (id === 'B') {
+    // 白板: a blue double frame (Hong Kong style).
+    c.strokeStyle = BLUE;
+    c.lineWidth = 3.2;
+    c.beginPath();
+    c.roundRect(16, 18, 88, 124, 6);
+    c.stroke();
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.roundRect(22, 24, 76, 112, 4);
+    c.stroke();
+    for (const [x, y] of [[16, 18], [104, 18], [16, 142], [104, 142]]) dot(c, x, y, 3, BLUE);
+    return;
+  }
+  const map = { E: ['東', INK], S: ['南', INK], W: ['西', INK], N: ['北', INK], C: ['中', RED], F: ['發', GREEN] };
+  const [ch, col] = map[id];
+  glyph(c, ch, 60, 82, id === 'C' ? 100 : 94, col, { stretchY: 1.12 });
+}
+
+/* ---------------- 花牌 ---------------- */
+function petal5(c, x, y, r, fill, centre = '#f2c230', rot = 0) {
+  for (let i = 0; i < 5; i += 1) {
+    const a = rot + (i / 5) * TAU;
+    dot(c, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.5, fill);
+  }
+  dot(c, x, y, r * 0.3, centre);
+  for (let i = 0; i < 5; i += 1) {
+    const a = rot + 0.6 + (i / 5) * TAU;
+    dot(c, x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, r * 0.07, '#9a4a20');
+  }
+}
+function leaf(c, x, y, len, w, angle, fill, vein = 'rgba(255,255,255,0.45)') {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.quadraticCurveTo(len * 0.5, -w, len, 0);
+  c.quadraticCurveTo(len * 0.5, w, 0, 0);
+  c.fillStyle = fill;
+  c.fill();
+  c.strokeStyle = vein;
+  c.lineWidth = 0.7;
+  c.beginPath();
+  c.moveTo(1, 0);
+  c.lineTo(len * 0.9, 0);
+  c.stroke();
+  c.restore();
+}
+function branch(c, pts, width, color = '#5a3b26') {
+  c.strokeStyle = color;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.lineWidth = width;
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i += 1) c.lineTo(pts[i][0], pts[i][1]);
+  c.stroke();
+}
+function maple(c, x, y, r, rot, fill) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(rot);
+  c.beginPath();
+  const pts = 5;
+  for (let i = 0; i <= pts * 2; i += 1) {
+    const a = -Math.PI / 2 + (i / (pts * 2)) * TAU * 0.8 - TAU * 0.4 + Math.PI / 2 - Math.PI / 2;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (i === 0) c.moveTo(0, 0);
+    c.lineTo(px, py);
+  }
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+  c.strokeStyle = 'rgba(90, 30, 10, 0.6)';
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(0, r * 0.9);
+  c.stroke();
+  c.restore();
+}
+function snowflake(c, x, y, r, color) {
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = color;
+  c.lineCap = 'round';
+  c.lineWidth = 1.3;
+  for (let i = 0; i < 6; i += 1) {
+    c.rotate(TAU / 6);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -r);
+    c.moveTo(0, -r * 0.55);
+    c.lineTo(-r * 0.25, -r * 0.8);
+    c.moveTo(0, -r * 0.55);
+    c.lineTo(r * 0.25, -r * 0.8);
+    c.stroke();
+  }
+  c.restore();
+}
+
+const FLOWERS = {
+  H1: { ch: '春', num: '1', col: GREEN, draw(c) {
+    // Peach blossom branch and a swallow.
+    branch(c, [[16, 150], [40, 120], [58, 106], [92, 92]], 3.4);
+    branch(c, [[40, 120], [34, 96], [42, 78]], 2.2);
+    branch(c, [[58, 106], [74, 124], [96, 128]], 2);
+    [[42, 78, 10], [62, 100, 11], [92, 90, 9], [30, 110, 8], [80, 120, 9], [98, 128, 7]].forEach(([x, y, r], i) => petal5(c, x, y, r, i % 2 ? '#f6a6b8' : '#f28aa3', '#f6d36b', i));
+    [[50, 112, 0.8], [70, 96, -0.6], [36, 92, 2.2]].forEach(([x, y, a]) => leaf(c, x, y, 12, 4, a, '#5aa04a'));
+    // Swallow.
+    c.fillStyle = '#1c2d5a';
+    c.beginPath();
+    c.moveTo(70, 54);
+    c.quadraticCurveTo(84, 46, 100, 50);
+    c.quadraticCurveTo(88, 52, 80, 58);
+    c.lineTo(92, 70);
+    c.lineTo(78, 62);
+    c.quadraticCurveTo(70, 62, 64, 58);
+    c.quadraticCurveTo(58, 46, 46, 44);
+    c.quadraticCurveTo(62, 44, 70, 54);
+    c.fill();
+    dot(c, 66, 57, 1.6, '#d8402e');
+  } },
+  H2: { ch: '夏', num: '2', col: GREEN, draw(c) {
+    // Lotus on a pond.
+    c.strokeStyle = 'rgba(33, 71, 154, 0.5)';
+    c.lineWidth = 1.2;
+    for (const y of [140, 146, 152]) {
+      c.beginPath();
+      c.moveTo(14, y);
+      c.quadraticCurveTo(40, y - 3, 60, y);
+      c.quadraticCurveTo(84, y + 3, 106, y);
+      c.stroke();
+    }
+    c.fillStyle = '#3f8f4a';
+    c.beginPath();
+    c.ellipse(34, 132, 22, 8, -0.1, 0, TAU);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.4)';
+    c.beginPath();
+    for (let i = 0; i < 7; i += 1) { c.moveTo(34, 132); c.lineTo(34 + Math.cos(i) * 20, 132 + Math.sin(i) * 7); }
+    c.stroke();
+    branch(c, [[66, 138], [64, 116], [62, 98]], 2.8, '#4c8a3c');
+    branch(c, [[90, 140], [94, 118]], 2, '#4c8a3c');
+    dot(c, 94, 114, 6, '#7fb04a');
+    // Lotus petals.
+    const px = 62;
+    const py = 96;
+    [[-2.3, 32], [-1.9, 38], [-1.57, 42], [-1.24, 38], [-0.84, 32]].forEach(([a, len]) => {
+      c.save();
+      c.translate(px, py);
+      c.rotate(a);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(len * 0.5, -12, len, 0);
+      c.quadraticCurveTo(len * 0.5, 12, 0, 0);
+      const g = c.createLinearGradient(0, 0, len, 0);
+      g.addColorStop(0, '#f7d3dc');
+      g.addColorStop(1, '#e0587a');
+      c.fillStyle = g;
+      c.fill();
+      c.restore();
+    });
+    dot(c, px, py - 5, 5.5, '#f2c230');
+  } },
+  H3: { ch: '秋', num: '3', col: GREEN, draw(c) {
+    // Maple leaves drifting.
+    branch(c, [[100, 52], [76, 74], [50, 82]], 2.4);
+    maple(c, 52, 82, 18, -0.4, '#d24a26');
+    maple(c, 82, 70, 14, 0.5, '#e8862a');
+    maple(c, 36, 122, 14, 0.9, '#e2a22c');
+    maple(c, 78, 118, 16, -0.9, '#c0262c');
+    maple(c, 96, 146, 9, 0.3, '#e8862a');
+  } },
+  H4: { ch: '冬', num: '4', col: GREEN, draw(c) {
+    // Snow-laden pine with snowflakes.
+    branch(c, [[18, 150], [46, 120], [70, 104], [104, 96]], 3.4);
+    branch(c, [[46, 120], [52, 92]], 2.2);
+    [[52, 92], [72, 102], [100, 96], [34, 132]].forEach(([x, y]) => {
+      for (let i = 0; i < 9; i += 1) {
+        const a = -Math.PI + (i / 8) * Math.PI;
+        c.strokeStyle = '#2f6b48';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 10);
+        c.stroke();
+      }
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.ellipse(x, y - 6, 10, 3.4, 0, 0, TAU);
+      c.fill();
+      c.strokeStyle = 'rgba(33, 71, 154, 0.35)';
+      c.lineWidth = 0.7;
+      c.stroke();
+    });
+    snowflake(c, 78, 54, 9, BLUE);
+    snowflake(c, 98, 128, 6, BLUE);
+    snowflake(c, 26, 70, 5, BLUE);
+  } },
+  H5: { ch: '梅', num: '1', col: RED, draw(c) {
+    // Plum: dark gnarled branch, white-pink five-petal flowers.
+    branch(c, [[14, 146], [30, 128], [42, 104], [64, 88], [96, 80]], 4);
+    branch(c, [[42, 104], [62, 118], [80, 116]], 2.4);
+    branch(c, [[64, 88], [70, 64], [62, 50]], 2);
+    [[62, 50, 10], [96, 80, 11], [80, 116, 10], [30, 128, 9], [72, 66, 8], [50, 98, 7]].forEach(([x, y, r], i) => petal5(c, x, y, r, i % 2 ? '#d9334a' : '#ee6a7d', '#f6d36b', i * 0.7));
+    [[86, 98], [40, 82], [104, 70]].forEach(([x, y]) => dot(c, x, y, 3, '#c0262c'));
+  } },
+  H6: { ch: '蘭', num: '2', col: RED, draw(c) {
+    // Orchid: sweeping leaves and two purple flowers.
+    [[60, 150, -1.9, 70], [60, 150, -1.4, 80], [60, 150, -1.05, 62], [60, 150, -2.3, 56], [60, 150, -0.6, 46]].forEach(([x, y, a, len]) => {
+      c.strokeStyle = '#2f7a3e';
+      c.lineCap = 'round';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + Math.cos(a + 0.35) * len * 0.6, y + Math.sin(a + 0.35) * len * 0.6, x + Math.cos(a) * len, y + Math.sin(a) * len);
+      c.stroke();
+    });
+    const flower = (x, y, s) => {
+      [[-1.57, 13], [-0.4, 12], [-2.74, 12], [0.7, 9], [-3.84, 9]].forEach(([a, len]) => {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(len * s * 0.5, -4.5 * s, len * s, 0);
+        c.quadraticCurveTo(len * s * 0.5, 4.5 * s, 0, 0);
+        c.fillStyle = '#9a5bb8';
+        c.fill();
+        c.restore();
+      });
+      dot(c, x, y + 1, 3 * s, '#f3e3f6');
+      dot(c, x, y + 1.5, 1.4 * s, '#c0262c');
+    };
+    flower(48, 70, 1.6);
+    flower(86, 92, 1.3);
+    branch(c, [[58, 140], [54, 90]], 1.4, '#4c8a3c');
+  } },
+  H7: { ch: '菊', num: '3', col: RED, draw(c) {
+    // Chrysanthemum: dense radial petals.
+    branch(c, [[60, 152], [58, 120], [56, 98]], 2.4, '#3f7a36');
+    leaf(c, 58, 128, 26, 8, -0.4, '#3f8f4a');
+    leaf(c, 58, 136, 24, 7, -2.8, '#3f8f4a');
+    const head = (x, y, R, cols) => {
+      for (let ring = 0; ring < 3; ring += 1) {
+        const n = 22 - ring * 5;
+        const rr = R * (1 - ring * 0.28);
+        for (let i = 0; i < n; i += 1) {
+          const a = (i / n) * TAU + ring * 0.2;
+          c.save();
+          c.translate(x, y);
+          c.rotate(a);
+          c.beginPath();
+          c.roundRect(rr * 0.15, -1.7, rr * 0.85, 3.4, 1.7);
+          c.fillStyle = cols[ring];
+          c.fill();
+          c.restore();
+        }
+      }
+      dot(c, x, y, R * 0.18, '#c96a14');
+    };
+    head(58, 80, 30, ['#e8a21c', '#f2c230', '#f8dc6a']);
+    head(94, 112, 14, ['#e2762a', '#f0a03a', '#f6c45a']);
+  } },
+  H8: { ch: '竹', num: '4', col: RED, draw(c) {
+    // Bamboo grove: two jointed culms and leaf sprays.
+    const culm = (x, y0, y1, w) => {
+      for (let y = y1; y > y0; y -= 26) {
+        const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+        g.addColorStop(0, '#2a6e3a');
+        g.addColorStop(0.4, '#5fae5a');
+        g.addColorStop(1, '#245e32');
+        c.fillStyle = g;
+        c.fillRect(x - w / 2, Math.max(y0, y - 24), w, Math.min(24, y - y0));
+        if (y - 25.5 > y0) {
+          c.fillStyle = '#1d4f2a';
+          c.fillRect(x - w / 2 - 1, y - 25.5, w + 2, 2);
+        }
+      }
+    };
+    culm(50, 48, 154, 9);
+    culm(80, 62, 154, 7);
+    [[50, 72, -0.6], [50, 72, -2.5], [50, 72, 0.3], [80, 88, -0.4], [80, 88, 0.5], [80, 88, -2.7], [50, 114, 2.6], [80, 126, 0.2], [50, 98, -2.9], [80, 106, 0.1]].forEach(([x, y, a], i) => {
+      leaf(c, x, y, 30 - (i % 3) * 3, 5.5, a, i % 2 ? '#3f8f4a' : '#2f7a3e');
+    });
+  } },
+};
+
+function flower(c, id) {
+  const f = FLOWERS[id];
+  f.draw(c);
+  // Corner title: character in a seal square plus the seat number.
+  c.fillStyle = f.col;
+  c.beginPath();
+  c.roundRect(9, 9, 30, 30, 5);
+  c.fill();
+  glyph(c, f.ch, 24, 25, 25, '#fff8ea', { shadow: false });
+  glyph(c, f.num, 104, 22, 20, f.col, { shadow: false });
+}
+
+/* ---------------- 牌背 ---------------- */
+function back(c) {
+  const r = 9;
+  const path = new Path2D();
+  path.roundRect(0, 0, W, H, r);
+  const g = c.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#2e9a5e');
+  g.addColorStop(1, '#17663d');
+  c.fillStyle = g;
+  c.fill(path);
+  c.save();
+  c.clip(path);
+  // 青海波 wave pattern (fishing theme), very faint.
+  c.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+  c.lineWidth = 1.2;
+  const R = 12;
+  for (let row = 0; row < 16; row += 1) {
+    const y = row * (R * 0.55) - 4;
+    const off = row % 2 ? R : 0;
+    for (let x = -R + off; x < W + R; x += R * 2) {
+      for (let k = 1; k <= 3; k += 1) {
+        c.beginPath();
+        c.arc(x, y + R, R * (k / 3), Math.PI, TAU);
+        c.stroke();
+      }
+    }
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(232, 194, 106, 0.55)';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.roundRect(7, 7, W - 14, H - 14, 6);
+  c.stroke();
+}
+
+/* ---------------- driver ---------------- */
+const IDS = [
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `m${n}`),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `p${n}`),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `s${n}`),
+  'E', 'S', 'W', 'N', 'C', 'F', 'B',
+  'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8',
+  'Back', 'Blank',
+];
+
+function render(id, scale) {
+  const cv = document.createElement('canvas');
+  cv.width = W * scale;
+  cv.height = H * scale;
+  const c = cv.getContext('2d');
+  c.scale(scale, scale);
+  if (id === 'Back') { back(c); return cv; }
+  face(c);
+  if (id === 'Blank') return cv;
+  const n = Number(id.slice(1));
+  if (id[0] === 'm') man(c, n);
+  else if (id[0] === 'p') pin(c, n);
+  else if (id[0] === 's') sou(c, n);
+  else if (id[0] === 'H') flower(c, id);
+  else honor(c, id);
+  return cv;
+}
+
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const scale = Number(q.get('scale') || 2);
+  const only = q.get('only') ? q.get('only').split(',') : IDS;
+  await document.fonts.load(`700 40px ${FONT}`, '一二三四伍六七八九萬東南西北中發春夏秋冬梅蘭菊竹1234');
+  await document.fonts.ready;
+  const out = {};
+  for (const id of only) {
+    const cv = render(id, scale);
+    out[id] = cv.toDataURL('image/png');
+    if (q.get('sheet')) {
+      cv.style.width = '120px';
+      document.getElementById('sheet').appendChild(cv);
+    }
+  }
+  window.fontOk = document.fonts.check(`700 40px ${FONT}`, '萬');
+  window.done = out;
+})();
+</script>
+</body>
