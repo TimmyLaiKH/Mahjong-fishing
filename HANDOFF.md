@@ -1,6 +1,16 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-13 · 版本 **1.4.212** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-13 · 版本 **1.4.213** · 主分支 `main`（已推送上線）
+
+## 1.4.213
+
+- Date: 2026-12-13 · Version: 1.4.213
+- What changed: 背景立體化＋東景純破邊洲＋西景飛機／白海豚／大佛石階。
+  - `js/scenery.js` 新 helper：`peakShade`、`extrude`、`reflection`（重用靜態快取畫水中倒影）；場景物件新增可選 `reflect`（倒影強度）及 `under()`（水線下繪畫，`drawWaterGlint` 依次呼叫 reflection → under → glint）。`renderStatic` 回傳 k。
+  - 東只畫破邊洲；西用 `airliner()` 取代雀鳥（在 `front()` 畫）、`dolphin()` 水底海豚群、`bigBuddha()` 1.4 倍＋268 級石階＋牌坊。
+  - `assets/bg/harbour-morning.jpg` 已由新東景重新渲染（W=1600、TOP=210、×2）。
+  - 所有 `?v=` pin 升至 1.4.213。
+- Verification: 見 CHANGELOG 1.4.213。
 
 ## 1.4.212
 
@@ -75,7 +85,7 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.212**：遊戲背景按門風切換四個香港場景（js/scenery.js）、早上海港選單背景、翡翠綠主題（詳見上方 1.4.212）；1.4.210 的 HUD 按鈕對調、技能球、手機 HUD 兩行版面仍適用。
+- 目前版本 **1.4.213**：遊戲背景按門風切換四個立體化香港場景（js/scenery.js，東為純破邊洲、西有飛機及中華白海豚）、早上海港選單背景、翡翠綠主題（詳見上方 1.4.212）；1.4.210 的 HUD 按鈕對調、技能球、手機 HUD 兩行版面仍適用。
 - 1.4.209：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
   - 計算：`applyAbilityMoney()` 每位輸家先玄武後玉珮；金額與零和不變，只把兩個全域迴圈合併成一個 payer 迴圈。
   - 顯示：`payoutSummary()` 玉珮改在玄武之後；`abilityPercentNote()` 中國結改在招財貓／朱雀之後，計分板與摘要次序跟返計算次序。
@@ -322,7 +332,7 @@ git diff --cached --check
 | --- | --- |
 | `index.html` | 純 markup：canvas、HUD、大廳、modals、claim bars、計分、說明。無 inline CSS/JS。 |
 | `css/style.css` | 原有樣式與響應式規則（測試以正則檢查內容，勿刪規則）。 |
-| `js/scenery.js` | 遊戲背景（水線以上景物＋水面反光）；1.4.212 起按門風分四個場景（東破邊洲／南維港夜景／西大佛大澳／北米埔），純 canvas，靜態層離屏快取。 |
+| `js/scenery.js` | 遊戲背景（水線以上景物＋水面反光）；1.4.212 起按門風分四個場景（東破邊洲／南維港夜景／西大佛大澳／北米埔），1.4.213 起立體明暗＋水中倒影＋`under()` 水底層，純 canvas，靜態層離屏快取。 |
 | `css/theme.css` | 1.4.209-ui 起的主題覆寫層（HUD、手牌架、主選單、房間、對話框、技能球、手機版面），在 style.css 之後載入。 |
 | `js/tiles.js` | Node-safe 牌 ID／名稱／圖片路徑／繪製 helper（34 常規 + 8 花）。 |
 | `js/rules.js` | Pure 規則引擎：`evaluateHand`、`findWaits`、`PATTERN_TABLE`、`FLOWER_PATTERN_TABLE`、`ABSORBS` 等。 |

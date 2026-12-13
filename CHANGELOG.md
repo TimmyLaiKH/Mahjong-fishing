@@ -1,3 +1,14 @@
+## 1.4.213
+
+- 背景立體化（`js/scenery.js`）：新增 `peakShade()`（山峰受光面／背光面明暗）、`extrude()`（建築物正面＋側面＋屋頂三面立體盒）、`ridge()` 改用 Path2D 並可加山腳霧化；新增 `reflection()`，把靜態快取層倒映在水線下（分帶淡出＋波紋偏移），各場景以 `reflect` 控制強度。
+- 東：改為純破邊洲（移除西貢海鮮街、蟹招牌、魚排、街渡）：六角柱狀節理岩柱（稜面明暗、六角柱頂、節理線、草頂）、主海蝕柱居中、海蝕洞、海峽小石柱、左右兩邊岬角、遠島、會翻白的碎浪。
+- 南：港島天際線、國金二期、中環廣場改為立體擠出；中銀大廈加側面；太平山山脊加明暗。
+- 西：海鷗改為飛機（綠色機尾＋凝結尾，畫在山前，象徵西面機場）；新增 `under()` 掛鈎，水底有四條粉紅色中華白海豚游動，另有一條跳出水面；天壇大佛放大 1.4 倍（青銅漸層、衣褶、輪廓、暖色光環），268 級石階加闊並有級線及欄杆，山腳加牌坊；寶蓮寺移到左邊不再遮擋牌坊；大澳棚屋、昂坪360塔架立體化。
+- 北：基圍蝦塘寮、觀鳥屋、深圳天際線立體化；紅樹林加陰影面。
+- 主選單／房間／載入背景 `assets/bg/harbour-morning.jpg` 由新的破邊洲東景重新渲染。
+- 所有 `?v=` pin 升至 1.4.213；`tests/hkma-ui.test.mjs` 版本正則同步更新。
+- 驗證：Node 測試全部通過（abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0）；瀏覽器 abilities-all 49/0、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0、ai-discard 通過；四個場景在 1700 及 793 世界寬度預覽無錯誤；320／375／390／768／1073／1366px 無水平溢出。
+
 ## 1.4.212
 
 - 遊戲背景按玩家門風切換（`drawScenery`／`drawWaterGlint` 新增 `scene` 參數，`game.js` 傳入 `game.seatWind`，未有門風時用東）：
