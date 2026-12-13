@@ -1,6 +1,13 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-13 · 版本 **1.4.213** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-13 · 版本 **1.4.214** · 主分支 `main`（已推送上線）
+
+## 1.4.214
+
+- Date: 2026-12-13 · Version: 1.4.214
+- What changed: 修復凍結。AI 釣到羅盤／墨筆時 `applyItemPickup()` 對技能狀態寫 `rod.phase`／讀 `hand` 而拋錯，殺死 rAF 迴圈；改用 `ai`（`game.aiStates[seat]`）。`gameLoop()` 現在只是 try/catch 包住 `gameStep()` 再排程 rAF，任何一幀出錯都不會再凍結（錯誤記錄一次於 console，`diagnostic.loopErrors` 計數）。
+- 除錯提示：如再有用戶報告「凍結」，打開 console 找 `gameLoop error (loop kept running)`，或用 `?test=1` 讀 `__mf.diagnostic.loopErrors`。
+- Verification: 見 CHANGELOG 1.4.214。
 
 ## 1.4.213
 
@@ -85,7 +92,7 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.213**：遊戲背景按門風切換四個立體化香港場景（js/scenery.js，東為純破邊洲、西有飛機及中華白海豚）、早上海港選單背景、翡翠綠主題（詳見上方 1.4.212）；1.4.210 的 HUD 按鈕對調、技能球、手機 HUD 兩行版面仍適用。
+- 目前版本 **1.4.214**（修復 AI 羅盤／墨筆凍結，gameLoop 加防護）；1.4.213：遊戲背景按門風切換四個立體化香港場景（js/scenery.js，東為純破邊洲、西有飛機及中華白海豚）、早上海港選單背景、翡翠綠主題（詳見上方 1.4.212）；1.4.210 的 HUD 按鈕對調、技能球、手機 HUD 兩行版面仍適用。
 - 1.4.209：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
   - 計算：`applyAbilityMoney()` 每位輸家先玄武後玉珮；金額與零和不變，只把兩個全域迴圈合併成一個 payer 迴圈。
   - 顯示：`payoutSummary()` 玉珮改在玄武之後；`abilityPercentNote()` 中國結改在招財貓／朱雀之後，計分板與摘要次序跟返計算次序。

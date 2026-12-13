@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.213';
-import { createMusic } from './audio.js?v=1.4.213';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.213';
-import { createNet, randomPlayerId } from './net.js?v=1.4.213';
+} from './tiles.js?v=1.4.214';
+import { createMusic } from './audio.js?v=1.4.214';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.214';
+import { createNet, randomPlayerId } from './net.js?v=1.4.214';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.213';
+} from './rules.js?v=1.4.214';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.213';
+} from './abilities.js?v=1.4.214';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.213';
+} from './items.js?v=1.4.214';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -4745,23 +4745,25 @@ function applyItemPickup({ seat, itemId, actionId = null }) {
     notice.windTile = wind;
     if (ai) {
       // The AI takes a wind tile as its draw through the normal reel path.
-      state.caught = wind;
-      state.caughtItem = null;
-      state.caughtKing = false;
-      state.rod.phase = 'reeling';
+      // 1.4.214: these fields live on the AI state, not the ability state —
+      // writing to abilityState.rod threw inside gameLoop and froze the game.
+      ai.caught = wind;
+      ai.caughtItem = null;
+      ai.caughtKing = false;
+      ai.rod.phase = 'reeling';
     } else if (seat === game.seat) {
       game.pendingItemPick = 'compass';
     }
   } else if (itemId === 'ink') {
     if (ai) {
-      const candidates = state.hand
+      const candidates = ai.hand
         .map((tile, index) => ({ tile, index }))
         .filter(({ tile }) => tile.id !== WILDCARD_ID)
         .map(({ index }) => index);
       const index = candidates.length
         ? candidates[Math.floor(Math.random() * candidates.length)] : 0;
-      if (state.hand[index]) {
-        const { previous, next, king } = convertInkTile(state.hand[index]);
+      if (ai.hand[index]) {
+        const { previous, next, king } = convertInkTile(ai.hand[index]);
         notice.fromTile = previous;
         notice.toTile = next;
         notice.toKing = king;
@@ -7747,7 +7749,24 @@ function syncHostSeaPause() {
   stepHostSea();
 }
 
+/** 1.4.214: one bad frame must never stop the rAF loop (that is what a
+ *  "freeze" is). Errors are logged once per message and the loop goes on. */
+const loopErrors = new Set();
 function gameLoop(timestamp) {
+  try {
+    gameStep(timestamp);
+  } catch (error) {
+    diagnostic.loopErrors = (diagnostic.loopErrors ?? 0) + 1;
+    const key = String(error?.message ?? error);
+    if (!loopErrors.has(key)) {
+      loopErrors.add(key);
+      console.error('gameLoop error (loop kept running):', error);
+    }
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+function gameStep(timestamp) {
   diagnostic.frames += 1;
   diagnostic.lastFrameAt = performance.now();
   const dt = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
@@ -7821,7 +7840,6 @@ function gameLoop(timestamp) {
     updateRemoteFish(dt);
   }
   draw(dt);
-  requestAnimationFrame(gameLoop);
 }
 
 function broadcastSeaSnapshot() {
@@ -8098,7 +8116,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.213`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.214`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8190,7 +8208,7 @@ function abilityLabel(id, def = null) {
 }
 
 /**
- * 1.4.213: skill "orb" — character portrait inside a cooldown ring, skill name
+ * 1.4.214: skill "orb" — character portrait inside a cooldown ring, skill name
  * on a ribbon, remaining seconds in the centre. Built once, then only the ring,
  * number and state classes are updated so the click listener survives.
  */
@@ -9632,8 +9650,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.213'),
-    load('assets/icons/fishing-rod.png?v=1.4.213'),
+    load('assets/icons/cat-on-boat.png?v=1.4.214'),
+    load('assets/icons/fishing-rod.png?v=1.4.214'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9680,13 +9698,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.213';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.214';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.213';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.214';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

@@ -1,3 +1,11 @@
+## 1.4.214
+
+- 修復遊戲間中「凍結」：AI 玩家釣到 **羅盤** 或 **墨筆** 道具時，`applyItemPickup()` 錯把釣竿／手牌寫到 `abilityStateFor(seat)`（技能狀態，沒有 `rod`／`hand`），拋出 `TypeError: Cannot set properties of undefined (setting 'phase')`。因為這在 `gameLoop() → aiTick() → aiCheckCatch() → handleCatchRequest()` 路徑上，例外令 `requestAnimationFrame` 不再排程，整個畫面停住。現改用 AI 狀態 `game.aiStates[seat]`：羅盤令 AI 收竿取得風牌，墨筆隨機改變 AI 一隻手牌。
+- 防護：`gameLoop()` 改為 try/catch 包住新的 `gameStep()`，無論任何一幀出錯都一定再排程下一幀；同一錯誤訊息只在 console 記錄一次，`diagnostic.loopErrors` 計數。
+- `tests/hkma-ui.test.mjs` 新增回歸檢查（`applyItemPickup` 不可使用 `state.rod／state.hand／state.caught`；`gameLoop` 必須有 try 並在之後呼叫 `requestAnimationFrame`）。
+- 所有 `?v=` pin 升至 1.4.214。
+- 驗證：Node 測試全部通過（abilities 20/0、custom-patterns 12/0、hkma-ui 15/0、items 11/0、net 2/0、payout-order 3/0、payout 14/0、rules 64/0）；瀏覽器 abilities-all 49/0、character-tip 28/0、giraffe-peek 40/0、item-drop 30/0、king-tiles 31/0、payout-order 10/0、scoring-fixes 27/0、wildcard-display 10/0、ai-discard 通過；單機自動對局 100 秒（1280×720 及 390×844）無例外、畫面持續更新；AI 逐一釣起 羅盤／墨筆／利是／穿櫃桶／中國結／玉珮 全部正常，流局結束正常。
+
 ## 1.4.213
 
 - 背景立體化（`js/scenery.js`）：新增 `peakShade()`（山峰受光面／背光面明暗）、`extrude()`（建築物正面＋側面＋屋頂三面立體盒）、`ridge()` 改用 Path2D 並可加山腳霧化；新增 `reflection()`，把靜態快取層倒映在水線下（分帶淡出＋波紋偏移），各場景以 `reflect` 控制強度。
