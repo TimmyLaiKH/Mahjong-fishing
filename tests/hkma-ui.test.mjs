@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.216/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.216/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.216/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.216/);
-  assert.match(readme, /\?v=1\.4\.216/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.217/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.217/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.217/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.217/);
+  assert.match(readme, /\?v=1\.4\.217/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.216/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.216/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.217/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.217/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.216/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.217/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
@@ -1212,12 +1212,12 @@ test('1.4.203 海底道具與選擇器接線', () => {
   assert.ok(pickupStart > 0 && pickupEnd > pickupStart, 'pickup handler located');
   assert.doesNotMatch(pickupBody, /context\.|drawImage\(|globalAlpha|translate\(|rotate\(/);
   assert.match(game, /item artwork is drawn only by drawItemToken\(\)/);
-  // 1.4.216 regression: AI 羅盤／墨筆 must use the AI state (rod, hand), not
+  // 1.4.214 regression: AI 羅盤／墨筆 must use the AI state (rod, hand), not
   // abilityStateFor() — state.rod / state.hand were undefined and froze the game.
   assert.doesNotMatch(pickupBody, /state\.rod|state\.hand|state\.caught/);
   assert.match(pickupBody, /ai\.rod\.phase = 'reeling'/);
   assert.match(pickupBody, /ai\.hand/);
-  // 1.4.216: gameLoop() always re-arms rAF even if a frame throws.
+  // 1.4.214: gameLoop() always re-arms rAF even if a frame throws.
   const loopGuard = game.slice(game.indexOf('function gameLoop('), game.indexOf('function gameStep('));
   assert.match(loopGuard, /try \{\s*gameStep\(timestamp\);/);
   assert.match(loopGuard, /\}\s*requestAnimationFrame\(gameLoop\);/);

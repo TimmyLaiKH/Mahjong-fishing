@@ -970,3 +970,5 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 /* The sticky jade header used to stick one padding-width low and cover
    the tab row; stick it at its natural (negative-margin) position. */
 #helpPanel .modal-head { top: calc(-1 * var(--pad)); }
+/* 1.4.217: table headers (牌型／說明／番數、倍率表) are dark ink, not jade. */
+.modal-card th, #helpPanel th { color: var(--text-dark); }
