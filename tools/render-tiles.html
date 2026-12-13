@@ -1,12 +1,11 @@
 <!doctype html>
 <!--
-  1.4.221: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
-  paths in this file (no third-party tile art), in a playful hand-drawn
-  "ink doodle" style: wobbly ink outlines, colour fills printed slightly off
-  register, brush strokes. Glyphs use the OFL-licensed running-script brush
-  font "Zhi Mang Xing" (志莽行書, Google Fonts). That font has no 萬東發蘭, so
-  those four traditional characters are assembled from its own components
-  (艹+禺, 柬+bar, 癶+弓+殳, 艹+门+柬; 草書 writes 門 as 门) — see COMPOSE.
+  1.4.222: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  paths in this file — no third-party tile art and no font. Every character
+  (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
+  drawing defined as stroke data in STROKES: loose like 行書, but with every
+  stroke present so players can read each tile at a glance. The art is a calm
+  hand-drawn doodle style (gentle ink outlines, a slight off-register fill).
 
   Open tools/render-tiles.html (optionally ?only=m1,p1 or ?scale=2, the default); when
   finished `window.done` is { id: PNG data URL } of 120×160 faces drawn at
@@ -16,14 +15,12 @@
 -->
 <meta charset="utf-8">
 <title>render tiles</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zhi+Mang+Xing&display=block&text=%E4%B8%80%E4%BA%8C%E4%B8%89%E5%9B%9B%E4%BC%8D%E5%85%AD%E4%B8%83%E5%85%AB%E4%B9%9D%E8%8D%89%E7%A6%BA%E9%97%A8%E6%9F%AC%E7%99%BB%E5%BC%93%E6%AE%B3%E5%8D%97%E8%A5%BF%E5%8C%97%E4%B8%AD%E6%98%A5%E5%A4%8F%E7%A7%8B%E5%86%AC%E6%A2%85%E8%8F%8A%E7%AB%B91234">
 <body style="margin:0;background:#20463a">
 <div id="sheet" style="display:flex;flex-wrap:wrap;gap:6px;padding:6px"></div>
 <script>
 const TAU = Math.PI * 2;
 const W = 120;
 const H = 160;
-const FONT = '"Zhi Mang Xing"';
 const INK = '#1c2d5a';
 const RED = '#c9302c';
 const GREEN = '#1f8048';
@@ -31,7 +28,7 @@ const BLUE = '#2456b0';
 const LINE = '#2a211c';
 const IVORY = '#fffaf0';
 // Off-register "print" tint behind every glyph.
-const TINT = { [INK]: '#9cc3ee', [RED]: '#f7b0a4', [GREEN]: '#a6dcb4', [BLUE]: '#a9c6f2', '#fff8ea': null };
+const TINT = { [INK]: 'rgba(120, 160, 220, 0.45)', [RED]: 'rgba(240, 150, 140, 0.45)', [GREEN]: 'rgba(130, 200, 150, 0.45)', [BLUE]: 'rgba(140, 175, 235, 0.45)', '#fff8ea': null };
 
 /* ---------------- seeded randomness ---------------- */
 let rnd = Math.random;
@@ -64,7 +61,7 @@ function smoothClosed(pts) {
   return p;
 }
 /** Wobbly ellipse. */
-function blob(x, y, rx, ry = rx, amp = 0.05, rot = 0, n = 16) {
+function blob(x, y, rx, ry = rx, amp = 0.025, rot = 0, n = 16) {
   const pts = [];
   const ph = rnd() * TAU;
   for (let i = 0; i < n; i += 1) {
@@ -77,7 +74,7 @@ function blob(x, y, rx, ry = rx, amp = 0.05, rot = 0, n = 16) {
   return smoothClosed(pts);
 }
 /** Fill printed slightly off register, then the ink outline on top. */
-function inked(c, path, fill, { lw = 1.8, off = 1.5, line = LINE } = {}) {
+function inked(c, path, fill, { lw = 1.8, off = 1.0, line = LINE } = {}) {
   c.save();
   c.translate(off, off * 0.8);
   c.fillStyle = fill;
@@ -153,104 +150,178 @@ function dot(c, x, y, r, fill) {
   c.fillStyle = fill;
   c.fill();
 }
-/** Little ink splatter, for flavour. */
-function splash(c, x, y, r, col) {
-  c.fill(blob(x, y, r, r * 0.85, 0.25));
-  for (let i = 0; i < 3; i += 1) {
-    const a = rnd() * TAU;
-    dot(c, x + Math.cos(a) * r * (1.8 + rnd()), y + Math.sin(a) * r * (1.8 + rnd()), r * (0.2 + rnd() * 0.25), col);
-  }
-}
-
-/* ---------------- brush glyphs ---------------- */
-// Parts are [component, src rect, dest rect] in em units of a square glyph box,
-// ['bar', x0, y0, x1, y1, w] (a brush stroke) or ['erase', x, y, w, h].
-const COMPOSE = {
-  '萬': [['草', [0, 0, 1, 0.36], [0, 0, 1, 0.34]], ['禺', [0, 0, 1, 0.85], [0.04, 0.24, 0.92, 0.72]]],
-  '蘭': [['草', [0, 0, 1, 0.34], [0, -0.03, 1, 0.3]], ['门', [0, 0, 1, 0.85], [0, 0.17, 1, 0.8]], ['柬', [0, 0, 1, 0.85], [0.3, 0.34, 0.5, 0.5]]],
-  '發': [['登', [0, 0, 1, 0.45], [0, 0, 1, 0.43]], ['弓', [0.1, 0, 0.8, 0.85], [0, 0.33, 0.52, 0.6]], ['殳', [0.1, 0, 0.8, 0.85], [0.47, 0.33, 0.52, 0.6]]],
-  // Running-script 東 shares its form with 柬; the extra middle bar closes 日.
-  '東': [['柬', [0, 0, 1, 1], [0, 0, 1, 1]], ['bar', 0.29, 0.385, 0.62, 0.37, 0.05]],
+/* ---------------- hand-drawn brush glyphs ---------------- */
+// No font: every character is our own brush-stroke drawing on a 100×100 grid.
+// A stroke is a list of [x, y, w?] points (w = relative brush width, default 1;
+// small w = a flicked, tapering end). The style is 行書-ish — loose and lively,
+// but every stroke of the standard character is present so tiles read at a glance.
+const STROKES = {
+  '一': [[[10, 52, 0.9], [48, 47, 0.7], [90, 49, 1.15]]],
+  '二': [[[26, 34, 0.8], [70, 30, 0.95]], [[10, 72, 0.9], [50, 67, 0.7], [90, 69, 1.15]]],
+  '三': [[[24, 20, 0.8], [72, 17, 0.95]], [[30, 47, 0.75], [68, 45, 0.9]], [[10, 80, 0.9], [50, 75, 0.7], [92, 77, 1.15]]],
+  '四': [[[18, 22], [16, 82, 0.8]], [[18, 22, 0.8], [82, 20], [84, 82, 0.9]], [[42, 24, 0.9], [38, 52, 0.7], [26, 64, 0.3]],
+    [[58, 24, 0.9], [58, 50, 0.8], [70, 56, 0.7]], [[18, 80, 0.8], [84, 79, 0.9]]],
+  '伍': [[[28, 6, 0.9], [8, 46, 0.3]], [[18, 32, 0.9], [18, 94, 0.7]], [[38, 16, 0.8], [90, 13, 1]],
+    [[62, 16, 1], [55, 78, 0.8]], [[40, 45, 0.8], [80, 42, 0.9], [77, 80, 0.8]], [[32, 82, 0.8], [94, 79, 1.1]]],
+  '六': [[[46, 6, 0.6], [56, 22, 1.1]], [[10, 38, 0.8], [90, 35, 1.05]], [[38, 54, 1], [20, 86, 0.3]], [[62, 56, 0.7], [84, 84, 1.15]]],
+  '七': [[[8, 48, 0.8], [92, 36, 1]], [[42, 8, 1], [42, 70, 0.85], [52, 86, 0.8], [88, 84, 0.9], [92, 68, 0.3]]],
+  '八': [[[42, 16, 1], [36, 52, 0.8], [10, 88, 0.3]], [[56, 18, 0.7], [64, 54, 0.9], [94, 86, 1.2]]],
+  '九': [[[50, 6, 1], [46, 50, 0.85], [12, 92, 0.3]], [[16, 36, 0.8], [64, 31, 0.95], [62, 74, 0.85], [70, 88, 0.8], [92, 86, 0.9], [96, 70, 0.3]]],
+  '萬': [[[8, 18, 0.8], [92, 15, 0.95]], [[32, 4, 0.9], [35, 28, 0.6]], [[68, 4, 0.9], [64, 28, 0.6]],
+    [[28, 34], [27, 56, 0.8]], [[28, 34, 0.8], [72, 32], [71, 56, 0.8]], [[30, 45, 0.7], [69, 44, 0.8]], [[29, 56, 0.7], [70, 55, 0.8]],
+    [[16, 64], [14, 96, 0.8]], [[16, 64, 0.8], [84, 62], [82, 92, 0.8], [72, 96, 0.3]], [[50, 34, 0.9], [50, 90, 0.8]],
+    [[40, 72, 0.9], [30, 86, 0.8], [64, 83, 0.8]], [[58, 73, 0.6], [66, 82, 0.9]]],
+  '東': [[[10, 24, 0.8], [90, 21, 1]], [[26, 32], [26, 63, 0.8]], [[26, 32, 0.8], [74, 31], [72, 63, 0.8]],
+    [[28, 47, 0.7], [70, 46, 0.8]], [[28, 63, 0.7], [72, 62, 0.8]], [[50, 4, 0.9], [50, 96, 0.9]],
+    [[46, 66, 0.9], [30, 82, 0.6], [8, 92, 0.3]], [[54, 66, 0.7], [72, 80, 0.9], [94, 88, 1.15]]],
+  '南': [[[14, 18, 0.8], [86, 15, 1]], [[50, 2, 0.9], [50, 28, 0.8]], [[18, 34], [16, 96, 0.8]],
+    [[18, 34, 0.8], [84, 32], [82, 90, 0.8], [72, 96, 0.3]], [[36, 42, 0.6], [42, 52, 1]], [[64, 42, 1], [58, 52, 0.6]],
+    [[32, 58, 0.7], [68, 57, 0.8]], [[28, 74, 0.7], [72, 73, 0.9]], [[50, 58, 0.9], [50, 96, 0.8]]],
+  '西': [[[8, 14, 0.8], [92, 11, 1]], [[18, 32], [18, 90, 0.8]], [[18, 32, 0.8], [82, 30], [82, 90, 0.8]],
+    [[40, 14, 1], [38, 52, 0.8], [28, 62, 0.3]], [[60, 14, 1], [60, 52, 0.8], [72, 58, 0.7]], [[20, 86, 0.7], [80, 85, 0.8]]],
+  '北': [[[38, 6, 1], [38, 92, 0.8]], [[12, 40, 0.8], [38, 39, 0.9]], [[8, 78, 0.7], [38, 64, 0.5]],
+    [[62, 6, 1], [62, 80, 0.85], [70, 90, 0.8], [92, 88, 0.9], [94, 74, 0.3]], [[62, 44, 0.8], [88, 30, 0.6]]],
+  '中': [[[18, 30], [16, 70, 0.8]], [[18, 30, 0.8], [82, 28], [80, 70, 0.8]], [[18, 70, 0.7], [80, 68, 0.8]], [[50, 2, 1.1], [50, 98, 0.9]]],
+  '發': [[[8, 12, 0.8], [36, 9, 0.9], [20, 36, 0.3]], [[24, 22, 0.6], [38, 34, 1]],
+    [[62, 4, 0.9], [54, 22, 0.35]], [[76, 2, 0.6], [82, 9, 0.9]], [[58, 12, 0.6], [78, 26, 0.9], [96, 36, 1.15]],
+    [[12, 46, 0.8], [40, 45], [38, 58, 0.8], [14, 60, 0.8], [12, 72, 0.8], [40, 71], [38, 94, 0.8], [28, 92, 0.3]],
+    [[58, 44, 0.9], [56, 60, 0.7], [48, 68, 0.3]], [[58, 45, 0.8], [78, 44], [78, 56, 0.8], [90, 58, 0.5]],
+    [[54, 68, 0.8], [86, 66, 0.9], [58, 96, 0.3]], [[64, 76, 0.6], [94, 96, 1.1]]],
+  '春': [[[22, 18, 0.8], [78, 16, 0.9]], [[26, 32, 0.8], [74, 31, 0.9]], [[8, 47, 0.8], [92, 44, 1]],
+    [[50, 4, 1], [44, 48, 0.7], [12, 78, 0.3]], [[54, 48, 0.6], [92, 78, 1.1]],
+    [[34, 60], [34, 94, 0.8]], [[34, 60, 0.8], [66, 59], [66, 94, 0.8]], [[36, 76, 0.6], [64, 75, 0.7]], [[36, 93, 0.6], [64, 92, 0.7]]],
+  '夏': [[[10, 10, 0.8], [90, 8, 1]], [[30, 18], [30, 58, 0.8]], [[30, 18, 0.8], [70, 17], [70, 58, 0.8]],
+    [[32, 30, 0.6], [68, 29, 0.7]], [[32, 44, 0.6], [68, 43, 0.7]], [[32, 58, 0.6], [68, 57, 0.7]],
+    [[44, 62, 0.9], [24, 82, 0.3]], [[38, 70, 0.8], [70, 68, 0.9], [40, 90, 0.3]], [[42, 78, 0.6], [92, 96, 1.15]]],
+  '秋': [[[32, 6, 0.9], [14, 16, 0.4]], [[6, 34, 0.8], [44, 31, 0.9]], [[26, 10, 1], [26, 96, 0.8]],
+    [[24, 42, 0.9], [6, 72, 0.3]], [[30, 46, 0.6], [44, 60, 0.9]],
+    [[56, 30, 0.6], [62, 46, 1]], [[92, 26, 1], [84, 44, 0.6]], [[73, 8, 1], [72, 50, 0.8], [52, 94, 0.3]], [[73, 56, 0.6], [96, 92, 1.15]]],
+  '冬': [[[46, 4, 1], [18, 38, 0.3]], [[36, 18, 0.8], [76, 16, 0.9], [34, 60, 0.3]], [[40, 30, 0.6], [92, 60, 1.15]],
+    [[44, 66, 0.6], [56, 74, 1]], [[42, 84, 0.6], [58, 94, 1]]],
+  '梅': [[[4, 32, 0.8], [40, 29, 0.9]], [[22, 4, 1], [22, 96, 0.8]], [[20, 40, 0.9], [4, 72, 0.3]], [[25, 46, 0.6], [38, 58, 0.9]],
+    [[58, 4, 0.9], [46, 24, 0.3]], [[54, 14, 0.8], [92, 12, 0.9]], [[52, 28], [46, 84, 0.8]], [[52, 28, 0.8], [84, 27], [80, 88, 0.8], [72, 92, 0.3]],
+    [[38, 56, 0.8], [96, 53, 1]], [[64, 36, 0.6], [70, 46, 1]], [[62, 66, 0.6], [68, 76, 1]]],
+  '蘭': [[[8, 12, 0.8], [92, 10, 0.9]], [[32, 2, 0.9], [34, 20, 0.6]], [[68, 2, 0.9], [66, 20, 0.6]],
+    [[14, 26, 0.6], [22, 34, 1]], [[18, 38, 0.9], [16, 98, 0.8]], [[32, 28, 0.8], [84, 26], [84, 90, 0.8], [72, 98, 0.3]],
+    [[36, 42, 0.6], [70, 41, 0.7]], [[38, 50], [38, 70, 0.7]], [[38, 50, 0.7], [66, 49], [66, 70, 0.7]], [[40, 70, 0.6], [66, 69, 0.7]],
+    [[52, 36, 0.8], [52, 96, 0.7]], [[48, 72, 0.8], [32, 90, 0.3]], [[56, 72, 0.6], [72, 88, 0.9]]],
+  '菊': [[[8, 14, 0.8], [92, 12, 0.9]], [[32, 2, 0.9], [34, 22, 0.6]], [[68, 2, 0.9], [66, 22, 0.6]],
+    [[32, 28, 1], [14, 54, 0.3]], [[26, 36, 0.8], [86, 34], [82, 90, 0.8], [70, 96, 0.3]],
+    [[38, 46, 0.6], [44, 56, 1]], [[66, 46, 1], [60, 56, 0.6]], [[28, 63, 0.7], [74, 61, 0.8]], [[51, 44, 0.9], [51, 94, 0.8]],
+    [[48, 66, 0.9], [30, 86, 0.3]], [[55, 66, 0.6], [74, 84, 1]]],
+  '竹': [[[32, 6, 1], [10, 40, 0.3]], [[20, 26, 0.8], [46, 23, 0.9]], [[32, 26, 1], [32, 94, 0.8], [24, 88, 0.3]],
+    [[72, 6, 1], [54, 40, 0.3]], [[62, 26, 0.8], [94, 23, 0.9]], [[76, 26, 1], [76, 94, 0.8], [66, 88, 0.3]]],
+  '1': [[[36, 24, 0.5], [56, 8, 0.9], [54, 92, 0.9]]],
+  '2': [[[22, 30, 0.6], [40, 10, 0.8], [68, 10, 0.9], [74, 32, 0.9], [24, 88, 0.8], [82, 86, 1]]],
+  '3': [[[22, 16, 0.6], [70, 10, 0.9], [44, 44, 0.8], [76, 56, 0.9], [70, 86, 0.9], [22, 86, 0.4]]],
+  '4': [[[62, 6, 0.9], [14, 66, 0.8], [88, 64, 0.9]], [[62, 30, 0.9], [60, 96, 0.8]]],
 };
-const glyphCache = new Map();
-function rawGlyph(ch, col, S) {
-  const t = document.createElement('canvas');
-  t.width = S;
-  t.height = S;
-  const x = t.getContext('2d');
-  x.font = `${S * 0.92}px ${FONT}`;
-  x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  x.fillStyle = col;
-  x.fillText(ch, S / 2, S / 2);
-  return t;
+// Relative brush weight per character (dense characters get a finer brush).
+const WEIGHT = { '萬': 0.74, '蘭': 0.66, '發': 0.74, '菊': 0.7, '梅': 0.72, '春': 0.74, '夏': 0.7, '秋': 0.74, '南': 0.76, '東': 0.76, '西': 0.86, '四': 0.9, '伍': 0.86 };
+
+/** A variable-width brush stroke with round, pressed ends (list of Path2Ds). */
+function brushStroke(pts, w) {
+  const N = 10;
+  const s = [];
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const w1 = p1[2] ?? 1;
+    const w2 = p2[2] ?? 1;
+    for (let k = 0; k < N; k += 1) {
+      const t = k / N;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const xy = [0, 1].map((j) => 0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t
+        + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3));
+      s.push([xy[0], xy[1], (w1 + (w2 - w1) * t) * w]);
+    }
+  }
+  const last = pts[pts.length - 1];
+  s.push([last[0], last[1], (last[2] ?? 1) * w]);
+  const L = [];
+  const R = [];
+  for (let i = 0; i < s.length; i += 1) {
+    const a = s[Math.max(0, i - 1)];
+    const b = s[Math.min(s.length - 1, i + 1)];
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d;
+    dy /= d;
+    // Brush held at a slant: horizontals come out finer, verticals and 捺 heavier.
+    const nib = 0.6 + 0.5 * Math.abs(Math.sin(Math.atan2(dy, dx) + 0.6));
+    s[i][2] *= nib;
+    const hw = s[i][2] / 2;
+    L.push([s[i][0] - dy * hw, s[i][1] + dx * hw]);
+    R.push([s[i][0] + dy * hw, s[i][1] - dx * hw]);
+  }
+  const p = new Path2D();
+  p.moveTo(L[0][0], L[0][1]);
+  L.forEach((q) => p.lineTo(q[0], q[1]));
+  R.reverse().forEach((q) => p.lineTo(q[0], q[1]));
+  p.closePath();
+  // Round, pressed caps (separate paths so winding never punches holes).
+  // The start is a pressed, slanted brush entry (藏鋒); the end either presses
+  // (round) or flicks away to a point when its width is small.
+  const st = s[0];
+  const nx = s[Math.min(3, s.length - 1)];
+  const ang = Math.atan2(nx[1] - st[1], nx[0] - st[0]);
+  const sw = Math.max(st[2], w * 0.6);
+  const entry = new Path2D();
+  // A small slanted press just behind the start point.
+  entry.ellipse(st[0] - Math.cos(ang) * sw * 0.1, st[1] - Math.sin(ang) * sw * 0.1 + sw * 0.04, sw * 0.56, sw * 0.44, 0.7, 0, TAU);
+  const en = s[s.length - 1];
+  const endCap = new Path2D();
+  endCap.arc(en[0], en[1], en[2] / 2, 0, TAU);
+  const caps = [entry, endCap];
+  return [p, ...caps];
 }
-/** Composed, slightly emboldened and trimmed glyph bitmap. */
-function glyphBitmap(ch, col) {
-  const key = ch + col;
-  if (glyphCache.has(key)) return glyphCache.get(key);
-  const S = 360;
-  const base = document.createElement('canvas');
-  base.width = S;
-  base.height = S;
-  const x = base.getContext('2d');
-  const parts = COMPOSE[ch] || [[ch, [0, 0, 1, 1], [0, 0, 1, 1]]];
-  for (const p of parts) {
-    if (p[0] === 'erase') {
-      x.globalCompositeOperation = 'destination-out';
-      x.fillRect(p[1] * S, p[2] * S, p[3] * S, p[4] * S);
-      x.globalCompositeOperation = 'source-over';
-    } else if (p[0] === 'bar') {
-      const [, x0, y0, x1, y1, w] = p;
-      x.fillStyle = col;
-      x.fill(ribbon([[x0 * S, y0 * S], [(x0 + x1) / 2 * S, ((y0 + y1) / 2 - 0.012) * S], [x1 * S, y1 * S]], w * S, [0.6, 0.35]));
-    } else {
-      const [g, [sx, sy, sw, sh], [dx, dy, dw, dh]] = p;
-      x.drawImage(rawGlyph(g, col, S), sx * S, sy * S, sw * S, sh * S, dx * S, dy * S, dw * S, dh * S);
+const glyphPathCache = new Map();
+function glyphPath(ch) {
+  const strokes = STROKES[ch];
+  if (!strokes) throw new Error(`no strokes for ${ch}`);
+  const w = 13 * (WEIGHT[ch] || 1);
+  const p = [];
+  let x0 = 1e9;
+  let y0 = 1e9;
+  let x1 = -1e9;
+  let y1 = -1e9;
+  for (const st0 of strokes) {
+    const st = st0.map(([x, y, k]) => [x + J(1.2), y + J(1.2), k]);
+    p.push(...brushStroke(st, w));
+    for (const [x, y, k] of st) {
+      const r = ((k ?? 1) * w) / 2;
+      x0 = Math.min(x0, x - r);
+      y0 = Math.min(y0, y - r);
+      x1 = Math.max(x1, x + r);
+      y1 = Math.max(y1, y + r);
     }
   }
-  // Embolden a touch so thin hairlines survive at hand size.
-  const out = document.createElement('canvas');
-  out.width = S;
-  out.height = S;
-  const o = out.getContext('2d');
-  const r = S * 0.008;
-  for (let i = 0; i < 8; i += 1) o.drawImage(base, Math.cos((i / 8) * TAU) * r, Math.sin((i / 8) * TAU) * r);
-  o.drawImage(base, 0, 0);
-  // Trim to the inked bounding box.
-  const d = o.getImageData(0, 0, S, S).data;
-  let x0 = S;
-  let y0 = S;
-  let x1 = 0;
-  let y1 = 0;
-  for (let yy = 0; yy < S; yy += 1) {
-    for (let xx = 0; xx < S; xx += 1) {
-      if (d[(yy * S + xx) * 4 + 3] > 24) {
-        if (xx < x0) x0 = xx;
-        if (xx > x1) x1 = xx;
-        if (yy < y0) y0 = yy;
-        if (yy > y1) y1 = yy;
-      }
-    }
-  }
-  const res = { cv: out, x: x0, y: y0, w: Math.max(1, x1 - x0 + 1), h: Math.max(1, y1 - y0 + 1) };
-  glyphCache.set(key, res);
+  const res = { p, x0, y0, w: x1 - x0, h: y1 - y0 };
   return res;
 }
-/** Draw `ch` fitted into a bw×bh box centred on (cx, cy). */
-function glyph(c, ch, cx, cy, bw, bh, col, { rot = 0, tint = TINT[col], off = 2.2 } = {}) {
-  const g = glyphBitmap(ch, col);
+/** Draw `ch` fitted into a bw×bh box centred on (cx, cy), with a slight 行書 slant. */
+function glyph(c, ch, cx, cy, bw, bh, col, { rot = 0, tint = TINT[col], off = 1.3 } = {}) {
+  const g = glyphPath(ch);
   const k = Math.min(bw / g.w, bh / g.h);
-  const dw = g.w * k;
-  const dh = g.h * k;
   c.save();
   c.translate(cx, cy);
   c.rotate(rot);
+  c.transform(1, -0.03, -0.1, 1, 0, 0);
+  c.scale(k, k);
+  c.translate(-(g.x0 + g.w / 2), -(g.y0 + g.h / 2));
   if (tint) {
-    const t = glyphBitmap(ch, tint);
-    c.drawImage(t.cv, t.x, t.y, t.w, t.h, -dw / 2 + off, -dh / 2 + off * 0.85, dw, dh);
+    c.save();
+    c.translate(off / k, (off * 0.85) / k);
+    c.fillStyle = tint;
+    g.p.forEach((q) => c.fill(q));
+    c.restore();
   }
-  c.drawImage(g.cv, g.x, g.y, g.w, g.h, -dw / 2, -dh / 2, dw, dh);
+  c.fillStyle = col;
+  g.p.forEach((q) => c.fill(q));
   c.restore();
 }
 
@@ -274,8 +345,8 @@ function face(c) {
 const NUMS = ['一', '二', '三', '四', '伍', '六', '七', '八', '九'];
 function man(c, n) {
   const flat = n <= 3;
-  glyph(c, NUMS[n - 1], 60 + J(2), flat ? 44 : 44, flat ? 82 : 76, flat ? 44 + n * 6 : 62, INK, { rot: -0.06 + J(0.04) });
-  glyph(c, '萬', 60 + J(2), 113, 84, 76, RED, { rot: 0.04 + J(0.03) });
+  glyph(c, NUMS[n - 1], 60, 44, flat ? 80 : 70, flat ? 30 + n * 12 : 62, INK);
+  glyph(c, '萬', 60, 113, 80, 74, RED);
 }
 
 /* ---------------- 筒 ---------------- */
@@ -505,7 +576,7 @@ function kingfisher(c) {
   c.stroke();
   // Red seal with 一.
   inked(c, blob(101, 21, 10, 10, 0.08), RED, { lw: 1.4, off: 1 });
-  glyph(c, '一', 101, 21, 15, 6, '#fff8ea', { tint: null });
+  glyph(c, '一', 101, 21, 14, 6, '#fff8ea', { tint: null });
 }
 function sou(c, n) {
   const L = 52;
@@ -566,9 +637,7 @@ function honor(c, id) {
   }
   const map = { E: ['東', INK], S: ['南', INK], W: ['西', INK], N: ['北', INK], C: ['中', RED], F: ['發', GREEN] };
   const [ch, col] = map[id];
-  glyph(c, ch, 60 + J(2), 82, 100, id === 'W' ? 96 : 128, col, { rot: J(0.07), off: 3 });
-  c.fillStyle = TINT[col];
-  splash(c, 22 + rnd() * 8, 136 + rnd() * 10, 2.6, TINT[col]);
+  glyph(c, ch, 60, 81, 92, 118, col, { off: 1.8 });
 }
 
 /* ---------------- 花牌 ---------------- */
@@ -786,8 +855,8 @@ function flower(c, id) {
   f.draw(c);
   // Corner: a wobbly seal with the brush character, plus a brush number.
   inked(c, blob(25, 25, 16, 16, 0.06, 0, 12), f.col, { lw: 1.6, off: 1.4 });
-  glyph(c, f.ch, 25, 25, 24, 24, '#fff8ea', { tint: null, rot: J(0.08) });
-  glyph(c, f.num, 104, 23, 16, 24, f.col, { rot: J(0.1), off: 1.6 });
+  glyph(c, f.ch, 25, 25, 22, 22, '#fff8ea', { tint: null });
+  glyph(c, f.num, 104, 23, 16, 22, f.col, { off: 1 });
 }
 
 /* ---------------- 牌背 ---------------- */
@@ -864,8 +933,6 @@ function render(id, scale) {
   const q = new URLSearchParams(location.search);
   const scale = Number(q.get('scale') || 2);
   const only = q.get('only') ? q.get('only').split(',') : IDS;
-  await document.fonts.load(`40px ${FONT}`, '一二三四伍六七八九草禺门柬登弓殳南西北中春夏秋冬梅菊竹1234');
-  await document.fonts.ready;
   const out = {};
   for (const id of only) {
     const cv = render(id, scale);
@@ -875,7 +942,7 @@ function render(id, scale) {
       document.getElementById('sheet').appendChild(cv);
     }
   }
-  window.fontOk = document.fonts.check(`40px ${FONT}`, '禺');
+  window.fontOk = true; // no web font any more
   window.done = out;
 })();
 </script>
