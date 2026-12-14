@@ -5,9 +5,12 @@ Every note below was written for this project and every instrument is
 synthesised from scratch with numpy (additive / FM synthesis, no samples), so
 the music is entirely our own. Three Hong Kong flavoured pieces:
 
-  teahouse  茶樓早晨  廣東音樂 style: 高胡 + 揚琴 lead, 秦琴 plucks, 木魚/梆子, 2/4
-  harbour   維港夜色  Cantopop ballad: 二胡 melody over electric piano, bass, soft drums
-  village   漁港晨曦  fishing-village morning: 笛子 over 古箏 arpeggios and gentle waves
+  teahouse  茶樓早晨  slow 廣東音樂 style: low 二胡 + soft 揚琴, 秦琴 bass, 80 bpm
+  harbour   維港夜色  Cantopop ballad: 二胡 over warm electric piano and bass, 64 bpm
+  village   漁港晨曦  fishing-village morning: low 笛子 over 古箏 arpeggios and waves, 66 bpm
+
+Everything is kept relaxing (1.4.232): no woodblock/cymbal/gong/rim/shaker, soft
+attacks, harmonics capped, a warm master low-pass and long reverb.
 
 Usage:  python3 scripts/compose_music.py [teahouse|harbour|village ...]
 Writes assets/audio/bgm-<name>.mp3 (needs numpy and `pip install lameenc`).
@@ -35,7 +38,8 @@ def lfilter(spec, _a, x, axis=0):
     order, wn, btype = spec
     x = np.asarray(x, dtype=float)
     n = x.shape[axis]
-    f = np.fft.rfftfreq(n) * 2  # normalised so 1.0 == Nyquist
+    nf = 1 << (n - 1).bit_length()  # power-of-two FFT: fast and memory-light
+    f = np.fft.rfftfreq(nf) * 2  # normalised so 1.0 == Nyquist
     f = np.maximum(f, 1e-9)
 
     def lp(c):
@@ -51,7 +55,8 @@ def lfilter(spec, _a, x, axis=0):
         h = lp(wn)
     shape = [1] * x.ndim
     shape[axis] = len(h)
-    return np.fft.irfft(np.fft.rfft(x, axis=axis) * h.reshape(shape), n, axis=axis)
+    y = np.fft.irfft(np.fft.rfft(x, nf, axis=axis) * h.reshape(shape), nf, axis=axis)
+    return np.take(y, np.arange(n), axis=axis)
 
 
 def fftconvolve(a, b):
@@ -100,13 +105,14 @@ def env_ad(n, attack, decay_rate):
 
 
 def pluck(f, dur, bright=1.0, decay=1.4, inharm=0.0, pos=0.13, detune=0.0, maxlen=None):
-    """Additive plucked/struck string with per-harmonic damping."""
+    """Additive plucked/struck string with per-harmonic damping (soft, warm)."""
+    bright *= 0.6
     length = dur if maxlen is None else min(dur, maxlen)
     n = int(length * SR)
     t = np.arange(n) / SR
     out = np.zeros(n)
     k = 1
-    while f * k < 12000 and k <= 28:
+    while f * k < 4500 and k <= 16:
         fk = f * k * np.sqrt(1 + inharm * k * k)
         amp = abs(np.sin(np.pi * k * pos)) / k ** (1.15 / bright)
         dk = decay * (1 + 0.35 * (k - 1) / bright)
@@ -115,11 +121,8 @@ def pluck(f, dur, bright=1.0, decay=1.4, inharm=0.0, pos=0.13, detune=0.0, maxle
         if detune:
             out += 0.6 * amp * np.exp(-t * dk) * np.sin(2 * np.pi * fk * (1 + detune) * t + ph)
         k += 1
-    a = int(0.002 * SR)
-    out[:a] *= np.linspace(0, 1, a)
-    # Tiny strike noise.
-    c = min(n, int(0.006 * SR))
-    out[:c] += rng.normal(0, 0.15, c) * np.linspace(1, 0, c) * bright
+    a = min(n, int(0.025 * SR))
+    out[:a] *= np.linspace(0, 1, a) ** 2
     tail = min(n, int(0.03 * SR))
     out[-tail:] *= np.linspace(1, 0, tail)
     return out / max(1e-9, np.abs(out).max())
@@ -128,9 +131,9 @@ def pluck(f, dur, bright=1.0, decay=1.4, inharm=0.0, pos=0.13, detune=0.0, maxle
 def epiano(f, dur):
     n = int(dur * SR)
     t = np.arange(n) / SR
-    idx = 1.3 * np.exp(-t * 2.6)
+    idx = 0.45 * np.exp(-t * 2.6)
     s = np.sin(2 * np.pi * f * t + idx * np.sin(2 * np.pi * f * t))
-    s += 0.12 * np.sin(2 * np.pi * f * 7.0 * t) * np.exp(-t * 9)
+    s += 0.02 * np.sin(2 * np.pi * f * 3.0 * t) * np.exp(-t * 6)
     s *= np.exp(-t * 0.9)
     a = int(0.004 * SR)
     s[:a] *= np.linspace(0, 1, a)
@@ -163,12 +166,12 @@ def legato(notes, root, eighth, timbre, start=0.0, total=None, vib=0.006, glide=
             fc[:g] = prev_f + (target - prev_f) * (0.5 - 0.5 * np.cos(np.linspace(0, np.pi, g)))
         # Vibrato grows in after the first 0.15 s of the note.
         depth = vib * np.clip((seg_t - 0.15) / 0.3, 0, 1)
-        fc *= 1 + depth * np.sin(2 * np.pi * 5.6 * seg_t + i)
+        fc *= 1 + depth * np.sin(2 * np.pi * 4.6 * seg_t + i)
         f[pos:pos + m] = fc
         nxt_rest = i + 1 >= len(notes) or notes[i + 1][0] == 0
         prev_on = pos > 0 and amp[pos - 1] > 0.01
         e = np.ones(m)
-        a = min(m, int((0.05 if prev_on else 0.09) * SR))
+        a = min(m, int((0.12 if prev_on else 0.25) * SR))
         e[:a] = np.linspace(0.45 if prev_on else 0.0, 1, a)
         # Gentle swell/decay on long notes.
         e *= 1 - 0.18 * np.clip(seg_t / max(0.4, d * eighth), 0, 1)
@@ -198,12 +201,12 @@ def legato(notes, root, eighth, timbre, start=0.0, total=None, vib=0.006, glide=
     return out * amp * (0.3 / norm)
 
 
-ERHU = {'harm': [1, .75, .6, .5, .38, .3, .25, .2, .14, .1, .08, .06, .04], 'noise': .025,
-        'noise_band': (900, 3500), 'lowpass': 5200}
-GAOHU = {'harm': [1, .8, .7, .62, .5, .42, .35, .3, .22, .16, .12, .09, .06, .04], 'noise': .03,
-         'noise_band': (1500, 5000), 'lowpass': 7500}
-DIZI = {'harm': [1, .42, .2, .1, .06, .04, .05, .04, .03, .02], 'noise': .025,
-        'noise_band': (1800, 7000), 'lowpass': 9000}
+ERHU = {'harm': [1, .75, .6, .5, .38, .3, .25, .2, .14, .1, .08, .06, .04], 'noise': .012,
+        'noise_band': (900, 3000), 'lowpass': 3200}
+GAOHU = {'harm': [1, .8, .7, .62, .5, .42, .35, .3, .22, .16, .12, .09, .06, .04], 'noise': .015,
+         'noise_band': (1500, 4000), 'lowpass': 4000}
+DIZI = {'harm': [1, .35, .14, .06, .03, .02], 'noise': .01,
+        'noise_band': (1200, 3500), 'lowpass': 3000}
 
 
 def woodblock(pitch=1000.0, dur=0.12):
@@ -299,12 +302,14 @@ class Mix:
         for ch in range(2):
             out[:, ch] += wet * fftconvolve(self.buf[:, ch], ir[:, ch])[: self.n]
         # Fade in/out and normalise to a comfortable background level.
-        fi = int(0.4 * SR)
+        for ch in range(2):  # warm master low-pass, one channel at a time (memory)
+            out[:, ch] = lfilter(*butter(1, 3200 / (SR / 2)), out[:, ch])
+        fi = int(2.5 * SR)
         fo = int(2.5 * SR)
         out[:fi] *= np.linspace(0, 1, fi)[:, None]
         out[-fo:] *= np.linspace(1, 0, fo)[:, None] ** 1.5
         rms = np.sqrt((out ** 2).mean())
-        out *= 0.12 / max(rms, 1e-9)
+        out *= 0.085 / max(rms, 1e-9)
         peak = np.abs(out).max()
         if peak > 0.95:
             out *= 0.95 / peak
@@ -328,9 +333,9 @@ def write_mp3(name, stereo):
 
 # ================================================================ 茶樓早晨
 def teahouse():
-    bpm = 112
+    bpm = 80
     eighth = 60 / bpm / 2
-    root = 392.0  # 1 = G4 (合尺 tuning, as in 廣東音樂)
+    root = 293.66  # 1 = D4, low and mellow
     A = "5 6 1' 6 | 5/2 3 5 | 6 1' 5 6 | 3/2 2 3 | 5 3 2 1 | 2/2 3 5 | 6 5 3 2 | 1/4"
     A2 = "5 6 1' 2' | 3'/2 2' 1' | 6 1' 2' 3' | 5'/2 3' 2' | 1' 2' 6 5 | 3 5 6 1' | 2' 1' 6 5 | 5/4"
     B = ("3'/0.5 5'/0.5 3' 2' 1' | 2' 1' 6 5 | 6/0.5 1'/0.5 6 5 3 | 5/2 0 5 | 6 1' 2' 3' | "
@@ -344,10 +349,9 @@ def teahouse():
     total_bars = intro_bars + 2 * sum(len(s.split('|')) for _, s in form) + 1
     mix = Mix(total_bars * bar + 3)
 
-    # Intro: opera gong + 梆子 roll.
-    mix.add(opera_gong(), 0, 0.35, 0.2)
-    for i in range(6):
-        mix.add(woodblock(1900, 0.08), bar + i * eighth * (0.5 if i > 2 else 1) + (0 if i <= 2 else 1.5 * eighth), 0.25, -0.3)
+    # Intro: a slow rolled 揚琴 chord instead of gong and 梆子.
+    for j, (deg, octv) in enumerate([(1, -1), (5, -1), (1, 0), (3, 0), (5, 0)]):
+        mix.add(pluck(freq(root, deg, octv), 2.5, 0.9, 0.8, 0.0004, detune=0.0012), 0.3 + 0.18 * j, 0.11, 0.2)
     t0 = intro_bars * bar
     lead_lines = []
     for rep in range(2):
@@ -362,45 +366,29 @@ def teahouse():
             for deg, octv, d in notes:
                 if deg:
                     f = freq(root, deg, octv)
-                    if d >= 2:
-                        k = int(d * 3)
-                        for j in range(k):
-                            mix.add(pluck(f, 0.5, 1.4, 2.2, 0.0004, detune=0.0012), tt + j * d * eighth / k,
-                                    0.17 * (1 if j == 0 else 0.62), 0.25)
-                    else:
-                        mix.add(pluck(f, 1.1, 1.4, 1.6, 0.0004, detune=0.0012), tt, 0.2, 0.25)
-                        if d >= 1:
-                            mix.add(pluck(f / 2, 0.8, 1.2, 1.8, 0.0004), tt + d * eighth / 2, 0.09, 0.3)
+                    mix.add(pluck(f, 2.0, 1.0, 1.1, 0.0004, detune=0.0012), tt, 0.16, 0.25)
                 tt += d * eighth
             # 秦琴 plucks: root on the beat, fifth on the off-beat.
             for b_i, r in enumerate(roots[sec]):
                 bt = t0 + b_i * bar
                 lo_deg, lo_oct = (r, -1)
                 fifth = deg_shift(r, -1, 3)
-                mix.add(pluck(freq(root, lo_deg, lo_oct), 0.6, 0.9, 3.5, 0.0002, pos=0.2), bt, 0.2, -0.35)
-                mix.add(pluck(freq(root, *fifth), 0.4, 0.9, 4.0, 0.0002, pos=0.2), bt + eighth, 0.12, -0.35)
-                mix.add(pluck(freq(root, lo_deg, lo_oct), 0.4, 0.9, 4.0, 0.0002, pos=0.2), bt + 2 * eighth, 0.15, -0.35)
-                mix.add(pluck(freq(root, *fifth), 0.4, 0.9, 4.0, 0.0002, pos=0.2), bt + 3 * eighth, 0.12, -0.35)
+                mix.add(pluck(freq(root, lo_deg, lo_oct), 1.4, 0.9, 1.8, 0.0002, pos=0.2), bt, 0.15, -0.35)
+                mix.add(pluck(freq(root, *fifth), 1.2, 0.9, 2.0, 0.0002, pos=0.2), bt + 2 * eighth, 0.1, -0.35)
                 # 木魚 on the off-beats, 梆子 on the downbeat every other bar.
-                mix.add(woodblock(950), bt + eighth, 0.12, 0.45)
-                mix.add(woodblock(1150), bt + 3 * eighth, 0.1, 0.45)
-                if b_i % 2 == 0:
-                    mix.add(woodblock(1900, 0.08), bt, 0.12, -0.1)
-            mix.add(cymbal(0.9, 0.5), t0, 0.12, 0.1)
             t0 += len(notes and text.split('|')) * bar
-    # End: tonic chord on 揚琴 + gong.
+    # End: soft tonic chord on 揚琴.
     for deg, octv in [(1, -1), (5, -1), (1, 0), (3, 0), (5, 0), (1, 1)]:
         mix.add(pluck(freq(root, deg, octv), 2.5, 1.3, 0.9, 0.0004, detune=0.0012), t0 + 0.02 * (deg + 6 * octv), 0.13, 0.2)
-    mix.add(opera_gong(1.2), t0, 0.3, 0.2)
     # 高胡 line (one continuous voice so slides connect phrases).
     voice = np.zeros(mix.n)
     for st, notes in lead_lines:
-        v = legato(notes, root, eighth, GAOHU, vib=0.007, glide=0.05)
+        v = legato(notes, root, eighth, ERHU, vib=0.005, glide=0.08)
         i = int(st * SR)
         v = v[: mix.n - i]
         voice[i:i + len(v)] += v
-    mix.add(voice, 0, 0.16, -0.1)
-    write_mp3('teahouse', mix.render(wet=0.18, rt=0.42))
+    mix.add(voice, 0, 0.13, -0.1)
+    write_mp3('teahouse', mix.render(wet=0.38, rt=1.0))
 
 
 # ================================================================ 維港夜色
@@ -410,7 +398,7 @@ BASS = {'C': 0, 'Am': 9, 'F': 5, 'G': 7, 'Em': 4, 'Dm': 2}
 
 
 def harbour():
-    bpm = 76
+    bpm = 64
     eighth = 60 / bpm / 2
     root = 261.63  # 1 = C4
     verse = ("3/3 5 6/2 5 3 | 2/4 1 2 3 5 | 6/3 5 3/2 2 1 | 2/6 0/2 | "
@@ -446,15 +434,9 @@ def harbour():
             mix.add(bass_note(bf, 4 * eighth), bt, 0.32, 0)
             mix.add(bass_note(bf * (1.5 if ch != 'Am' else 1.5), 2 * eighth), bt + 5 * eighth, 0.18, 0)
             mix.add(bass_note(bf, 2 * eighth), bt + 6 * eighth, 0.2, 0)
-            # Drums from the verse on: kick 1 & 3, rim 2 & 4, shaker eighths.
+            # A soft heartbeat kick on each downbeat from the verse on.
             if name not in ('intro', 'outro'):
-                mix.add(kick(), bt, 0.32)
-                mix.add(kick(), bt + 4 * eighth, 0.26)
-                mix.add(kick(), bt + 5 * eighth, 0.14)
-                mix.add(rim(), bt + 2 * eighth, 0.09, 0.15)
-                mix.add(rim(), bt + 6 * eighth, 0.09, 0.15)
-                for j in range(8):
-                    mix.add(shaker(), bt + j * eighth, 0.035 if j % 2 else 0.05, 0.5)
+                mix.add(kick(), bt, 0.12)
         if mel:
             lead.append((t0, parse(mel, 8), 0))
         if name == 'inter':
@@ -463,32 +445,27 @@ def harbour():
             tt = t0
             for deg, octv, d in hook:
                 if deg:
-                    mix.add(pluck(freq(root, deg, octv + 1), 1.4, 1.4, 1.3, 0.0004, detune=0.0012), tt, 0.13, 0.3)
-                    if d >= 4:
-                        for j in range(1, 8):
-                            mix.add(pluck(freq(root, deg, octv + 1), 0.4, 1.4, 2.5, 0.0004), tt + j * eighth / 2, 0.06, 0.3)
+                    mix.add(pluck(freq(root, deg, octv), 2.0, 1.0, 1.0, 0.0004, detune=0.0012), tt, 0.1, 0.3)
                 tt += d * eighth
-        if name == 'chorus':
-            mix.add(cymbal(1.6, 0.6), t0, 0.08, -0.2)
         t0 += len(chords) * bar
     mix.add(epiano(root, 3.0), t0, 0.12)
     mix.add(epiano(root * 1.5, 3.0), t0 + 0.03, 0.08)
     voice = np.zeros(mix.n)
     for st, notes, _ in lead:
-        v = legato(notes, root, eighth, ERHU, vib=0.009, glide=0.09)
+        v = legato(notes, root, eighth, ERHU, vib=0.006, glide=0.1)
         i = int(st * SR)
         v = v[: mix.n - i]
         voice[i:i + len(v)] += v
     mix.add(voice, 0, 0.19, -0.05)
-    write_mp3('harbour', mix.render(wet=0.3, rt=0.65))
+    write_mp3('harbour', mix.render(wet=0.4, rt=1.2))
 
 
 # ================================================================ 漁港晨曦
 def village():
-    bpm = 84
+    bpm = 66
     eighth = 60 / bpm / 2
-    root = 587.33  # 1 = D5 for the 笛子
-    groot = root / 4  # 古箏 around D3
+    root = 293.66  # 1 = D4, a low 笛子 register
+    groot = root / 2  # 古箏 around D3
     A = ("5/2 6 1' 2'/3 3' | 2' 1' 6/2 5/4 | 3/2 5 6 1'/2 6 5 | 6/8 | "
          "5/2 6 1' 2'/2 3' 5' | 3'/2 2' 1' 2'/4 | 1'/2 6 5 3/2 2 3 | 1/8")
     B = ("6/3 5 3/2 5 6 | 1'/4 2'/2 3' 2' | 1'/3 6 5/2 3 2 | 3/8 | "
@@ -512,14 +489,10 @@ def village():
             steps = [0, 3, 5, 6, 7, 6, 5, 3]
             for j, s in enumerate(steps):
                 deg, octv = deg_shift(r, 0, s)
-                vel = 0.12 if j == 0 else 0.075
+                vel = 0.085 if j == 0 else 0.075
                 mix.add(pluck(freq(groot, deg, octv), 2.2, 1.0, 1.1, 0.0002, pos=0.18), bt + j * eighth, vel, -0.25 + 0.06 * j)
             # Low 古箏 root with a press-bend feel (two plucks a 2nd apart).
-            mix.add(pluck(freq(groot, r, -1), 3.0, 0.9, 0.8, 0.0002, pos=0.2), bt, 0.13, -0.1)
-            if name in ('A', 'B'):
-                mix.add(woodblock(780, 0.1), bt + 4 * eighth, 0.05, 0.4)
-                if i % 4 == 3:
-                    mix.add(cymbal(1.2, 0.4), bt + 6 * eighth, 0.04, 0.3)
+            mix.add(pluck(freq(groot, r, -1), 3.0, 0.9, 0.8, 0.0002, pos=0.2), bt + 0.04, 0.08, -0.1)
         if mel:
             lead.append((t0, parse(mel, 8)))
         t0 += len(roots) * bar
@@ -530,7 +503,7 @@ def village():
     mix.add(pluck(freq(groot, 1, -1), 4.0, 0.9, 0.6, 0.0002, pos=0.2), t0 + 0.5, 0.15, 0)
     voice = np.zeros(mix.n)
     for st, notes in lead:
-        v = legato(notes, root, eighth, DIZI, vib=0.008, glide=0.04)
+        v = legato(notes, root, eighth, DIZI, vib=0.005, glide=0.07)
         i = int(st * SR)
         v = v[: mix.n - i]
         voice[i:i + len(v)] += v
@@ -543,7 +516,7 @@ def village():
     swell = 0.5 + 0.5 * np.sin(2 * np.pi * tt / 7.5) ** 2
     mix.add(waves * swell, 0, 0.05, -0.3)
     mix.add(np.roll(waves, SR * 3) * swell[::-1], 0, 0.05, 0.3)
-    write_mp3('village', mix.render(wet=0.32, rt=0.7))
+    write_mp3('village', mix.render(wet=0.42, rt=1.3))
 
 
 if __name__ == '__main__':

@@ -23,13 +23,13 @@
 
 ## 背景音樂
 
-三首原創港式樂曲，旋律、和聲及編曲均為本專案所作，所有樂器（揚琴、秦琴、古箏、高胡、二胡、笛子、木魚、梆子、鑼、電鋼琴、低音及鼓）都以 numpy 加法／FM 合成，不使用任何取樣或第三方錄音：
+三首原創港式樂曲，旋律、和聲及編曲均為本專案所作，所有樂器（揚琴、秦琴、古箏、二胡、笛子、電鋼琴、低音及低鼓）都以 numpy 加法／FM 合成，不使用任何取樣或第三方錄音：
 
 | 曲名 | 風格 | 檔案 |
 | --- | --- | --- |
-| 茶樓早晨 | 廣東音樂小調，2/4，112 BPM；揚琴領奏，高胡、秦琴、木魚、梆子 | `assets/audio/bgm-teahouse.mp3` |
-| 維港夜色 | 粵語流行抒情曲，76 BPM；二胡旋律配電鋼琴、低音及輕鼓 | `assets/audio/bgm-harbour.mp3` |
-| 漁港晨曦 | 漁村清晨，84 BPM；笛子旋律配古箏琶音及海浪聲 | `assets/audio/bgm-village.mp3` |
+| 茶樓早晨 | 慢板廣東音樂小調，2/4，80 BPM；低音二胡配柔和揚琴、秦琴 | `assets/audio/bgm-teahouse.mp3` |
+| 維港夜色 | 粵語流行抒情曲，64 BPM；二胡旋律配溫暖電鋼琴、低音及輕柔低鼓 | `assets/audio/bgm-harbour.mp3` |
+| 漁港晨曦 | 漁村清晨，66 BPM；低音笛子配古箏琶音及海浪聲 | `assets/audio/bgm-village.mp3` |
 
 - 生成方式：`python3 scripts/compose_music.py [teahouse|harbour|village]`（需要 numpy 及 `pip install lameenc`），輸出 112 kbps 立體聲 MP3。
 - 由 `js/audio.js` 隨機播放；每首播完後切換到不同曲目。

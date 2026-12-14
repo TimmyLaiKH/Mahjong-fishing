@@ -10,17 +10,17 @@
 export const TRACKS = Object.freeze([
   {
     name: '茶樓早晨',
-    file: 'assets/audio/bgm-teahouse.mp3?v=1.4.231',
+    file: 'assets/audio/bgm-teahouse.mp3?v=1.4.232',
     source: 'scripts/compose_music.py',
   },
   {
     name: '維港夜色',
-    file: 'assets/audio/bgm-harbour.mp3?v=1.4.231',
+    file: 'assets/audio/bgm-harbour.mp3?v=1.4.232',
     source: 'scripts/compose_music.py',
   },
   {
     name: '漁港晨曦',
-    file: 'assets/audio/bgm-village.mp3?v=1.4.231',
+    file: 'assets/audio/bgm-village.mp3?v=1.4.232',
     source: 'scripts/compose_music.py',
   },
 ]);
@@ -128,7 +128,7 @@ export function createMusic() {
   // (assets/audio/faster_mahjong_playing.m4a). Both follow the effects switch
   // and the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.231';
+  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.232';
   // Pre-create a small pool so a tile play never pays a fresh network fetch +
   // decode cost. Each element is loaded once at start-up; tile() just resets
   // currentTime and calls play(), so the sound begins instantly.
