@@ -23,15 +23,16 @@
 
 ## 背景音樂
 
-三首原創港式樂曲，旋律、和聲及編曲均為本專案所作，所有樂器（揚琴、秦琴、古箏、二胡、笛子、電鋼琴、低音及低鼓）都以 numpy 加法／FM 合成，不使用任何取樣或第三方錄音：
+四首風格各異的原創輕鬆樂曲，旋律、和聲及編曲均為本專案所作，所有樂器（古箏、洞簫、電鋼琴、鋼片琴、顫音琴、尼龍弦結他、低音、合成長音、刷鼓及環境聲）都以 numpy 加法／FM 合成，不使用任何取樣或第三方錄音：
 
 | 曲名 | 風格 | 檔案 |
 | --- | --- | --- |
-| 茶樓早晨 | 慢板廣東音樂小調，2/4，80 BPM；低音二胡配柔和揚琴、秦琴 | `assets/audio/bgm-teahouse.mp3` |
-| 維港夜色 | 粵語流行抒情曲，64 BPM；二胡旋律配溫暖電鋼琴、低音及輕柔低鼓 | `assets/audio/bgm-harbour.mp3` |
-| 漁港晨曦 | 漁村清晨，66 BPM；低音笛子配古箏琶音及海浪聲 | `assets/audio/bgm-village.mp3` |
+| 茶樓早晨 | 中國傳統古樂，60 BPM，D 宮五聲調式；古箏刮奏及按音滑音，配氣聲洞簫 | `assets/audio/bgm-teahouse.mp3` |
+| 維港夜色 | Lo-fi 爵士嘻哈，80 BPM 搖擺節奏，F 大調；電鋼琴九和弦、低音、刷鼓、黑膠底噪，鋼片琴旋律 | `assets/audio/bgm-harbour.mp3` |
+| 漁港晨曦 | 氛圍音樂，無節拍；緩慢合成長音、低音持續音、零星鋼片琴及海浪聲 | `assets/audio/bgm-village.mp3` |
+| 南丫島午後 | 巴薩諾瓦（Bossa Nova），108 BPM，G 大調；尼龍弦結他、低音提琴、顫音琴旋律、刷鼓 | `assets/audio/bgm-lamma.mp3` |
 
-- 生成方式：`python3 scripts/compose_music.py [teahouse|harbour|village]`（需要 numpy 及 `pip install lameenc`），輸出 112 kbps 立體聲 MP3。
+- 生成方式：`python3 scripts/compose_music.py [teahouse|harbour|village|lamma]`（需要 numpy 及 `pip install lameenc`），輸出 112 kbps 立體聲 MP3。
 - 由 `js/audio.js` 隨機播放；每首播完後切換到不同曲目。
 - 以往使用的五段 Freesound CC0 器樂已移除。
 

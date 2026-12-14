@@ -3,16 +3,17 @@
 
 Every note below was written for this project and every instrument is
 synthesised from scratch with numpy (additive / FM synthesis, no samples), so
-the music is entirely our own. Three Hong Kong flavoured pieces:
+the music is entirely our own. Four pieces in deliberately different styles:
 
-  teahouse  茶樓早晨  slow 廣東音樂 style: low 二胡 + soft 揚琴, 秦琴 bass, 80 bpm
-  harbour   維港夜色  Cantopop ballad: 二胡 over warm electric piano and bass, 64 bpm
-  village   漁港晨曦  fishing-village morning: low 笛子 over 古箏 arpeggios and waves, 66 bpm
+  teahouse  茶樓早晨    traditional Chinese: 古箏 glissandi and 按音 slides, breathy 洞簫, 60 bpm
+  harbour   維港夜色    lo-fi jazz-hop: swung Rhodes 9th chords, bass, brushes, vinyl, 80 bpm
+  village   漁港晨曦    ambient: slow evolving pads, low drone, sparse celesta, sea waves, no beat
+  lamma     南丫島午後  bossa nova: nylon guitar, upright bass, vibraphone melody, brushes, 108 bpm
 
-Everything is kept relaxing (1.4.232): no woodblock/cymbal/gong/rim/shaker, soft
-attacks, harmonics capped, a warm master low-pass and long reverb.
+Everything is kept relaxing (1.4.232/1.4.233): no woodblock/cymbal/gong/rim/shaker,
+soft attacks, harmonics capped, a warm master low-pass and long reverb.
 
-Usage:  python3 scripts/compose_music.py [teahouse|harbour|village ...]
+Usage:  python3 scripts/compose_music.py [teahouse|harbour|village|lamma ...]
 Writes assets/audio/bgm-<name>.mp3 (needs numpy and `pip install lameenc`).
 Melodies use 簡譜 (jianpu): 1-7 scale degrees, 0 rest, ' up an octave, , down
 an octave, /n duration in eighth notes (default 1); bars are split by |.
@@ -331,195 +332,398 @@ def write_mp3(name, stereo):
     print(f'{path}: {len(stereo) / SR:.1f}s, {len(data) // 1024} KB')
 
 
+# ============================================================ more voices
+def midi(m):
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+# 洞簫: darker and breathier than 笛子, almost no upper harmonics.
+XIAO = {'harm': [1, .3, .1, .045, .02, .01], 'noise': .035,
+        'noise_band': (400, 2200), 'lowpass': 2200}
+
+
+def _smooth(x):
+    x = np.clip(x, 0, 1)
+    return 0.5 - 0.5 * np.cos(np.pi * x)
+
+
+def pluck_slide(f, dur, bend=0.0, bend_at=0.35, bend_time=0.25, vib=0.0, bright=0.8, decay=1.1):
+    """古箏 note with a left-hand 按音 slide (`bend` semitones) and 揉弦 vibrato."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    semis = bend * _smooth((t - bend_at) / bend_time)
+    semis = semis + vib * np.clip((t - 0.3) / 0.4, 0, 1) * np.sin(2 * np.pi * 5.2 * t)
+    phase = 2 * np.pi * np.cumsum(f * 2 ** (semis / 12)) / SR
+    out = np.zeros(n)
+    k = 1
+    while f * k < 4000 and k <= 10:
+        amp = abs(np.sin(np.pi * k * 0.18)) / k ** (1.2 / bright)
+        out += amp * np.exp(-t * decay * (1 + 0.4 * (k - 1))) * np.sin(k * phase + rng.uniform(0, 6.28))
+        k += 1
+    a = int(0.012 * SR)
+    out[:a] *= np.linspace(0, 1, a) ** 2
+    tail = min(n, int(0.05 * SR))
+    out[-tail:] *= np.linspace(1, 0, tail)
+    return out / max(1e-9, np.abs(out).max())
+
+
+def zheng(f, dur=2.4):
+    return pluck(f, dur, 0.9, 1.0, 0.0003, pos=0.18, detune=0.001)
+
+
+def vibes(f, dur):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = np.sin(2 * np.pi * f * t) + 0.06 * np.sin(2 * np.pi * 4.0 * f * t) * np.exp(-t * 6)
+    s *= np.exp(-t * 1.1) * (1 - 0.22 * (0.5 + 0.5 * np.sin(2 * np.pi * 4.5 * t)))
+    a = int(0.008 * SR)
+    s[:a] *= np.linspace(0, 1, a)
+    tail = min(n, int(0.1 * SR))
+    s[-tail:] *= np.linspace(1, 0, tail)
+    return s
+
+
+def celesta(f, dur=2.5):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = (np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t) * np.exp(-t * 4)
+         + 0.05 * np.sin(6 * np.pi * f * t) * np.exp(-t * 8))
+    s *= np.exp(-t * 2.2)
+    a = int(0.006 * SR)
+    s[:a] *= np.linspace(0, 1, a)
+    tail = min(n, int(0.1 * SR))
+    s[-tail:] *= np.linspace(1, 0, tail)
+    return s
+
+
+def rhodes(f, dur):
+    t = np.arange(int(dur * SR)) / SR
+    return epiano(f, dur) * (1 - 0.15 * (0.5 + 0.5 * np.sin(2 * np.pi * 3.5 * t)))
+
+
+def pad(notes, dur, attack=3.0, release=3.5):
+    """Slow string/synth pad: three detuned sines per note, very soft edges."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for m in notes:
+        f = midi(m)
+        for d in (-0.004, 0.0, 0.004):
+            ph = rng.uniform(0, 6.28)
+            w = 2 * np.pi * f * (1 + d) * t + ph
+            out += np.sin(w) + 0.22 * np.sin(2 * w) + 0.07 * np.sin(3 * w)
+    env = np.minimum(_smooth(t / attack), _smooth((dur - t) / release))
+    out = lfilter(*butter(2, 1800 / (SR / 2)), out)
+    return out * env / (3 * len(notes))
+
+
+def soft_kick():
+    n = int(0.35 * SR)
+    t = np.arange(n) / SR
+    f = 50 + 40 * np.exp(-t * 30)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)
+    a = int(0.003 * SR)
+    s[:a] *= np.linspace(0, 1, a)
+    return s
+
+
+def brush_snare():
+    n = int(0.25 * SR)
+    t = np.arange(n) / SR
+    s = lfilter(*butter(2, 2500 / (SR / 2)), rng.normal(0, 1, n))
+    s = s / np.abs(s).max() * np.minimum(1, t / 0.004) * np.exp(-t * 14)
+    return s + 0.2 * np.sin(2 * np.pi * 190 * t) * np.exp(-t * 30)
+
+
+def brush_swish(dur=0.18):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = lfilter(*butter(2, [600 / (SR / 2), 3000 / (SR / 2)], 'band'), rng.normal(0, 1, n))
+    return s / np.abs(s).max() * np.sin(np.pi * t / dur) ** 2
+
+
+def vinyl(seconds):
+    n = int(seconds * SR)
+    hiss = lfilter(*butter(2, 2500 / (SR / 2)), rng.normal(0, 1, n))
+    hiss /= np.abs(hiss).max()
+    out = 0.15 * hiss
+    for p in rng.uniform(0, seconds, int(seconds * 1.5)):
+        i = int(p * SR)
+        m = min(n - i, int(0.004 * SR))
+        out[i:i + m] += rng.uniform(0.2, 0.6) * np.exp(-np.arange(m) / (0.0008 * SR))
+    return lfilter(*butter(1, 1500 / (SR / 2)), out)
+
+
+def waves(seconds, period=7.5):
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    low = lfilter(*butter(2, 500 / (SR / 2)), rng.normal(0, 1, n))
+    foam = lfilter(*butter(2, [600 / (SR / 2), 1800 / (SR / 2)], 'band'), rng.normal(0, 1, n))
+    swell = 0.5 + 0.5 * np.sin(2 * np.pi * t / period) ** 2
+    out = low / np.abs(low).max() * swell + 0.25 * foam / np.abs(foam).max() * swell ** 3
+    return out
+
+
+def hum(events, seconds):
+    """Soft wordless 'ooh' line: (start, midi, dur) events, no slides."""
+    n = int(seconds * SR)
+    out = np.zeros(n)
+    for st, m, d in events:
+        i = int(st * SR)
+        k = min(n - i, int((d + 0.25) * SR))
+        t = np.arange(k) / SR
+        f = midi(m) * (1 + 0.004 * np.clip((t - 0.2) / 0.3, 0, 1) * np.sin(2 * np.pi * 5 * t))
+        w = 2 * np.pi * np.cumsum(f) / SR
+        s = np.sin(w) + 0.3 * np.sin(2 * w) + 0.08 * np.sin(3 * w)
+        s *= np.minimum(_smooth(t / 0.15), _smooth((d + 0.25 - t) / 0.3))
+        out[i:i + k] += s
+    return out
+
+
 # ================================================================ 茶樓早晨
 def teahouse():
-    bpm = 80
-    eighth = 60 / bpm / 2
-    root = 293.66  # 1 = D4, low and mellow
-    A = "5 6 1' 6 | 5/2 3 5 | 6 1' 5 6 | 3/2 2 3 | 5 3 2 1 | 2/2 3 5 | 6 5 3 2 | 1/4"
-    A2 = "5 6 1' 2' | 3'/2 2' 1' | 6 1' 2' 3' | 5'/2 3' 2' | 1' 2' 6 5 | 3 5 6 1' | 2' 1' 6 5 | 5/4"
-    B = ("3'/0.5 5'/0.5 3' 2' 1' | 2' 1' 6 5 | 6/0.5 1'/0.5 6 5 3 | 5/2 0 5 | 6 1' 2' 3' | "
-         "2'/0.5 3'/0.5 2' 1' 6 | 5 6 5 3 | 2/3 3 | 5 3 5 6 | 1' 6 5 3 | 2 3 2 1 | 6, 1 2 3 | "
-         "5/0.5 6/0.5 5 3 2 | 3 5 6 1' | 2'/0.5 3'/0.5 2' 1' 6 | 5/4")
-    roots = {'A': [1, 1, 6, 5, 1, 5, 2, 1], 'A2': [1, 1, 6, 1, 6, 1, 2, 5],
-             'B': [1, 6, 6, 5, 6, 2, 5, 5, 1, 6, 2, 6, 5, 1, 2, 1]}
-    form = [('A', A), ('A2', A2), ('B', B), ('A', A)]
-    bar = 4 * eighth
-    intro_bars = 2
-    total_bars = intro_bars + 2 * sum(len(s.split('|')) for _, s in form) + 1
-    mix = Mix(total_bars * bar + 3)
+    """Traditional Chinese: 古箏 glissandi and 按音 slides with a breathy 洞簫, 60 bpm."""
+    e = 0.5
+    bar = 8 * e
+    root = 293.66  # 1 = D4
+    A = ("3/3 5 6/2 5 3 | 2/6 1 2 | 3/3 2 1/2 6, 1 | 2/8 | 5/3 6 1'/2 6 5 | 3/4 5 3 2/2 | "
+         "1/3 2 3 5 3 2 | 1/8")
+    A2 = ("6/3 1' 2'/2 1' 6 | 5/6 3 5 | 6/3 5 3/2 2 3 | 5/8 | 3'/3 2' 1'/2 6 5 | 6/4 1' 6 5/2 | "
+          "3/3 5 2 3 2 1 | 1/8")
+    B = ("5 6 1' 2' 3'/4 | 2' 1' 6 1' 2'/4 | 6 5 3 5 6/2 5 3 | 2/8 | 3 5 6 1' 2'/2 1' 6 | "
+         "5 6 5 3 2/4 | 1 2 3 5 6, 1 2/2 | 1/8")
+    roots = {'A': [1, 5, 6, 2, 1, 6, 1, 1], 'B': [1, 5, 6, 5, 6, 5, 1, 1], 'A2': [6, 1, 6, 5, 1, 6, 5, 1]}
+    mix = Mix(26 * bar + 9)
 
-    # Intro: a slow rolled 揚琴 chord instead of gong and 梆子.
-    for j, (deg, octv) in enumerate([(1, -1), (5, -1), (1, 0), (3, 0), (5, 0)]):
-        mix.add(pluck(freq(root, deg, octv), 2.5, 0.9, 0.8, 0.0004, detune=0.0012), 0.3 + 0.18 * j, 0.11, 0.2)
-    t0 = intro_bars * bar
-    lead_lines = []
-    for rep in range(2):
-        for si, (sec, text) in enumerate(form):
-            notes = parse(text, 4)
-            # 高胡 joins after the 揚琴 opens the second pass.
-            gaohu_on = not (rep == 1 and si == 0)
-            if gaohu_on:
-                lead_lines.append((t0, notes))
-            # 揚琴: melody with octave strikes and tremolo on long notes.
-            tt = t0
-            for deg, octv, d in notes:
-                if deg:
-                    f = freq(root, deg, octv)
-                    mix.add(pluck(f, 2.0, 1.0, 1.1, 0.0004, detune=0.0012), tt, 0.16, 0.25)
-                tt += d * eighth
-            # 秦琴 plucks: root on the beat, fifth on the off-beat.
-            for b_i, r in enumerate(roots[sec]):
-                bt = t0 + b_i * bar
-                lo_deg, lo_oct = (r, -1)
-                fifth = deg_shift(r, -1, 3)
-                mix.add(pluck(freq(root, lo_deg, lo_oct), 1.4, 0.9, 1.8, 0.0002, pos=0.2), bt, 0.15, -0.35)
-                mix.add(pluck(freq(root, *fifth), 1.2, 0.9, 2.0, 0.0002, pos=0.2), bt + 2 * eighth, 0.1, -0.35)
-                # 木魚 on the off-beats, 梆子 on the downbeat every other bar.
-            t0 += len(notes and text.split('|')) * bar
-    # End: soft tonic chord on 揚琴.
-    for deg, octv in [(1, -1), (5, -1), (1, 0), (3, 0), (5, 0), (1, 1)]:
-        mix.add(pluck(freq(root, deg, octv), 2.5, 1.3, 0.9, 0.0004, detune=0.0012), t0 + 0.02 * (deg + 6 * octv), 0.13, 0.2)
-    # 高胡 line (one continuous voice so slides connect phrases).
+    def gliss(t0, up=True, gain=0.07):
+        notes = [deg_shift(1, -1, j) for j in range(11)]
+        for j, (deg, octv) in enumerate(notes if up else notes[::-1]):
+            mix.add(zheng(freq(root, deg, octv), 2.0), t0 + 0.09 * j, gain, -0.3 + 0.06 * j)
+
+    def accomp(t0, r):
+        mix.add(zheng(freq(root, r, -2), 3.8), t0, 0.15, -0.25)
+        fifth = deg_shift(r, -1, 3)
+        for k, (pos, (deg, octv)) in enumerate([(2, (r, -1)), (3, fifth), (4, (r, 0)), (6, fifth)]):
+            mix.add(zheng(freq(root, deg, octv), 2.2), t0 + pos * e, 0.065, 0.3 if k % 2 else -0.1)
+
+    # Intro: upward 古箏 glissando, then a low ringing D.
+    gliss(0.3)
+    mix.add(zheng(freq(root, 1, -2), 4), 1.6, 0.16, -0.2)
+    mix.add(zheng(freq(root, 5, -1), 4), 1.8, 0.1, 0.1)
+    accomp(bar, 1)
+    t = 2 * bar
     voice = np.zeros(mix.n)
-    for st, notes in lead_lines:
-        v = legato(notes, root, eighth, ERHU, vib=0.005, glide=0.08)
-        i = int(st * SR)
-        v = v[: mix.n - i]
-        voice[i:i + len(v)] += v
-    mix.add(voice, 0, 0.13, -0.1)
-    write_mp3('teahouse', mix.render(wet=0.38, rt=1.0))
+    for sec, text in (('A', A), ('B', B), ('A2', A2)):
+        notes = parse(text, 8)
+        for b_i, r in enumerate(roots[sec]):
+            accomp(t + b_i * bar, r)
+        if sec == 'B':
+            # 古箏 takes the tune: long notes get 揉弦 vibrato, every other one slides in (按音).
+            tt, flip = t, False
+            for deg, octv, d in notes:
+                f = freq(root, deg, octv)
+                if d >= 4:
+                    flip = not flip
+                    sig = pluck_slide(f / 2 ** (2 / 12) if flip else f, 3.5, bend=2 if flip else 0,
+                                      bend_at=0.12, bend_time=0.22, vib=0.35)
+                    mix.add(sig, tt, 0.15, 0.15)
+                else:
+                    mix.add(zheng(f, 1.8), tt, 0.13, 0.15)
+                tt += d * e
+        else:
+            v = legato(notes, root, e, XIAO, vib=0.004, glide=0.1)
+            i = int(t * SR)
+            v = v[: mix.n - i]
+            voice[i:i + len(v)] += v
+        t += 8 * bar
+    mix.add(voice, 0, 0.17, 0.1)
+    # Outro: falling glissando into a low open fifth.
+    gliss(t, up=False, gain=0.06)
+    for j, (deg, octv) in enumerate([(1, -2), (5, -2), (1, -1), (5, -1), (1, 0)]):
+        mix.add(zheng(freq(root, deg, octv), 5), t + 1.4 + 0.25 * j, 0.12, -0.2 + 0.1 * j)
+    write_mp3('teahouse', mix.render(wet=0.42, rt=1.2))
 
 
 # ================================================================ 維港夜色
-CHORDS = {'C': [0, 4, 7], 'Am': [9, 12, 16], 'F': [5, 9, 12], 'G': [7, 11, 14], 'Em': [4, 7, 11],
-          'Dm': [2, 5, 9]}
-BASS = {'C': 0, 'Am': 9, 'F': 5, 'G': 7, 'Em': 4, 'Dm': 2}
+# Lo-fi jazz-hop loop in F: (bass midi, Rhodes voicing).
+LOFI = [(41, [57, 60, 64, 67]),   # Fmaj9
+        (45, [55, 60, 64, 67]),   # Am7
+        (38, [53, 57, 60, 64]),   # Dm9
+        (43, [55, 58, 62, 65]),   # Gm7
+        (46, [57, 60, 62, 65]),   # Bbmaj9
+        (45, [55, 60, 64, 67]),   # Am7
+        (43, [53, 57, 58, 62]),   # Gm9
+        (36, [55, 58, 62, 64])]   # C9(13)
+# (bar, eighth, midi, eighths)
+LOFI_MELODY = [(0, 0, 72, 3), (0, 3, 69, 1), (0, 4, 67, 4),
+               (1, 0, 64, 2), (1, 2, 67, 1), (1, 3, 69, 5),
+               (2, 1, 69, 1), (2, 2, 72, 2), (2, 4, 74, 2), (2, 6, 72, 2),
+               (3, 0, 70, 3), (3, 3, 69, 1), (3, 4, 67, 4),
+               (4, 0, 74, 3), (4, 3, 72, 1), (4, 4, 69, 2), (4, 6, 72, 2),
+               (5, 0, 76, 4), (5, 4, 74, 2), (5, 6, 72, 2),
+               (6, 0, 70, 2), (6, 2, 69, 2), (6, 4, 65, 2), (6, 6, 67, 2),
+               (7, 0, 67, 6)]
 
 
 def harbour():
-    bpm = 64
-    eighth = 60 / bpm / 2
-    root = 261.63  # 1 = C4
-    verse = ("3/3 5 6/2 5 3 | 2/4 1 2 3 5 | 6/3 5 3/2 2 1 | 2/6 0/2 | "
-             "3/3 5 6/2 1' 6 | 5/4 3 5 6 1' | 2'/3 1' 6/2 5 3 | 5/6 0/2")
-    chorus = ("6/2 1' 2' 3'/4 | 2'/2 1' 6 5/4 | 6/2 5 3 2/2 3 5 | 3/6 0/2 | "
-              "6/2 1' 2' 3'/2 5' 3' | 2'/4 1'/2 6 5 | 3/2 5 6 2/2 3 2 | 1/8")
-    v_ch = ['C', 'Am', 'F', 'G', 'C', 'Em', 'Dm', 'G']
-    c_ch = ['F', 'G', 'Am', 'Em', 'F', 'G', 'G', 'C']
-    bar = 8 * eighth
-    plan = [('intro', None, ['C', 'Am', 'F', 'G']), ('verse', verse, v_ch), ('chorus', chorus, c_ch),
-            ('inter', None, ['Am', 'F', 'G', 'C']), ('chorus', chorus, c_ch), ('outro', None, ['F', 'C'])]
-    total_bars = sum(len(c) for _, _, c in plan)
-    mix = Mix(total_bars * bar + 4)
-    t0 = 0.0
-    lead = []
-    for name, mel, chords in plan:
-        for i, ch in enumerate(chords):
-            bt = t0 + i * bar
-            tones = [root * 2 ** (s / 12) for s in CHORDS[ch]]
-            # Electric piano: broken-chord eighths.
-            pattern = [0, 1, 2, 1, 0 + 3, 2, 1, 2] if name != 'outro' else [0, 1, 2, 3, 2, 1, 0, 1]
-            for j, p in enumerate(pattern):
-                f = tones[p % 3] * (2 if p >= 3 else 1)
-                mix.add(epiano(f, 1.2), bt + j * eighth, 0.075 if j % 2 else 0.095, 0.3 if j % 2 else -0.15)
-            # Soft sustained pad (chord tones an octave down, slow swell).
-            pad_n = int(bar * SR)
-            tt = np.arange(pad_n) / SR
-            pad = sum(np.sin(2 * np.pi * f / 2 * tt + k) for k, f in enumerate(tones))
-            pad *= np.sin(np.pi * np.clip(tt / bar, 0, 1)) ** 0.8
-            mix.add(pad, bt, 0.03, 0.0)
-            # Bass.
-            bf = root / 4 * 2 ** (BASS[ch] / 12)
-            mix.add(bass_note(bf, 4 * eighth), bt, 0.32, 0)
-            mix.add(bass_note(bf * (1.5 if ch != 'Am' else 1.5), 2 * eighth), bt + 5 * eighth, 0.18, 0)
-            mix.add(bass_note(bf, 2 * eighth), bt + 6 * eighth, 0.2, 0)
-            # A soft heartbeat kick on each downbeat from the verse on.
-            if name not in ('intro', 'outro'):
-                mix.add(kick(), bt, 0.12)
-        if mel:
-            lead.append((t0, parse(mel, 8), 0))
-        if name == 'inter':
-            # 揚琴 echo of the chorus hook over the interlude.
-            hook = parse("6/2 1' 2' 3'/4 | 2'/2 1' 6 5/4 | 6/2 5 3 2/2 3 5 | 3/8", 8)
-            tt = t0
-            for deg, octv, d in hook:
-                if deg:
-                    mix.add(pluck(freq(root, deg, octv), 2.0, 1.0, 1.0, 0.0004, detune=0.0012), tt, 0.1, 0.3)
-                tt += d * eighth
-        t0 += len(chords) * bar
-    mix.add(epiano(root, 3.0), t0, 0.12)
-    mix.add(epiano(root * 1.5, 3.0), t0 + 0.03, 0.08)
-    voice = np.zeros(mix.n)
-    for st, notes, _ in lead:
-        v = legato(notes, root, eighth, ERHU, vib=0.006, glide=0.1)
-        i = int(st * SR)
-        v = v[: mix.n - i]
-        voice[i:i + len(v)] += v
-    mix.add(voice, 0, 0.19, -0.05)
-    write_mp3('harbour', mix.render(wet=0.4, rt=1.2))
+    """Lo-fi jazz-hop: swung Rhodes 9ths, upright-style bass, brushes, vinyl, 80 bpm."""
+    beat = 0.75
+    bar = 4 * beat
+
+    def sw(e8):
+        return (e8 // 2 + (0.64 if e8 % 2 else 0)) * beat
+
+    bars = 38  # intro 4, A 8, B 8, A 8, B 8, outro 2
+    mix = Mix(bars * bar + 6)
+    for i in range(bars):
+        t0 = i * bar
+        if i >= 36:
+            bass, voicing = LOFI[0]
+        else:
+            bass, voicing = LOFI[(i - 4) % 8 if i >= 4 else i]
+        last = i == bars - 1
+        for k, m in enumerate(voicing):
+            mix.add(rhodes(midi(m), 5.0 if last else 2.2), t0 + 0.015 * k, 0.075, -0.25 + 0.17 * k)
+        if i < 36:
+            for k, m in enumerate(voicing[1:]):
+                mix.add(rhodes(midi(m), 1.3), t0 + sw(3) + 0.012 * k, 0.04, 0.25 - 0.2 * k)
+        if 4 <= i < 36:
+            nxt = LOFI[(i - 3) % 8][0]
+            mix.add(bass_note(midi(bass), 1.3), t0, 0.24)
+            mix.add(bass_note(midi(bass + 7), 0.9), t0 + 2 * beat, 0.16)
+            mix.add(bass_note(midi(nxt + (1 if nxt < bass else -1)), 0.3), t0 + sw(7), 0.12)
+            mix.add(soft_kick(), t0, 0.3)
+            mix.add(soft_kick(), t0 + sw(5), 0.22)
+            for bt in (1, 3):
+                mix.add(brush_snare(), t0 + bt * beat, 0.08, 0.1)
+            for e8 in range(8):
+                mix.add(brush_swish(), t0 + sw(e8), 0.035 if e8 % 2 == 0 else 0.022, 0.3)
+            sec = (i - 4) // 8
+            if sec in (0, 2) and (i - 4) % 8 in (3, 7):  # small Rhodes fills in the A sections
+                for e8, m in zip((5, 6, 7), (72, 69, 67)):
+                    mix.add(rhodes(midi(m), 0.8), t0 + sw(e8), 0.05, 0.2)
+        if last:
+            mix.add(bass_note(midi(bass), 4.0), t0, 0.22)
+    # Melody (B sections): celesta doubled softly by Rhodes; the second time a vibraphone joins below.
+    for sec_start, extra in ((12, False), (28, True)):
+        for b, e8, m, d in LOFI_MELODY:
+            tt = (sec_start + b) * bar + sw(e8)
+            dur = d * beat / 2 + 0.8
+            mix.add(celesta(midi(m), dur + 1), tt, 0.085, 0.2)
+            mix.add(rhodes(midi(m), dur), tt, 0.045, 0.2)
+            if extra:
+                mix.add(vibes(midi(m - 12), dur + 0.5), tt, 0.06, -0.25)
+    mix.add(vinyl(mix.n / SR), 0, 0.05)
+    write_mp3('harbour', mix.render(wet=0.3, rt=0.8))
 
 
 # ================================================================ 漁港晨曦
+VILLAGE_CHORDS = {'Dmaj9': [50, 57, 61, 64, 66], 'Bm11': [47, 54, 57, 62, 64],
+                  'Gmaj7#11': [43, 50, 54, 59, 61], 'A6sus': [45, 52, 54, 59, 62],
+                  'Em9': [40, 47, 50, 55, 66]}
+VILLAGE_SEQ = ['Dmaj9', 'Bm11', 'Gmaj7#11', 'A6sus', 'Dmaj9', 'Em9', 'Gmaj7#11', 'A6sus',
+               'Bm11', 'Gmaj7#11', 'Em9', 'A6sus', 'Dmaj9']
+
+
 def village():
-    bpm = 66
-    eighth = 60 / bpm / 2
-    root = 293.66  # 1 = D4, a low 笛子 register
-    groot = root / 2  # 古箏 around D3
-    A = ("5/2 6 1' 2'/3 3' | 2' 1' 6/2 5/4 | 3/2 5 6 1'/2 6 5 | 6/8 | "
-         "5/2 6 1' 2'/2 3' 5' | 3'/2 2' 1' 2'/4 | 1'/2 6 5 3/2 2 3 | 1/8")
-    B = ("6/3 5 3/2 5 6 | 1'/4 2'/2 3' 2' | 1'/3 6 5/2 3 2 | 3/8 | "
-         "5/3 6 1'/2 2' 3' | 5'/4 3'/2 2' 1' | 2'/3 1' 6/2 1' 2' | 1'/8")
-    rA = [1, 5, 6, 6, 1, 5, 6, 1]
-    rB = [6, 1, 6, 1, 5, 1, 5, 1]
-    bar = 8 * eighth
-    plan = [('intro', None, [1, 6]), ('A', A, rA), ('B', B, rB), ('A', A, rA), ('outro', None, [1, 1])]
-    total_bars = sum(len(r) for _, _, r in plan)
-    mix = Mix(total_bars * bar + 4)
-    # Opening 古箏 glissando (刮奏) up the pentatonic ladder.
-    for j in range(15):
-        deg, octv = deg_shift(1, 0, j)
-        mix.add(pluck(freq(groot, deg, octv), 2.0, 1.1, 1.2, 0.0002, pos=0.18), 0.03 * j, 0.06 + 0.004 * j, -0.2 + 0.03 * j)
-    t0 = 0.0
-    lead = []
-    for name, mel, roots in plan:
-        for i, r in enumerate(roots):
-            bt = t0 + i * bar
-            # 古箏 arpeggio: root, 5th, octave, 9th, 10th, 9th, octave, 5th.
-            steps = [0, 3, 5, 6, 7, 6, 5, 3]
-            for j, s in enumerate(steps):
-                deg, octv = deg_shift(r, 0, s)
-                vel = 0.085 if j == 0 else 0.075
-                mix.add(pluck(freq(groot, deg, octv), 2.2, 1.0, 1.1, 0.0002, pos=0.18), bt + j * eighth, vel, -0.25 + 0.06 * j)
-            # Low 古箏 root with a press-bend feel (two plucks a 2nd apart).
-            mix.add(pluck(freq(groot, r, -1), 3.0, 0.9, 0.8, 0.0002, pos=0.2), bt + 0.04, 0.08, -0.1)
-        if mel:
-            lead.append((t0, parse(mel, 8)))
-        t0 += len(roots) * bar
-    # Final shimmer.
-    for j in range(10):
-        deg, octv = deg_shift(1, 1, -j)
-        mix.add(pluck(freq(groot, deg, octv), 2.0, 1.1, 1.0, 0.0002, pos=0.18), t0 + 0.05 * j, 0.06, 0.2 - 0.04 * j)
-    mix.add(pluck(freq(groot, 1, -1), 4.0, 0.9, 0.6, 0.0002, pos=0.2), t0 + 0.5, 0.15, 0)
-    voice = np.zeros(mix.n)
-    for st, notes in lead:
-        v = legato(notes, root, eighth, DIZI, vib=0.005, glide=0.07)
-        i = int(st * SR)
-        v = v[: mix.n - i]
-        voice[i:i + len(v)] += v
-    mix.add(voice, 0, 0.13, 0.1)
-    # Gentle harbour waves: slow swells of filtered noise.
+    """Ambient: slow evolving pads over a low drone, sparse celesta, sea waves; no drums."""
+    step = 8.0
+    total = 1 + step * len(VILLAGE_SEQ) + 8
+    mix = Mix(total)
+    pick = np.random.default_rng(7)
+    for k, name in enumerate(VILLAGE_SEQ):
+        notes = VILLAGE_CHORDS[name]
+        st = max(0.0, 1 + step * k - 1.5)
+        dur = step + 3 + (5 if k == len(VILLAGE_SEQ) - 1 else 0)
+        mix.add(pad(notes, dur), st, 0.13, -0.4)
+        mix.add(pad(notes, dur), st, 0.13, 0.4)
+        if k == 0:
+            continue
+        upper = [m + 12 for m in notes[2:]] + [m + 24 for m in notes[2:] if m + 24 <= 86]
+        for tt in np.sort(pick.uniform(0.5, 7.0, pick.integers(2, 5))):
+            m = int(pick.choice(upper))
+            mix.add(celesta(midi(m), 3.5), 1 + step * k + tt, pick.uniform(0.05, 0.08), pick.uniform(-0.4, 0.4))
+        if k in (2, 6, 10):  # a recurring little motif
+            for j, m in enumerate((78, 76, 74, 69)):
+                mix.add(celesta(midi(m), 3.5), 1 + step * k + 3 + 0.55 * j, 0.07, 0.1)
     n = mix.n
-    b, a = butter(2, 500 / (SR / 2))
-    waves = lfilter(b, a, rng.normal(0, 1, n))
-    tt = np.arange(n) / SR
-    swell = 0.5 + 0.5 * np.sin(2 * np.pi * tt / 7.5) ** 2
-    mix.add(waves * swell, 0, 0.05, -0.3)
-    mix.add(np.roll(waves, SR * 3) * swell[::-1], 0, 0.05, 0.3)
-    write_mp3('village', mix.render(wet=0.42, rt=1.3))
+    t = np.arange(n) / SR
+    breath = 0.75 + 0.25 * np.sin(2 * np.pi * t / 19)
+    drone = (np.sin(2 * np.pi * midi(38) * t) + 0.5 * np.sin(2 * np.pi * midi(45) * t)) * breath
+    drone *= np.minimum(1, t / 6)
+    mix.add(drone, 0, 0.05)
+    w = waves(total)
+    mix.add(w, 0, 0.055, -0.35)
+    mix.add(np.roll(w, SR * 3)[::-1], 0, 0.05, 0.35)
+    write_mp3('village', mix.render(wet=0.5, rt=1.6))
+
+
+# ================================================================ 南丫島午後
+# Bossa nova in G: (bass midi, nylon-guitar voicing).
+BOSSA = {'Gmaj9': (43, [54, 57, 59, 62]), 'Am7': (45, [55, 60, 64, 67]), 'D9': (38, [54, 57, 60, 64]),
+         'Bm7': (47, [54, 57, 62, 66]), 'E7b9': (40, [53, 56, 59, 62]), 'G13': (43, [53, 59, 62, 64]),
+         'Cmaj7': (48, [55, 59, 62, 64]), 'Cm6': (48, [55, 57, 60, 63]), 'E7': (40, [56, 59, 62, 64]),
+         'Am9': (45, [55, 59, 60, 64])}
+BOSSA_A = ['Gmaj9', 'Gmaj9', 'Am7', 'D9', 'Bm7', 'E7b9', 'Am7', 'D9',
+           'Gmaj9', 'G13', 'Cmaj7', 'Cm6', 'Bm7', 'E7', 'Am7', 'D9']
+BOSSA_B = ['Cmaj7', 'Cmaj7', 'Bm7', 'E7', 'Am9', 'D9', 'Gmaj9', 'D9']
+# (bar, eighth, midi, eighths)
+BOSSA_MEL_A = [(0, 0, 71, 3), (0, 3, 69, 1), (0, 4, 67, 4), (1, 2, 74, 2), (1, 4, 71, 4),
+               (2, 0, 72, 3), (2, 3, 71, 1), (2, 4, 69, 2), (2, 6, 67, 2), (3, 0, 66, 6),
+               (4, 0, 74, 3), (4, 3, 71, 1), (4, 4, 69, 4), (5, 0, 68, 4), (5, 4, 71, 2), (5, 6, 74, 2),
+               (6, 0, 72, 4), (6, 4, 69, 2), (6, 6, 67, 2), (7, 0, 69, 8),
+               (8, 0, 71, 3), (8, 3, 74, 1), (8, 4, 78, 4), (9, 0, 77, 4), (9, 4, 74, 2), (9, 6, 71, 2),
+               (10, 0, 76, 3), (10, 3, 74, 1), (10, 4, 72, 4), (11, 0, 75, 4), (11, 4, 72, 2), (11, 6, 69, 2),
+               (12, 0, 71, 2), (12, 2, 74, 2), (12, 4, 69, 4), (13, 0, 68, 3), (13, 3, 71, 1), (13, 4, 74, 4),
+               (14, 0, 72, 3), (14, 3, 71, 1), (14, 4, 69, 4), (15, 0, 66, 4), (15, 4, 69, 4)]
+BOSSA_MEL_B = [(0, 0, 76, 4), (0, 4, 79, 4), (1, 0, 78, 2), (1, 2, 76, 2), (1, 4, 74, 4),
+               (2, 0, 74, 3), (2, 3, 71, 1), (2, 4, 78, 4), (3, 0, 76, 2), (3, 2, 74, 2), (3, 4, 71, 4),
+               (4, 0, 72, 3), (4, 3, 71, 1), (4, 4, 72, 2), (4, 6, 76, 2), (5, 0, 74, 4), (5, 4, 72, 2),
+               (5, 6, 69, 2), (6, 0, 71, 8), (7, 0, 67, 4)]
+
+
+def lamma():
+    """Bossa nova: nylon guitar, upright bass, vibraphone melody, brushes, 108 bpm."""
+    beat = 60 / 108
+    e8 = beat / 2
+    bar = 4 * beat
+    seq = ['Gmaj9', 'Am7', 'Bm7', 'D9'] + BOSSA_A + BOSSA_B + BOSSA_A + ['Gmaj9', 'Gmaj9']
+    mix = Mix(len(seq) * bar + 3)
+    hits = [0, 3, 6, 10, 13]  # two-bar bossa comping pattern, in eighths
+    for i, name in enumerate(seq):
+        bass, voicing = BOSSA[name]
+        t0 = i * bar
+        last = i == len(seq) - 1
+        # Guitar: thumb on 1 and 3, fingers on the syncopated pattern.
+        mix.add(pluck(midi(bass), 1.0, 0.7, 2.5, 0.0002, pos=0.2), t0, 0.07, -0.15)
+        if not last:
+            mix.add(pluck(midi(bass + 7), 1.0, 0.7, 2.5, 0.0002, pos=0.2), t0 + 2 * beat, 0.055, -0.15)
+        my_hits = [h % 8 for h in hits if h // 8 == i % 2]
+        if last:
+            my_hits = [0]
+        for h in my_hits:
+            for k, m in enumerate(voicing):
+                mix.add(pluck(midi(m), 4.0 if last else 1.1, 0.75, 3.2, 0.0002, pos=0.2, maxlen=4.0 if last else 0.9),
+                        t0 + h * e8 + 0.011 * k, 0.05, -0.2 + 0.08 * k)
+        if 4 <= i < len(seq) - 2:
+            fifth = bass + 7 if bass + 7 <= 50 else bass - 5
+            mix.add(bass_note(midi(bass), 1.4 * beat), t0, 0.2)
+            mix.add(bass_note(midi(fifth), 1.4 * beat), t0 + 2 * beat, 0.16)
+            for k in range(8):
+                mix.add(brush_swish(0.16), t0 + k * e8, 0.03 if k in (2, 6) else 0.018, 0.25)
+    # Vibraphone melody; the second A adds a soft hummed line an octave below.
+    events = []
+    for start, mel in ((4, BOSSA_MEL_A), (20, BOSSA_MEL_B), (28, BOSSA_MEL_A)):
+        for b, e, m, d in mel:
+            tt = (start + b) * bar + e * e8
+            mix.add(vibes(midi(m), d * e8 + 1.2), tt, 0.11, 0.2)
+            if start == 28:
+                events.append((tt, m - 12, d * e8))
+    mix.add(hum(events, mix.n / SR), 0, 0.035, -0.25)
+    write_mp3('lamma', mix.render(wet=0.3, rt=0.9))
 
 
 if __name__ == '__main__':
-    targets = sys.argv[1:] or ['teahouse', 'harbour', 'village']
-    for name in targets:
-        {'teahouse': teahouse, 'harbour': harbour, 'village': village}[name]()
+    pieces = {'teahouse': teahouse, 'harbour': harbour, 'village': village, 'lamma': lamma}
+    for name in sys.argv[1:] or list(pieces):
+        pieces[name]()

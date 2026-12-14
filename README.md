@@ -1,6 +1,6 @@
 # 香港麻雀釣魚
 
-**立即遊玩：** https://timmylaikh.github.io/Mahjong-fishing/?v=1.4.232
+**立即遊玩：** https://timmylaikh.github.io/Mahjong-fishing/?v=1.4.233
 
 一個**純靜態**的香港麻雀釣魚小遊戲：在海底釣起麻將牌，湊成四組一將並胡牌。沒有框架、沒有打包步驟；所有規則判定都由 `js/rules.js` 這個純模組負責，因此 `node tests/rules.test.mjs` 可以直接在 Node 執行。
 
@@ -46,10 +46,10 @@ js/payout.js            純賠率引擎（V(f)、出銃／自摸結算、連莊�
 js/game.js              狀態機、共用魚海、動畫、輸入、HUD 與設定
 js/net.js               PeerJS 房間連線與訊息 relay
 js/vendor/peerjs.min.js CDN 無法連線時的 PeerJS 本機備份
-js/audio.js             背景音樂播放（五段 CC0 曲目隨機切換）
+js/audio.js             背景音樂播放（四首原創曲目隨機切換）
 assets/tiles/faces/*.png 43 張 RGBA 120×181 牌面（含 8 張 CC0 花牌，只烘焙平滑邊層）
 assets/bg/underwater.jpg 海底背景（由 tools/render-sea.html 自家繪畫）
-assets/audio/bgm-*.mp3   原創港式背景音樂
+assets/audio/bgm-*.mp3   原創背景音樂（四首）
 scripts/                素材下載與處理腳本
 tests/rules.test.mjs    64 項規則測試（含 T1–T13 與 1000 場模擬）
 tests/payout.test.mjs   12 項賠率與結算測試
@@ -118,7 +118,7 @@ AI 對手不是發牌 Helper，而是和其他座位一樣的玩家：
 - 十三么、九子連環、七對子必須保持暗手（沒有碰、上、槓，包括暗槓）；吃胡他人打出的牌時，門前清已被這些牌型吸收，不會另外列出，自訂牌型仍需合法牌型。
 - 原先將七對子稱為「花糊」是誤名，現已統一改為「七對子（嚦咕嚦咕）」；「花糊」專指七張花牌。
 - **海底撈月**改為：倒數**剩餘 5 秒內**自摸或胡對手打出牌並胡牌即計 1 番；自摸仍按胡牌來源另計，不因海底撈月被吸收。5 秒前胡牌則不算（由 `winContext().haidi` 判斷）。此屋規與花糊等一律納入計番。
-- 背景音樂為三首原創港式樂曲（茶樓早晨、維港夜色、漁港晨曦），由 `scripts/compose_music.py` 合成，可隨時關閉。
+- 背景音樂為四首風格各異的原創輕鬆樂曲（茶樓早晨、維港夜色、漁港晨曦、南丫島午後），由 `scripts/compose_music.py` 合成，可隨時關閉。
 
 ## 素材授權
 
