@@ -159,7 +159,12 @@
         doc.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show'));
         penguinBtn.click();
         check('企鵝按技能進入選牌模式', mf.game.freezeSelection === true);
-        check('選牌模式顯示提示', /點擊海底的一張牌/.test(doc.getElementById('status').textContent));
+        check('選牌模式顯示提示', /點擊一張牌\/道具來冰凍/.test(doc.getElementById('status').textContent));
+        doc.querySelector('#abilityButtons .ability-btn').click();
+        check('再按技能取消冰凍選牌', mf.game.freezeSelection === false);
+        check('取消後不扣冷卻', !(mf.game.abilityState[0].cooldowns.penguin > Date.now() / 1000));
+        doc.querySelector('#abilityButtons .ability-btn').click();
+        check('再按一次重新進入選牌模式', mf.game.freezeSelection === true);
         const applied = mf.requestAbility('penguin', 'fz1');
         check('冰凍請求成立', Boolean(applied));
         check('選牌模式已結束', mf.game.freezeSelection === false);

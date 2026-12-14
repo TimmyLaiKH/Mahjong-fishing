@@ -25,7 +25,7 @@ export const ABILITY_DEFS = Object.freeze({
   dragon: { id: 'dragon', kind: 'passive', desc: '每張出現的牌 1/20 機率成為王牌，青龍持有時 +1 番' },
   turtle: { id: 'turtle', kind: 'passive', desc: '開局資金 +20%，輸錢 -10~50%' },
   'panda-raft': { id: 'panda-raft', kind: 'passive', desc: '每 3 張索子 +1 番' },
-  penguin: { id: 'penguin', kind: 'active', cdSeconds: 20, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' },
+  penguin: { id: 'penguin', kind: 'active', cdSeconds: 20, desc: '冰凍一張牌/道具 8 秒，只有施術企鵝能鉤' },
   pig: { id: 'pig', kind: 'passive', desc: '每局結算後資金 +10% 利息' },
 });
 

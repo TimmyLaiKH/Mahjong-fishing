@@ -470,6 +470,8 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 .ability-btn.is-cooling .ability-portrait { filter: grayscale(0.85) brightness(0.45); }
 .ability-btn.is-cooling .ability-name { background: #4a5963; border-color: rgba(255, 255, 255, 0.3); }
 .ability-btn.is-frozen .ability-orb { --ring: #9fd8ff; }
+/* 1.4.236: penguin is choosing a tile/item to freeze; tap again to cancel. */
+#abilityButtons .ability-btn.is-selecting .ability-orb { --ring: #9fd8ff; box-shadow: 0 0 0 3px rgba(159, 216, 255, 0.85), 0 0 14px rgba(159, 216, 255, 0.9); }
 .ability-btn.is-frozen .ability-count { color: #d6f1ff; }
 @media (prefers-reduced-motion: reduce) {
   #abilityButtons .ability-btn:not(.is-cooling) .ability-orb { animation: none; }
@@ -900,7 +902,13 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 .menu-actions #menuHelp:hover:not(:disabled),
 .menu-actions #menuSettings:hover:not(:disabled),
 .menu-actions #menuHelp:focus-visible:not(:disabled),
-.menu-actions #menuSettings:focus-visible:not(:disabled) { color: #fff; }
+.menu-actions #menuSettings:focus-visible:not(:disabled) {
+  /* 1.4.236: the ID rules above force a white background, so the hover must
+     set the jade background too — otherwise the white text vanished. */
+  color: #fff;
+  background: var(--jade-btn);
+  border-color: var(--jade-btn-edge);
+}
 
 /* 開始遊戲: solid jade with a gold ring (asserted rgb(31, 122, 77)). */
 #roomStart,

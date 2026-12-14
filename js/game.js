@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.235';
-import { createMusic } from './audio.js?v=1.4.235';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.235';
-import { createNet, randomPlayerId } from './net.js?v=1.4.235';
+} from './tiles.js?v=1.4.236';
+import { createMusic } from './audio.js?v=1.4.236';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.236';
+import { createNet, randomPlayerId } from './net.js?v=1.4.236';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.235';
+} from './rules.js?v=1.4.236';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.235';
+} from './abilities.js?v=1.4.236';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.235';
+} from './items.js?v=1.4.236';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -110,7 +110,7 @@ const CHARACTERS = [
   { id: 'giraffe-boat', name: '長頸鹿', kind: 'boat' , ability: { kind: 'active', id: 'giraffe', cdSeconds: 20, desc: '偷看指定對手手牌' } },
   { id: 'monkey-boat', name: '猴子', kind: 'boat' , ability: { kind: 'active', id: 'monkey', cdSeconds: 120, desc: '偷一個隨機對手 1/20 資金' } },
   { id: 'panda-raft', name: '熊貓', kind: 'boat' , ability: { kind: 'passive', id: 'panda-raft', desc: '每 3 張索子 +1 番' } },
-  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 20, desc: '冰凍一張牌 8 秒，只有施術企鵝能鉤' } },
+  { id: 'penguin-iceberg', name: '企鵝', kind: 'boat' , ability: { kind: 'active', id: 'penguin', cdSeconds: 20, desc: '冰凍一張牌/道具 8 秒，只有施術企鵝能鉤' } },
   { id: 'phoenix', name: '朱雀', kind: 'fly' , ability: { kind: 'passive', id: 'phoenix', desc: '破產時以$1 復活，之後下一次胡牌收益 ×2' } },
   { id: 'pig-boat', name: '小豬', kind: 'boat' , ability: { kind: 'passive', id: 'pig', desc: '每局結算後資金 +10% 利息' } },
   { id: 'sparrow', name: '麻雀', kind: 'fly' , ability: { kind: 'passive', id: 'sparrow', desc: '開局多一張百搭牌' } },
@@ -8137,7 +8137,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.235`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.236`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8285,8 +8285,16 @@ function renderAbilityButtons() {
   btn.setAttribute('aria-disabled', cooling || frozen ? 'true' : 'false');
   paintAbilityButton(btn, myId, { cooling, frozen, remain });
   btn.title = def.desc ?? '';
+  btn.classList.toggle('is-selecting', myId === 'penguin' && game.freezeSelection);
   btn.addEventListener('click', () => {
     if (paused()) return;
+    // 1.4.236: pressing the penguin skill again while choosing a target
+    // cancels the freeze and returns to normal fishing (no cooldown spent).
+    if (myId === 'penguin' && game.freezeSelection) {
+      cancelFreezeSelection({ restoreStatus: true });
+      showToast('已取消冰凍');
+      return;
+    }
     if (isFrozen(game.seat)) {
       showToast('你被冰凍，暫時不能使用技能');
       return;
@@ -8345,16 +8353,22 @@ function openPenguinFreezeMode() {
     showToast('海底暫時沒有牌可以冰凍');
     return;
   }
+  game.freezePrevStatus = ui.status?.textContent ?? '';
   game.freezeSelection = true;
   canvas.style.cursor = 'crosshair';
-  setStatus('點擊海底的一張牌，冰凍 8 秒（只有施術企鵝能鉤）');
-  showToast('點擊海底的一張牌來冰凍');
+  ui.abilityButtons?.querySelector('.ability-btn')?.classList.add('is-selecting');
+  setStatus('點擊一張牌/道具來冰凍（再按技能可取消）');
+  showToast('點擊一張牌/道具來冰凍');
 }
 
-function cancelFreezeSelection() {
+function cancelFreezeSelection({ restoreStatus = false } = {}) {
   if (!game.freezeSelection) return;
   game.freezeSelection = false;
   canvas.style.cursor = '';
+  ui.abilityButtons?.querySelector('.ability-btn')?.classList.remove('is-selecting');
+  if (restoreStatus) {
+    setStatus(game.state === S.AWAIT_CAST ? '拋竿釣起你需要的牌吧！(點擊屏幕)' : (game.freezePrevStatus || ''));
+  }
 }
 
 /** 把畫面座標換算成海底座標，回傳附近最近的一張牌。 */
@@ -9471,7 +9485,7 @@ function wireInput() {
         cancelFreezeSelection();
         requestAbility('penguin', fishId);
       } else {
-        showToast('請點擊海底的牌');
+        showToast('請點擊海底的牌或道具，或再按技能取消');
       }
       return;
     }
@@ -9659,7 +9673,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.235';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.236';
   });
 }
 
@@ -9671,8 +9685,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.235'),
-    load('assets/icons/fishing-rod.png?v=1.4.235'),
+    load('assets/icons/cat-on-boat.png?v=1.4.236'),
+    load('assets/icons/fishing-rod.png?v=1.4.236'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9719,13 +9733,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.235';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.236';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.235';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.236';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
