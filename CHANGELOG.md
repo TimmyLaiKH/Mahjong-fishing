@@ -1,3 +1,9 @@
+## 1.4.235
+
+- 王牌角落的龍紋徽章重做：由 `scripts/make_king_badge.py` 從青龍角色圖截取整個龍面（眼、紅鼻、張開的嘴、角根）置中放入金邊圓章，龍面不再被裁走；重新烘焙 42 張王牌牌面（`TILE_ASSET_VERSION` 19）。
+- 移除未被遊戲使用的素材（仍保留在 git 歷史）：`faster_mahjong_playing.m4a`、`mahjong_playing.m4a`、`mahjong-tile-strike.mp3`、`mahjong-tile-thud.wav`、`icons/king-dragon.png`、`icons/maneki-neko-gemini.png`。`assets/tiles/raw/` 的牌面原圖及徽章是烘焙腳本的輸入，保留。
+- 驗證：Node 及瀏覽器測試全部通過。
+
 ## 1.4.234
 
 - 打牌音效換成全新原創合成聲 `tile-slap.wav`，按用戶提供的麻雀 ASMR 片段（3:15–3:17）調校：先有清脆的牌邊接觸聲及布面沙沙聲，接著是約 330 Hz 的木質共鳴，62 毫秒後再有一下較輕的「平放」聲，約 150 毫秒內收聲。

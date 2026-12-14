@@ -1,6 +1,12 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-14 · 版本 **1.4.234** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-14 · 版本 **1.4.235** · 主分支 `main`（已推送上線）
+
+## 1.4.235
+
+- Date: 2026-12-14 · Version: 1.4.235
+- 用戶要求刪除所有未使用素材（git 歷史已有），並指出 king-badge.png 的龍面沒有置中、部分被裁走。逐一比對 `assets/` 與 index.html／css／js 的引用（角色、門風選單背景、牌面為動態路徑，均有使用），刪除 6 個無引用檔案；`assets/tiles/raw/**` 是 `bake_tiles.py` 的輸入所以保留。新增 `scripts/make_king_badge.py`（`HEAD_BOX` 610–918 × 118–428 裁切 dragon.png 的龍面），重跑 `bake_tiles.py`：只有 `faces/king/*` 改變，普通牌面不變；`TILE_ASSET_VERSION` 18 → 19。測試：移除 thud.wav 斷言，新增「1.4.235 未使用素材已移除、王牌徽章重做」。
+- Verification: 見 CHANGELOG 1.4.235。
 
 ## 1.4.234
 

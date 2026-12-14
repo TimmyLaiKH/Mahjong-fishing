@@ -205,7 +205,7 @@ test('自訂牌型排在牌型表最底', () => {
 test('牌圖版本已升級且沒有雙重立體疊圖', () => {
   const tiles = readFileSync('js/tiles.js', 'utf8');
   const css = readFileSync('css/style.css', 'utf8');
-  assert.match(tiles, /TILE_ASSET_VERSION = 18;/);
+  assert.match(tiles, /TILE_ASSET_VERSION = 19;/);
   assert.doesNotMatch(tiles, /createLinearGradient\(-width \/ 2, -height \/ 2/);
   assert.doesNotMatch(css, /\.tile-img:not\(\.tile-fallback\)::before/);
   assert.equal(statSync('scripts/restyle_tiles.py').isFile(), true);
@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.234/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.234/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.234/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.234/);
-  assert.match(readme, /\?v=1\.4\.234/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.235/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.235/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.235/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.235/);
+  assert.match(readme, /\?v=1\.4\.235/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.234/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.234/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.235/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.235/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1177,18 +1177,28 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.234/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.235/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
-  assert.match(credits, /mahjong-tile-thud\.wav/);
     assert.ok(game.indexOf('已複製 ✓') >= 0, 'copy link button cue');
   assert.ok(html.indexOf('以下由房主設定') >= 0, 'guest info text updated');
-  const wav = readFileSync('assets/audio/mahjong-tile-thud.wav');
+  const wav = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(wav.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.equal(wav.subarray(8, 12).toString('ascii'), 'WAVE');
+});
+
+test('1.4.235 未使用素材已移除、王牌徽章重做', () => {
+  const tracked = execFileSync('git', ['ls-files', 'assets'], { encoding: 'utf8' }).split('\n');
+  for (const gone of ['assets/audio/faster_mahjong_playing.m4a', 'assets/audio/mahjong_playing.m4a',
+    'assets/audio/mahjong-tile-strike.mp3', 'assets/audio/mahjong-tile-thud.wav',
+    'assets/icons/king-dragon.png', 'assets/icons/maneki-neko-gemini.png']) {
+    assert.ok(!tracked.includes(gone), `${gone} should be removed`);
+  }
+  assert.ok(tracked.includes('assets/tiles/raw/king-badge.png'));
+  assert.ok(readFileSync('scripts/make_king_badge.py', 'utf8').includes('HEAD_BOX'));
 });
 
 test('1.4.203 海底道具與選擇器接線', () => {
