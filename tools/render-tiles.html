@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  1.4.224: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  1.4.225: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
   paths in this file — no third-party tile art and no font. Every character
   (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
   drawing defined as stroke data in STROKES: loose like 行書, but with every
@@ -297,10 +297,10 @@ function upright(st) {
   }
   return st;
 }
-function glyphPath(ch) {
+function glyphPath(ch, bold = 1) {
   const strokes = STROKES[ch];
   if (!strokes) throw new Error(`no strokes for ${ch}`);
-  const w = 14 * Math.pow(WEIGHT[ch] || 1, 0.9);
+  const w = 14 * Math.pow(WEIGHT[ch] || 1, 0.9) * bold;
   const p = [];
   let x0 = 1e9;
   let y0 = 1e9;
@@ -321,8 +321,8 @@ function glyphPath(ch) {
   return res;
 }
 /** Draw `ch` fitted into a bw×bh box centred on (cx, cy), standing upright. */
-function glyph(c, ch, cx, cy, bw, bh, col, { rot = 0, tint = TINT[col], off = 1.3 } = {}) {
-  const g = glyphPath(ch);
+function glyph(c, ch, cx, cy, bw, bh, col, { rot = 0, tint = TINT[col], off = 1.3, bold = 1 } = {}) {
+  const g = glyphPath(ch, bold);
   const k = Math.min(bw / g.w, bh / g.h);
   c.save();
   c.translate(cx, cy);
@@ -361,7 +361,10 @@ function face(c) {
 const NUMS = ['一', '二', '三', '四', '伍', '六', '七', '八', '九'];
 function man(c, n) {
   const flat = n <= 3;
-  glyph(c, NUMS[n - 1], 60, 44, flat ? 80 : 70, flat ? 30 + n * 12 : 62, INK);
+  // 四–九 are fitted smaller than the flat 一二三, so their strokes are thickened
+  // to match the visual weight of 一至三 (user: 5–9萬 looked much lighter).
+  const BOLD = [1, 1, 1, 1.18, 1.42, 1.34, 1.34, 1.34, 1.34];
+  glyph(c, NUMS[n - 1], 60, 44, flat ? 80 : 74, flat ? 30 + n * 12 : 64, INK, { bold: BOLD[n - 1] });
   glyph(c, '萬', 60, 113, 80, 74, RED);
 }
 
@@ -472,6 +475,88 @@ function stick(c, x, y, len, tone = 'green', angle = 0, w = 14) {
   for (const ny of [-half + 1.5, half - 1.5]) inked(c, blob(bend * Math.sign(ny), ny, w * 0.55, 2.2, 0.08), col, { lw: 1.5, off: 0.6 });
   c.restore();
 }
+/** 一索: the classic mahjong peacock (孔雀) — perched on a bamboo stem, head and
+ * crest up-left, long train of eye-feathers sweeping down to the right. */
+function peacock(c) {
+  // Train: a wide fan of eye-feathers sweeping down-right over the perch.
+  const ox = 64;
+  const oy = 96;
+  const ends = [[46, 150], [64, 155], [82, 152], [97, 142], [106, 127], [108, 110]];
+  // Bamboo perch behind the train.
+  brush(c, [[8, 118], [60, 117], [114, 119]], 7, '#25965a', [0.7, 0.7]);
+  brush(c, [[10, 116.6], [112, 116.6]], 1.6, 'rgba(255,255,255,0.7)', [0.6, 0.6]);
+  for (const nx of [30, 88]) inked(c, blob(nx, 117.5, 2, 4.6, 0.05), '#25965a', { lw: 1.2, off: 0 });
+  for (const [ex, ey] of ends) {
+    const mx = ox + (ex - ox) * 0.5 + (ey - oy) * 0.12;
+    const my = oy + (ey - oy) * 0.5 - (ex - ox) * 0.12;
+    inked(c, ribbon([[ox, oy], [mx, my], [ex, ey]], 17, [0.3, 0.8]), '#2f9a5c', { lw: 1.4, off: 1 });
+    brush(c, [[ox, oy], [mx, my], [ex, ey]], 1.3, '#1b5e3a', [0.5, 0.5]);
+    const a = Math.atan2(ey - my, ex - mx);
+    inked(c, blob(ex, ey, 6.4, 7.6, 0.04, a - Math.PI / 2), '#e9b93a', { lw: 1.3, off: 0.6 });
+    inked(c, blob(ex, ey, 4.4, 5.4, 0.04, a - Math.PI / 2), '#1f8f7a', { lw: 0, off: 0 });
+    dot(c, ex, ey, 2.8, '#2456b0');
+    dot(c, ex - 0.8, ey - 0.8, 1, '#bfe0ff');
+  }
+  // Body: teardrop, royal blue.
+  const body = new Path2D();
+  body.moveTo(46, 62);
+  body.bezierCurveTo(30, 78, 38, 104, 60, 106);
+  body.bezierCurveTo(78, 106, 80, 90, 70, 80);
+  body.bezierCurveTo(62, 72, 56, 64, 54, 56);
+  body.closePath();
+  inked(c, body, '#2456b0', { lw: 2, off: 1.6 });
+  // Wing with scale pattern.
+  inked(c, blob(62, 90, 11, 15, 0.05, -0.5), '#1f8048', { lw: 1.6, off: 1 });
+  for (const [x, y] of [[58, 84], [64, 86], [60, 92], [66, 93], [63, 99]]) {
+    c.strokeStyle = '#bfe6c8';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.arc(x, y, 2.6, 0.2, Math.PI - 0.2);
+    c.stroke();
+  }
+  // Neck and head.
+  const neck = new Path2D();
+  neck.moveTo(44, 66);
+  neck.bezierCurveTo(40, 56, 36, 46, 38, 38);
+  neck.bezierCurveTo(44, 34, 50, 38, 50, 44);
+  neck.bezierCurveTo(50, 52, 54, 58, 56, 62);
+  neck.closePath();
+  inked(c, neck, '#2456b0', { lw: 1.8, off: 1.2 });
+  inked(c, blob(42, 37, 8, 7, 0.04), '#2456b0', { lw: 1.8, off: 1.2 });
+  // Crest: three feathers on stalks.
+  for (const [dx, dy] of [[-6, -14], [-1, -16], [4, -14]]) {
+    c.strokeStyle = LINE;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(43, 31);
+    c.lineTo(43 + dx, 31 + dy + 3);
+    c.stroke();
+    dot(c, 43 + dx, 31 + dy + 2, 2.4, '#1f8f7a');
+  }
+  // White face patch, eye, beak.
+  inked(c, blob(39, 37, 3.6, 2.4, 0.05, -0.3), '#ffffff', { lw: 0, off: 0 });
+  dot(c, 39.5, 36.5, 1.9, LINE);
+  dot(c, 39, 36, 0.6, '#fff');
+  const beak = new Path2D();
+  beak.moveTo(35, 36);
+  beak.lineTo(27, 40);
+  beak.lineTo(35, 41);
+  beak.closePath();
+  inked(c, beak, '#e9b93a', { lw: 1.2, off: 0.4 });
+  // Legs gripping the perch.
+  c.strokeStyle = '#9a6a3a';
+  c.lineWidth = 2.2;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(48, 103);
+  c.lineTo(46, 116);
+  c.moveTo(56, 105);
+  c.lineTo(57, 116);
+  c.stroke();
+  // Red seal with 一.
+  inked(c, blob(101, 21, 10, 10, 0.08), RED, { lw: 1.4, off: 1 });
+  glyph(c, '一', 101, 21, 14, 6, '#fff8ea', { tint: null });
+}
 function kingfisher(c) {
   // 一索: a chubby cartoon Mai Po kingfisher (翠鳥) on a reed, fish in beak.
   // Reeds.
@@ -559,7 +644,7 @@ function sou(c, n) {
     7: [[60, 30, 40, 'red'], ...[30, 60, 90].flatMap((x) => [[x, 84, 40], [x, 132, 40]])],
     9: [28, 60, 92].flatMap((x) => [31, 80, 129].map((y) => [x, y, 42, x === 60 ? 'red' : 'green'])),
   };
-  if (n === 1) { kingfisher(c); return; }
+  if (n === 1) { peacock(c); return; }
   if (n === 8) {
     for (const [y, s] of [[46, 1], [114, -1]]) {
       stick(c, 20, y, L, 'green', 0, 11);
@@ -708,6 +793,22 @@ const FLOWERS = {
       c.beginPath();
       c.moveTo(12, y);
       for (let x = 12; x <= 108; x += 12) c.quadraticCurveTo(x + 3, y - 3.4, x + 6, y), c.quadraticCurveTo(x + 9, y + 3.4, x + 12, y);
+      c.stroke();
+    }
+    // Summer rain: slanted streaks and a few ripples on the pond.
+    c.strokeStyle = 'rgba(36, 86, 176, 0.6)';
+    c.lineWidth = 1.5;
+    c.lineCap = 'round';
+    for (const [x, y] of [[16, 46], [34, 40], [52, 50], [80, 42], [100, 50], [22, 74], [44, 70], [90, 72], [108, 80], [12, 104], [102, 104], [30, 122], [84, 124], [112, 128]]) {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x - 3, y + 10);
+      c.stroke();
+    }
+    c.lineWidth = 1.1;
+    for (const [x, y, r] of [[18, 146, 5], [86, 150, 6], [108, 144, 4]]) {
+      c.beginPath();
+      c.ellipse(x, y, r, r * 0.35, 0, 0, TAU);
       c.stroke();
     }
     // Lily pad with notch.
