@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  1.4.227: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  1.4.228: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
   paths in this file — no third-party tile art and no font. Every character
   (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
   drawing defined as stroke data in STROKES: loose like 行書, but with every
@@ -638,6 +638,46 @@ function kingfisher(c) {
   inked(c, blob(101, 21, 10, 10, 0.08), RED, { lw: 1.4, off: 1 });
   glyph(c, '一', 101, 21, 14, 6, '#fff8ea', { tint: null });
 }
+/** Several bamboo polylines merged into one outlined shape: all dark outlines
+ * first, then all green fills, so joints fuse instead of overlapping. */
+function bambooUnit(c, lines, w, nodes, joints) {
+  const col = STICK.green;
+  const trace = (pts) => {
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    pts.slice(1).forEach((q) => c.lineTo(q[0], q[1]));
+  };
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.strokeStyle = LINE;
+  c.lineWidth = w + 3.4;
+  lines.forEach((pts) => { trace(pts); c.stroke(); });
+  c.strokeStyle = col;
+  c.lineWidth = w;
+  lines.forEach((pts) => { trace(pts); c.stroke(); });
+  // Highlights along each segment.
+  c.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+  c.lineWidth = Math.max(1.2, w * 0.13);
+  for (const pts of lines) {
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[i + 1];
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      const ux = (x1 - x0) / d;
+      const uy = (y1 - y0) / d;
+      const ox = -uy * w * 0.22;
+      const oy = ux * w * 0.22;
+      c.beginPath();
+      c.moveTo(x0 + ux * 6 + ox, y0 + uy * 6 + oy);
+      c.lineTo(x1 - ux * 6 + ox, y1 - uy * 6 + oy);
+      c.stroke();
+    }
+  }
+  // Node rings across the segments, and knuckles at the shared joints.
+  for (const [x, y, ang] of nodes) inked(c, blob(x, y, w * 0.62, 2.6, 0.06, ang), col, { lw: 1.6, off: 0 });
+  for (const [x, y] of joints) inked(c, blob(x, y, w * 0.5, w * 0.5, 0.05), col, { lw: 1.4, off: 0 });
+  for (const pts of lines.slice(0, 2)) for (const [x, y] of [pts[0], pts[pts.length - 1]]) inked(c, blob(x, y, w * 0.55, 2.2, 0.06), col, { lw: 1.5, off: 0 });
+}
 function sou(c, n) {
   const L = 52;
   const S = {
@@ -651,13 +691,23 @@ function sou(c, n) {
   };
   if (n === 1) { peacock(c); return; }
   if (n === 8) {
+    // Classic 八索 drawn as ONE linked bamboo unit per row: the outer posts and
+    // the inner peak/dip share a single outline and joints (user: must read as
+    // one W, not four separate sticks).
     for (const [y, s] of [[46, 1], [114, -1]]) {
-      // Classic 八索 (as on real tiles): two upright outer sticks joined by a
-      // steep inner pair that touches them — /\\ peak on top, \\/ dip below.
-      stick(c, 24, y, L, 'green', 0, 11);
-      stick(c, 96, y, L, 'green', 0, 11);
-      stick(c, 44, y, 42, 'green', 0.7 * s, 11);
-      stick(c, 76, y, 42, 'green', -0.7 * s, 11);
+      const t = y - 26;
+      const b = y + 26;
+      const foot = y + 16 * s;
+      const apex = y - 20 * s;
+      bambooUnit(c, [
+        [[24, t], [24, b]],
+        [[96, t], [96, b]],
+        [[24, foot], [60, apex], [96, foot]],
+      ], 11, [
+        [24, y - 8 * s, 0], [96, y - 8 * s, 0],
+        [42, (foot + apex) / 2, Math.atan2(apex - foot, 36) + Math.PI / 2],
+        [78, (foot + apex) / 2, Math.atan2(foot - apex, 36) + Math.PI / 2],
+      ], [[24, foot], [60, apex], [96, foot]]);
     }
     return;
   }
