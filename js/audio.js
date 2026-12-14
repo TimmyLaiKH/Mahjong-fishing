@@ -1,35 +1,27 @@
 /*
- * Background music player for five CC0 Chinese-instrument tracks from
- * Freesound. A different track is chosen after each one finishes. Playback is
- * attempted as soon as the page loads; browsers that block audible autoplay
- * simply wait until the first user gesture, then start normally.
+ * Background music player for three original Hong Kong flavoured pieces,
+ * composed and synthesised for this project by scripts/compose_music.py
+ * (numpy additive/FM synthesis, no samples). A different track is chosen
+ * after each one finishes. Playback is attempted as soon as the page loads;
+ * browsers that block audible autoplay simply wait until the first user
+ * gesture, then start normally.
  */
 
 export const TRACKS = Object.freeze([
   {
-    name: 'A ride through chinese valley',
-    file: 'assets/audio/a-ride-through-chinese-valley.mp3',
-    source: 'https://freesound.org/s/573972/',
+    name: '茶樓早晨',
+    file: 'assets/audio/bgm-teahouse.mp3?v=1.4.231',
+    source: 'scripts/compose_music.py',
   },
   {
-    name: 'blossom valley in paradise',
-    file: 'assets/audio/blossom-valley-in-paradise.mp3',
-    source: 'https://freesound.org/s/521367/',
+    name: '維港夜色',
+    file: 'assets/audio/bgm-harbour.mp3?v=1.4.231',
+    source: 'scripts/compose_music.py',
   },
   {
-    name: 'Ghuzheng Fantasie',
-    file: 'assets/audio/ghuzheng-fantasie.mp3',
-    source: 'https://freesound.org/s/541306/',
-  },
-  {
-    name: 'guzheng solo',
-    file: 'assets/audio/guzheng-solo.mp3',
-    source: 'https://freesound.org/s/472707/',
-  },
-  {
-    name: 'Erhu Melodic Loop',
-    file: 'assets/audio/erhu-melodic-loop.mp3',
-    source: 'https://freesound.org/s/565196/',
+    name: '漁港晨曦',
+    file: 'assets/audio/bgm-village.mp3?v=1.4.231',
+    source: 'scripts/compose_music.py',
   },
 ]);
 
@@ -136,7 +128,7 @@ export function createMusic() {
   // (assets/audio/faster_mahjong_playing.m4a). Both follow the effects switch
   // and the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.230';
+  const TILE_SOUND = 'assets/audio/faster_mahjong_playing.m4a?v=1.4.231';
   // Pre-create a small pool so a tile play never pays a fresh network fetch +
   // decode cost. Each element is loaded once at start-up; tile() just resets
   // currentTime and calls play(), so the sound begins instantly.

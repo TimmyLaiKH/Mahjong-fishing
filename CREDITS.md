@@ -23,18 +23,17 @@
 
 ## 背景音樂
 
-五段 CC0 中國風器樂（保障商業使用、無需署名；仍列出來源以茲感謝）：
+三首原創港式樂曲，旋律、和聲及編曲均為本專案所作，所有樂器（揚琴、秦琴、古箏、高胡、二胡、笛子、木魚、梆子、鑼、電鋼琴、低音及鼓）都以 numpy 加法／FM 合成，不使用任何取樣或第三方錄音：
 
-| 曲名 | 作者 | 來源 | 授權 |
-| --- | --- | --- | --- |
-| A ride through chinese valley（二胡、古箏、揚琴） | neolein | [Freesound #573972](https://freesound.org/s/573972/) | CC0 1.0 |
-| blossom valley in paradise（揚琴、古箏） | neolein | [Freesound #521367](https://freesound.org/s/521367/) | CC0 1.0 |
-| Ghuzheng Fantasie（古箏、氛圍音響） | neolein | [Freesound #541306](https://freesound.org/s/541306/) | CC0 1.0 |
-| guzheng solo（古箏獨奏） | neolein | [Freesound #472707](https://freesound.org/s/472707/) | CC0 1.0 |
-| Erhu Melodic Loop（二胡，80 BPM） | Ehved | [Freesound #565196](https://freesound.org/s/565196/) | CC0 1.0 |
+| 曲名 | 風格 | 檔案 |
+| --- | --- | --- |
+| 茶樓早晨 | 廣東音樂小調，2/4，112 BPM；揚琴領奏，高胡、秦琴、木魚、梆子 | `assets/audio/bgm-teahouse.mp3` |
+| 維港夜色 | 粵語流行抒情曲，76 BPM；二胡旋律配電鋼琴、低音及輕鼓 | `assets/audio/bgm-harbour.mp3` |
+| 漁港晨曦 | 漁村清晨，84 BPM；笛子旋律配古箏琶音及海浪聲 | `assets/audio/bgm-village.mp3` |
 
-- 授權條款：[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)。
-- 處理方式：下載 Freesound 的 HQ MP3 預覽檔，原檔放置在 `assets/audio/`，由 `js/audio.js` 隨機播放；每首播完後切換到不同曲目。
+- 生成方式：`python3 scripts/compose_music.py [teahouse|harbour|village]`（需要 numpy 及 `pip install lameenc`），輸出 112 kbps 立體聲 MP3。
+- 由 `js/audio.js` 隨機播放；每首播完後切換到不同曲目。
+- 以往使用的五段 Freesound CC0 器樂已移除。
 
 ## 打牌音效
 
@@ -59,7 +58,7 @@
 完整字串：
 
 ```
-Background & sea: original artwork. Tiles: original artwork with hand-drawn glyphs. Music: neolein / f-r-a-g-i-l-e / Ehved, CC0, via Freesound. SFX: original low-frequency tile thud, CC0.
+Background & sea: original artwork. Tiles: original artwork with hand-drawn glyphs. Music: original compositions, synthesised in code. SFX: original low-frequency tile thud, CC0.
 ```
 - 主選單招財貓與 favicon：`assets/icons/maneki-neko-gemini.png`，由 Gemini 於 2026-11-26 生成，提示關鍵字為卡通招財貓持釣竿與發牌、繁體「招福」，透明背景；棋牌 PNG 未改動。
 - 示範用貓咪釣魚船與魚竿：`assets/icons/cat-on-boat.png`、`assets/icons/fishing-rod.png`，由 Gemini 於 2026-11-26 生成，透明背景；角色與竿分層，魚線與鉤子仍由程式繪製。
