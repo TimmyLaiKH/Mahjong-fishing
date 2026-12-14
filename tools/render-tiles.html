@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  1.4.223: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  1.4.224: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
   paths in this file — no third-party tile art and no font. Every character
   (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
   drawing defined as stroke data in STROKES: loose like 行書, but with every
@@ -300,7 +300,7 @@ function upright(st) {
 function glyphPath(ch) {
   const strokes = STROKES[ch];
   if (!strokes) throw new Error(`no strokes for ${ch}`);
-  const w = 16.5 * Math.sqrt(WEIGHT[ch] || 1);
+  const w = 14 * Math.pow(WEIGHT[ch] || 1, 0.9);
   const p = [];
   let x0 = 1e9;
   let y0 = 1e9;
@@ -451,12 +451,12 @@ const STICK = {
 function stick(c, x, y, len, tone = 'green', angle = 0, w = 14) {
   c.save();
   c.translate(x, y);
-  c.rotate(angle + J(0.05));
+  c.rotate(angle);
   const half = len / 2;
-  const bend = J(1.6);
+  const bend = 0;
   const col = STICK[tone];
   for (const [y0, y1] of [[-half, -1], [1, half]]) {
-    const pts = [[bend * (y0 / half), y0], [bend * 0.5 + J(0.5), (y0 + y1) / 2], [bend * (y1 / half), y1]];
+    const pts = [[bend * (y0 / half), y0], [0, (y0 + y1) / 2], [bend * (y1 / half), y1]];
     inked(c, ribbon(pts, w, [0.82, 0.82]), col, { lw: 1.7, off: 1.4 });
     // Highlight down each segment.
     c.strokeStyle = 'rgba(255, 255, 255, 0.7)';
@@ -564,8 +564,9 @@ function sou(c, n) {
     for (const [y, s] of [[46, 1], [114, -1]]) {
       stick(c, 20, y, L, 'green', 0, 11);
       stick(c, 100, y, L, 'green', 0, 11);
-      stick(c, 47, y, L + 2, 'green', 0.34 * s, 11);
-      stick(c, 73, y, L + 2, 'green', -0.34 * s, 11);
+      stick(c, 47, y, L, 'green', 0, 11);
+      stick(c, 73, y, L, 'green', 0, 11);
+      void s;
     }
     return;
   }
