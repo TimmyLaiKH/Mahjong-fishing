@@ -9,7 +9,7 @@
 ## 牌面圖片
 
 - 1.4.220 起（1.4.221 改為手繪塗鴉風格），全部 43 張牌（34 張數字／字牌、8 張花牌、1 張牌背）、42 張王牌變體及百搭牌均為本專案**原創繪畫**，不再使用任何外部牌面素材；隨本專案授權發佈。
-- 繪製工具：`tools/render-tiles.html` 以 canvas 路徑繪畫每張牌面，風格為手繪墨線塗鴉（輕微手繪線條、顏色略為錯位套印）：萬子藏青手寫數字配紅「萬」、筒子藍綠紅漩渦銅錢、索子分節竹枝、一索為米埔胖翠鳥啣小魚、一筒為錦鯉銅錢、白板手繪藍框、花牌：春桃花燕子、夏荷花、秋楓葉、冬雪松、梅、蘭、菊、竹；牌背為翡翠綠青海波紋）。原圖以 240×320 存放於 `assets/tiles/raw/original/`。
+- 繪製工具：`tools/render-tiles.html` 以 canvas 路徑繪畫每張牌面，風格為手繪墨線塗鴉（輕微手繪線條、顏色略為錯位套印）：萬子藏青手寫數字配紅「萬」、筒子藍綠紅漩渦銅錢、索子分節竹枝、一索為米埔胖翠鳥啣小魚、一筒為大銅錢、白板手繪藍框、花牌：春桃花燕子、夏荷花、秋楓葉、冬雪松、梅、蘭、菊、竹；牌背為翡翠綠青海波紋）。原圖以 240×320 存放於 `assets/tiles/raw/original/`。
 - 處理方式：`python3 scripts/bake_tiles.py`（或 `scripts/process_assets.py`）把原圖縮放為 120×160，再由 `scripts/restyle_tiles.py` 烘焙綠／灰兩層平滑邊與圓角，輸出 120×181 RGBA 的 `assets/tiles/faces/*.png`；王牌變體加上本專案龍紋徽章 `assets/tiles/raw/king-badge.png`；百搭牌以空白牌面加上本專案麻雀角色 `assets/characters/sparrow.png`。
 - 1.4.222 起牌面所有漢字及數字（萬子數字、萬、東南西北、中、發、花牌字、1–4）都是本專案在 `tools/render-tiles.html` 的 `STROKES` 以毛筆筆劃親手繪畫的半草書字形，**不使用任何字型**。
 - 已移除舊有的 FluffyStuff／Lilia Chen May Wither CC0 牌面原始檔及 `scripts/fetch_assets.sh`。
