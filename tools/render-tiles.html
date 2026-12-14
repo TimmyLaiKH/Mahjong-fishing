@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  1.4.225: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  1.4.226: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
   paths in this file — no third-party tile art and no font. Every character
   (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
   drawing defined as stroke data in STROKES: loose like 行書, but with every
@@ -553,9 +553,6 @@ function peacock(c) {
   c.moveTo(56, 105);
   c.lineTo(57, 116);
   c.stroke();
-  // Red seal with 一.
-  inked(c, blob(101, 21, 10, 10, 0.08), RED, { lw: 1.4, off: 1 });
-  glyph(c, '一', 101, 21, 14, 6, '#fff8ea', { tint: null });
 }
 function kingfisher(c) {
   // 一索: a chubby cartoon Mai Po kingfisher (翠鳥) on a reed, fish in beak.
@@ -649,9 +646,10 @@ function sou(c, n) {
     for (const [y, s] of [[46, 1], [114, -1]]) {
       stick(c, 20, y, L, 'green', 0, 11);
       stick(c, 100, y, L, 'green', 0, 11);
-      stick(c, 47, y, L, 'green', 0, 11);
-      stick(c, 73, y, L, 'green', 0, 11);
-      void s;
+      // Classic 八索: W on top, M below — the inner pair leans in to meet at the
+      // bottom (top row) or the top (bottom row).
+      stick(c, 49, y, L, 'green', -0.4 * s, 11);
+      stick(c, 71, y, L, 'green', 0.4 * s, 11);
     }
     return;
   }
