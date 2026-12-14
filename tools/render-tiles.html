@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  1.4.226: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  1.4.227: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
   paths in this file — no third-party tile art and no font. Every character
   (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
   drawing defined as stroke data in STROKES: loose like 行書, but with every
@@ -478,81 +478,89 @@ function stick(c, x, y, len, tone = 'green', angle = 0, w = 14) {
 /** 一索: the classic mahjong peacock (孔雀) — perched on a bamboo stem, head and
  * crest up-left, long train of eye-feathers sweeping down to the right. */
 function peacock(c) {
-  // Train: a wide fan of eye-feathers sweeping down-right over the perch.
-  const ox = 64;
-  const oy = 96;
-  const ends = [[46, 150], [64, 155], [82, 152], [97, 142], [106, 127], [108, 110]];
-  // Bamboo perch behind the train.
-  brush(c, [[8, 118], [60, 117], [114, 119]], 7, '#25965a', [0.7, 0.7]);
-  brush(c, [[10, 116.6], [112, 116.6]], 1.6, 'rgba(255,255,255,0.7)', [0.6, 0.6]);
-  for (const nx of [30, 88]) inked(c, blob(nx, 117.5, 2, 4.6, 0.05), '#25965a', { lw: 1.2, off: 0 });
-  for (const [ex, ey] of ends) {
-    const mx = ox + (ex - ox) * 0.5 + (ey - oy) * 0.12;
-    const my = oy + (ey - oy) * 0.5 - (ex - ox) * 0.12;
-    inked(c, ribbon([[ox, oy], [mx, my], [ex, ey]], 17, [0.3, 0.8]), '#2f9a5c', { lw: 1.4, off: 1 });
-    brush(c, [[ox, oy], [mx, my], [ex, ey]], 1.3, '#1b5e3a', [0.5, 0.5]);
-    const a = Math.atan2(ey - my, ex - mx);
-    inked(c, blob(ex, ey, 6.4, 7.6, 0.04, a - Math.PI / 2), '#e9b93a', { lw: 1.3, off: 0.6 });
-    inked(c, blob(ex, ey, 4.4, 5.4, 0.04, a - Math.PI / 2), '#1f8f7a', { lw: 0, off: 0 });
-    dot(c, ex, ey, 2.8, '#2456b0');
-    dot(c, ex - 0.8, ey - 0.8, 1, '#bfe0ff');
+  // 一索: the classic peacock (孔雀開屏) — tail fanned wide open behind the bird.
+  const cx = 60;
+  const cy = 98;
+  // Fan of eye-feathers, back layer first.
+  const N = 13;
+  for (let i = 0; i < N; i += 1) {
+    const a = Math.PI + 0.22 - (i / (N - 1)) * (Math.PI + 0.44);
+    const r = 50;
+    const tip = [cx + Math.cos(a) * r, cy - Math.sin(a) * r * 1.05];
+    inked(c, ribbon([[cx, cy], [cx + Math.cos(a) * r * 0.5, cy - Math.sin(a) * r * 0.52], tip], 15, [0.2, 0.85]), i % 2 ? '#2f9a5c' : '#278a52', { lw: 1.3, off: 0.8 });
+    brush(c, [[cx, cy], tip], 1.1, '#1b5e3a', [0.5, 0.5]);
   }
-  // Body: teardrop, royal blue.
-  const body = new Path2D();
-  body.moveTo(46, 62);
-  body.bezierCurveTo(30, 78, 38, 104, 60, 106);
-  body.bezierCurveTo(78, 106, 80, 90, 70, 80);
-  body.bezierCurveTo(62, 72, 56, 64, 54, 56);
-  body.closePath();
-  inked(c, body, '#2456b0', { lw: 2, off: 1.6 });
-  // Wing with scale pattern.
-  inked(c, blob(62, 90, 11, 15, 0.05, -0.5), '#1f8048', { lw: 1.6, off: 1 });
-  for (const [x, y] of [[58, 84], [64, 86], [60, 92], [66, 93], [63, 99]]) {
-    c.strokeStyle = '#bfe6c8';
-    c.lineWidth = 1.1;
-    c.beginPath();
-    c.arc(x, y, 2.6, 0.2, Math.PI - 0.2);
-    c.stroke();
+  // Outer ring of eyes.
+  for (let i = 0; i < N; i += 1) {
+    const a = Math.PI + 0.22 - (i / (N - 1)) * (Math.PI + 0.44);
+    const ex = cx + Math.cos(a) * 44;
+    const ey = cy - Math.sin(a) * 46;
+    inked(c, blob(ex, ey, 5.6, 6.6, 0.04, -a + Math.PI / 2), '#e9b93a', { lw: 1.2, off: 0.4 });
+    inked(c, blob(ex, ey, 3.9, 4.7, 0.04, -a + Math.PI / 2), '#1f8f7a', { lw: 0, off: 0 });
+    dot(c, ex, ey, 2.5, '#2456b0');
+    dot(c, ex - 0.7, ey - 0.7, 0.9, '#bfe0ff');
   }
-  // Neck and head.
-  const neck = new Path2D();
-  neck.moveTo(44, 66);
-  neck.bezierCurveTo(40, 56, 36, 46, 38, 38);
-  neck.bezierCurveTo(44, 34, 50, 38, 50, 44);
-  neck.bezierCurveTo(50, 52, 54, 58, 56, 62);
-  neck.closePath();
-  inked(c, neck, '#2456b0', { lw: 1.8, off: 1.2 });
-  inked(c, blob(42, 37, 8, 7, 0.04), '#2456b0', { lw: 1.8, off: 1.2 });
-  // Crest: three feathers on stalks.
-  for (const [dx, dy] of [[-6, -14], [-1, -16], [4, -14]]) {
-    c.strokeStyle = LINE;
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.moveTo(43, 31);
-    c.lineTo(43 + dx, 31 + dy + 3);
-    c.stroke();
-    dot(c, 43 + dx, 31 + dy + 2, 2.4, '#1f8f7a');
+  // Inner ring of smaller eyes.
+  for (let i = 0; i < N - 1; i += 1) {
+    const a = Math.PI + 0.22 - ((i + 0.5) / (N - 1)) * (Math.PI + 0.44);
+    const ex = cx + Math.cos(a) * 28;
+    const ey = cy - Math.sin(a) * 29;
+    inked(c, blob(ex, ey, 3.8, 4.4, 0.04, -a + Math.PI / 2), '#e9b93a', { lw: 1, off: 0.3 });
+    dot(c, ex, ey, 1.9, '#2456b0');
   }
-  // White face patch, eye, beak.
-  inked(c, blob(39, 37, 3.6, 2.4, 0.05, -0.3), '#ffffff', { lw: 0, off: 0 });
-  dot(c, 39.5, 36.5, 1.9, LINE);
-  dot(c, 39, 36, 0.6, '#fff');
-  const beak = new Path2D();
-  beak.moveTo(35, 36);
-  beak.lineTo(27, 40);
-  beak.lineTo(35, 41);
-  beak.closePath();
-  inked(c, beak, '#e9b93a', { lw: 1.2, off: 0.4 });
-  // Legs gripping the perch.
+  // Bamboo perch.
+  brush(c, [[14, 142], [60, 141], [106, 142]], 7, '#25965a', [0.7, 0.7]);
+  brush(c, [[16, 140.6], [104, 140.6]], 1.6, 'rgba(255,255,255,0.7)', [0.6, 0.6]);
+  // Legs.
   c.strokeStyle = '#9a6a3a';
   c.lineWidth = 2.2;
   c.lineCap = 'round';
   c.beginPath();
-  c.moveTo(48, 103);
-  c.lineTo(46, 116);
-  c.moveTo(56, 105);
-  c.lineTo(57, 116);
+  c.moveTo(55, 124);
+  c.lineTo(54, 139);
+  c.moveTo(65, 124);
+  c.lineTo(66, 139);
   c.stroke();
+  // Body in front of the fan.
+  inked(c, blob(60, 108, 15, 19, 0.03), '#2456b0', { lw: 2, off: 1.4 });
+  // Folded wings with scale marks.
+  for (const sx of [-1, 1]) {
+    inked(c, blob(60 + sx * 9, 112, 7, 13, 0.05, sx * 0.25), '#1f8048', { lw: 1.5, off: 0.8 });
+    c.strokeStyle = '#bfe6c8';
+    c.lineWidth = 1;
+    for (const y of [106, 112, 118]) {
+      c.beginPath();
+      c.arc(60 + sx * 9, y, 2.4, 0.2, Math.PI - 0.2);
+      c.stroke();
+    }
+  }
+  // Neck and head (facing left).
+  const neck = new Path2D();
+  neck.moveTo(53, 96);
+  neck.bezierCurveTo(52, 86, 50, 78, 52, 70);
+  neck.bezierCurveTo(57, 66, 62, 70, 62, 76);
+  neck.bezierCurveTo(62, 84, 66, 90, 67, 96);
+  neck.closePath();
+  inked(c, neck, '#2456b0', { lw: 1.8, off: 1 });
+  inked(c, blob(56, 68, 7.5, 6.5, 0.04), '#2456b0', { lw: 1.8, off: 1 });
+  for (const [dx, dy] of [[-5, -13], [0, -15], [5, -13]]) {
+    c.strokeStyle = LINE;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(57, 62);
+    c.lineTo(57 + dx, 62 + dy + 3);
+    c.stroke();
+    dot(c, 57 + dx, 62 + dy + 2, 2.3, '#1f8f7a');
+  }
+  inked(c, blob(53, 68, 3.4, 2.3, 0.05, -0.3), '#ffffff', { lw: 0, off: 0 });
+  dot(c, 53.5, 67.5, 1.8, LINE);
+  dot(c, 53, 67, 0.6, '#fff');
+  const beak = new Path2D();
+  beak.moveTo(49.5, 67);
+  beak.lineTo(42, 71);
+  beak.lineTo(49.5, 72);
+  beak.closePath();
+  inked(c, beak, '#e9b93a', { lw: 1.2, off: 0.4 });
 }
 function kingfisher(c) {
   // 一索: a chubby cartoon Mai Po kingfisher (翠鳥) on a reed, fish in beak.
@@ -644,12 +652,12 @@ function sou(c, n) {
   if (n === 1) { peacock(c); return; }
   if (n === 8) {
     for (const [y, s] of [[46, 1], [114, -1]]) {
-      stick(c, 20, y, L, 'green', 0, 11);
-      stick(c, 100, y, L, 'green', 0, 11);
-      // Classic 八索: W on top, M below — the inner pair leans in to meet at the
-      // bottom (top row) or the top (bottom row).
-      stick(c, 49, y, L, 'green', -0.4 * s, 11);
-      stick(c, 71, y, L, 'green', 0.4 * s, 11);
+      // Classic 八索 (as on real tiles): two upright outer sticks joined by a
+      // steep inner pair that touches them — /\\ peak on top, \\/ dip below.
+      stick(c, 24, y, L, 'green', 0, 11);
+      stick(c, 96, y, L, 'green', 0, 11);
+      stick(c, 44, y, 42, 'green', 0.7 * s, 11);
+      stick(c, 76, y, 42, 'green', -0.7 * s, 11);
     }
     return;
   }
