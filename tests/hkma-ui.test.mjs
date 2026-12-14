@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.229/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.229/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.229/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.229/);
-  assert.match(readme, /\?v=1\.4\.229/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.230/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.230/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.230/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.230/);
+  assert.match(readme, /\?v=1\.4\.230/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.229/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.229/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.230/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.230/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.229/);
+  assert.match(audio, /faster_mahjong_playing\.m4a\?v=1\.4\.230/);
   assert.match(game, /function replaceGuestWithBot\(player\)/);
   assert.match(game, /function handleGuestLeave\(player\)/);
   assert.match(game, /player\.seat === game\.match\.dealerSeat/);
@@ -1275,6 +1275,24 @@ test('1.4.207 招財貓連勝不疊加與道具效果分頁', () => {
   assert.match(abilities, /catStreakExtra = streakActive \? extra : 0/);
   assert.match(game, /let extraPaymentLines = 0/);
   assert.match(game, /對手再多付/);
+});
+
+test('1.4.230 莊家永遠是東，完局畫面莊字跟隨顯示的門風', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const zero = game.slice(game.indexOf('function seatZeroWind('), game.indexOf('/** Apply a host-chosen setup'));
+  assert.doesNotMatch(zero, /windIndexFor/);
+  // seatZeroWind body evaluated for every dealer seat: dealer's wind must be 東.
+  const WINDS = ['E', 'S', 'W', 'N'];
+  const body = zero.slice(zero.indexOf('{') + 1, zero.lastIndexOf('}'));
+  const fn = new Function('match', 'WINDS', body);
+  for (let d = 0; d < 4; d += 1) {
+    const z = fn({ dealerSeat: d, handNumber: 5 }, WINDS);
+    assert.equal(WINDS[(WINDS.indexOf(z) + d) % 4], 'E');
+  }
+  assert.match(game, /const dealer = seat === game\.match\?\.dealerSeat;/);
+  const standings = game.slice(game.indexOf('function renderStandings('), game.indexOf('function renderStandings(') + 2500);
+  assert.match(standings, /seatWindOf\(seat\) === 'E'/);
+  assert.match(standings, /seat === dealerMarkSeat/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

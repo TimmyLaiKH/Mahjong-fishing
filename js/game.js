@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.229';
-import { createMusic } from './audio.js?v=1.4.229';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.229';
-import { createNet, randomPlayerId } from './net.js?v=1.4.229';
+} from './tiles.js?v=1.4.230';
+import { createMusic } from './audio.js?v=1.4.230';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.230';
+import { createNet, randomPlayerId } from './net.js?v=1.4.230';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.229';
+} from './rules.js?v=1.4.230';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.229';
+} from './abilities.js?v=1.4.230';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.229';
+} from './items.js?v=1.4.230';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -604,9 +604,11 @@ function roundInfoText(log = null) {
   return `${TILE_INFO[wind]?.name ?? wind}風第 ${hand} 局・門風 ${TILE_INFO[seatWind]?.name ?? seatWind}`;
 }
 
-/** Seat 0's wind such that the dealer carries the current round wind. */
+/** Seat 0's 門風 such that the dealer (莊) is always 東, in every round.
+ *  1.4.230: previously the dealer carried the round wind, so in the South round the
+ *  dealer was labelled 南; HK rules always seat the dealer as 東. */
 function seatZeroWind(match = game.match) {
-  return WINDS[(windIndexFor(match) - (match?.dealerSeat ?? 0) + WINDS.length) % WINDS.length];
+  return WINDS[(WINDS.length - (match?.dealerSeat ?? 0)) % WINDS.length];
 }
 
 /** Apply a host-chosen setup, keeping the dealer steady while in the lobby. */
@@ -1192,7 +1194,7 @@ function customPatternsEnabled() {
 
 function seatWinContext(seat, { opening = false, ...extra } = {}) {
   const seatWind = seatWindOf(seat);
-  const dealer = seatWind === game.roundWind;
+  const dealer = seat === game.match?.dealerSeat;
   const context = {
     selfDraw: true,
     kongReplacementChain: 0,
@@ -8114,11 +8116,16 @@ function renderStandings(container, log = null) {
     .map((value, seat) => ({ value, seat }))
     .filter(({ seat }) => isActiveSeat(seat))
     .sort((a, b) => b.value - a.value);
+  const dealerMarkSeat = [0, 1, 2, 3].find((seat) => isActiveSeat(seat) && seatWindOf(seat) === 'E')
+    ?? match.dealerSeat;
   rows.forEach(({ value, seat }, index) => {
     const row = document.createElement('div');
     row.className = 'score-row';
     if (seat === game.seat) row.classList.add('you');
-    if (seat === match.dealerSeat) row.classList.add('dealer');
+    // 1.4.230: mark 莊 on the seat that is 東 in the winds being shown. After a
+    // hand ends match.dealerSeat already points at the NEXT dealer while the
+    // displayed 門風 still belong to the finished hand, which put 莊 on 南.
+    if (seat === dealerMarkSeat) row.classList.add('dealer');
     const rank = document.createElement('span');
     rank.textContent = String(index + 1);
     const name = document.createElement('span');
@@ -8130,7 +8137,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.229`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.230`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9652,7 +9659,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.229';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.230';
   });
 }
 
@@ -9664,8 +9671,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.229'),
-    load('assets/icons/fishing-rod.png?v=1.4.229'),
+    load('assets/icons/cat-on-boat.png?v=1.4.230'),
+    load('assets/icons/fishing-rod.png?v=1.4.230'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9712,13 +9719,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.229';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.230';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.229';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.230';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
