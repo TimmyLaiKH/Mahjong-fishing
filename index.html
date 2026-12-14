@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=1.4.233" />
-<link rel="stylesheet" href="css/theme.css?v=1.4.233" />
+<link rel="stylesheet" href="css/style.css?v=1.4.234" />
+<link rel="stylesheet" href="css/theme.css?v=1.4.234" />
 <script>
   // 1.4.219: the menu / room / loading backdrop is a random 門風 scene
   // (assets/bg/menu-{e,s,w,n}.jpg, rendered by tools/render-menu-bg.html).
@@ -18,7 +18,7 @@
     var s = ['e', 's', 'w', 'n'][Math.floor(Math.random() * 4)];
     var root = document.documentElement;
     root.setAttribute('data-menu-scene', s);
-    var url = new URL('assets/bg/menu-' + s + '.jpg?v=1.4.233', location.href).href;
+    var url = new URL('assets/bg/menu-' + s + '.jpg?v=1.4.234', location.href).href;
     root.style.setProperty('--menu-bg', 'url("' + url + '")');
   })();
 </script>
@@ -405,13 +405,13 @@
     <p>Music: original compositions (Mahjong-fishing), synthesised in code.</p>
     <p>SFX: Detective_Lemons, CC0, via Freesound.</p>
     <p>背景音樂：本專案原創的四首不同風格樂曲（茶樓早晨、維港夜色、漁港晨曦、南丫島午後），由程式合成，不使用任何取樣。</p>
-    <p>打牌音效：<a href="https://freesound.org/s/785585/" target="_blank" rel="noopener noreferrer">tiles fall on corkboard（Detective_Lemons）</a>，CC0；截取單次麻將牌撞擊聲。</p>
+    <p>打牌音效：本專案原創，由程式合成（兩段式拍牌聲），不使用任何錄音取樣。</p>
     <p>花牌與番數規則：<a href="https://www.hkmahjong.org/rules" target="_blank" rel="noopener noreferrer">香港麻雀協會《香港麻雀總例》</a>、<a href="https://zh.wikipedia.org/wiki/%E9%A6%99%E6%B8%AF%E9%BA%BB%E9%9B%80%E8%83%A1%E7%89%8C%E5%88%97%E8%A1%A8" target="_blank" rel="noopener noreferrer">香港麻雀番牌列表（維基百科）</a>、<a href="https://mahjongwiki.miraheze.org/wiki/%E9%A6%99%E6%B8%AF%E9%BA%BB%E5%B0%87" target="_blank" rel="noopener noreferrer">香港麻將（麻將百科）</a>。</p>
     <p>詳見 <code>CREDITS.md</code>。</p>
   </div>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='js/vendor/peerjs.min.js'"></script>
-<script type="module" src="js/game.js?v=1.4.233"></script>
+<script type="module" src="js/game.js?v=1.4.234"></script>
 </body>
 </html>

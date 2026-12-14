@@ -38,9 +38,9 @@
 
 ## 打牌音效
 
-- 來源：**由專案擁有者提供**的錄音檔 `assets/audio/faster_mahjong_playing.m4a`（AAC-LC、約 1.01 秒），原檔逐位元沿用，未經任何合成、剪接或替換。
-- 授權：由專案擁有者提供並授權用於本遊戲。
-- 處理方式：遊戲直接播放上述 m4a 原檔；按鈕點擊音仍由 WebAudio 合成。舊的 `mahjong_playing.m4a`、`mahjong-tile-thud.wav` 與 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
+- 來源：本專案原創合成音效 `assets/audio/tile-slap.wav`（0.32 秒、44.1 kHz 單聲道），由 `scripts/compose_tile_sfx.py` 以 numpy 合成，不含任何錄音取樣。
+- 設計參考：專案擁有者提供的一段麻雀 ASMR 打牌片段，只用來量度聲音特徵（清脆接觸聲、約 290／328／403 Hz 的木質共鳴、62 毫秒後牌身平放的第二下輕響），沒有使用該片段的任何音訊。
+- 處理方式：遊戲直接播放上述 wav；按鈕點擊音仍由 WebAudio 合成。舊的 `faster_mahjong_playing.m4a`（專案擁有者提供的錄音）、`mahjong_playing.m4a`、`mahjong-tile-thud.wav` 與 `mahjong-tile-strike.mp3` 保留作歷史素材，但遊戲不再引用。
 
 ## 次要規則參考
 
@@ -59,7 +59,7 @@
 完整字串：
 
 ```
-Background & sea: original artwork. Tiles: original artwork with hand-drawn glyphs. Music: original compositions, synthesised in code. SFX: original low-frequency tile thud, CC0.
+Background & sea: original artwork. Tiles: original artwork with hand-drawn glyphs. Music: original compositions, synthesised in code. SFX: original synthesised tile slap (scripts/compose_tile_sfx.py).
 ```
 - 主選單招財貓與 favicon：`assets/icons/maneki-neko-gemini.png`，由 Gemini 於 2026-11-26 生成，提示關鍵字為卡通招財貓持釣竿與發牌、繁體「招福」，透明背景；棋牌 PNG 未改動。
 - 示範用貓咪釣魚船與魚竿：`assets/icons/cat-on-boat.png`、`assets/icons/fishing-rod.png`，由 Gemini 於 2026-11-26 生成，透明背景；角色與竿分層，魚線與鉤子仍由程式繪製。

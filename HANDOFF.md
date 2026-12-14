@@ -1,6 +1,12 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-14 · 版本 **1.4.233** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-14 · 版本 **1.4.234** · 主分支 `main`（已推送上線）
+
+## 1.4.234
+
+- Date: 2026-12-14 · Version: 1.4.234
+- 用戶提供 YouTube 麻雀 ASMR 片段（3:15–3:17 的錄影 zip），要求合成相似的打牌聲。以 PyAV（`pip install av`，沙盒無 ffmpeg）解碼分析：主擊在 1.76 秒，兩段式（接觸＋62 ms 後平放），主共鳴 290／328／403 Hz。`scripts/compose_tile_sfx.py` 合成 `assets/audio/tile-slap.wav`，`js/audio.js` 的 `TILE_SOUND` 改為此檔；測試改為檢查 `tile-slap.wav?v=`。另做了兩個候選（單擊版 x、較脆較短版 y）未提交，在沙盒 `/home/sandbox/tile_sfx/`。
+- Verification: 見 CHANGELOG 1.4.234。
 
 ## 1.4.233
 
