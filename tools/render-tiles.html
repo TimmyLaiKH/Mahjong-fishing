@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  1.4.228: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
+  1.4.229: original tile faces for 香港麻雀釣魚, drawn entirely with canvas
   paths in this file — no third-party tile art and no font. Every character
   (萬子數字、萬、東南西北、中、發、花牌字及數字) is our own semi-cursive brush
   drawing defined as stroke data in STROKES: loose like 行書, but with every
@@ -676,7 +676,7 @@ function bambooUnit(c, lines, w, nodes, joints) {
   // Node rings across the segments, and knuckles at the shared joints.
   for (const [x, y, ang] of nodes) inked(c, blob(x, y, w * 0.62, 2.6, 0.06, ang), col, { lw: 1.6, off: 0 });
   for (const [x, y] of joints) inked(c, blob(x, y, w * 0.5, w * 0.5, 0.05), col, { lw: 1.4, off: 0 });
-  for (const pts of lines.slice(0, 2)) for (const [x, y] of [pts[0], pts[pts.length - 1]]) inked(c, blob(x, y, w * 0.55, 2.2, 0.06), col, { lw: 1.5, off: 0 });
+  for (const pts of lines.filter((q) => q.length === 2)) for (const [x, y] of [pts[0], pts[pts.length - 1]]) inked(c, blob(x, y, w * 0.55, 2.2, 0.06), col, { lw: 1.5, off: 0 });
 }
 function sou(c, n) {
   const L = 52;
@@ -699,15 +699,13 @@ function sou(c, n) {
       const b = y + 26;
       const foot = y + 16 * s;
       const apex = y - 20 * s;
-      bambooUnit(c, [
-        [[24, t], [24, b]],
-        [[96, t], [96, b]],
-        [[24, foot], [60, apex], [96, foot]],
-      ], 11, [
-        [24, y - 8 * s, 0], [96, y - 8 * s, 0],
+      // Back layer: the inner peak/dip, its ends tucked behind the posts.
+      bambooUnit(c, [[[27, foot], [60, apex], [93, foot]]], 11, [
         [42, (foot + apex) / 2, Math.atan2(apex - foot, 36) + Math.PI / 2],
         [78, (foot + apex) / 2, Math.atan2(foot - apex, 36) + Math.PI / 2],
-      ], [[24, foot], [60, apex], [96, foot]]);
+      ], [[60, apex]]);
+      // Front layer: the two upright posts.
+      bambooUnit(c, [[[24, t], [24, b]], [[96, t], [96, b]]], 11, [[24, y - 8 * s, 0], [96, y - 8 * s, 0]], []);
     }
     return;
   }
