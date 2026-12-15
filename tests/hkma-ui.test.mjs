@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.238/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.238/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.238/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.238/);
-  assert.match(readme, /\?v=1\.4\.238/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.239/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.239/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.239/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.239/);
+  assert.match(readme, /\?v=1\.4\.239/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -486,7 +486,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /game\.rodAngle = aimPendulum\(\);[\s\S]{0,200}game\.hookLen = game\.aimPreviewLen;/);
   assert.match(game, /const pendulum = aimPendulum\(\);/);
   assert.match(game, /game\.aimClock = \(game\.aimClock \?\? 0\) \+ dt;/);
-  assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
+  assert.match(game, /const theta = \(game\.aimClock \?\? 0\) \/ AIM_SWING_PERIOD_DIV;/);
   assert.match(game, /game\.rodAngle \+= game\.rodDir/);
 
   // 1.4.191: the displayed fan shortfall must come from authoritative ron
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.238/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.238/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.239/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.239/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -956,7 +956,7 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /motionSpeedFactor\(\)/);
   assert.match(game, /function motionPhase\(\)/);
   assert.match(game, /MOTION_RAMP_SECONDS = 60/);
-  assert.match(game, /Math\.sin\(\(game\.aimClock \?\? 0\) \/ 1\.2\) \* 1\.4/);
+  assert.match(game, /const theta = \(game\.aimClock \?\? 0\) \/ AIM_SWING_PERIOD_DIV;/);
   assert.doesNotMatch(game, /seconds \/ 1\.2 \* motionSpeedFactor/);
   // 1.4.238: the aim preview uses the same hookPositionFor() geometry as the cast.
   assert.match(rodDraw128, /const aim = hookPositionFor\(pendulum, previewLen, game\.seat\)/);
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.238/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.239/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1343,6 +1343,17 @@ test('1.4.238 魚鈎收回後在停低位置繼續擺動，不會先停左邊再
   assert.match(rodDraw, /const aim = hookPositionFor\(pendulum, previewLen, game\.seat\)/);
   const cast = game.slice(game.indexOf('function startCast('), game.indexOf('function fishAuthority('));
   assert.match(cast, /game\.hookLen = game\.aimPreviewLen;/);
+});
+
+test('1.4.239 瞄準由中間隨機方向開始、盡頭少停留、擺幅 ±85°', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const fn = game.slice(game.indexOf('function aimPendulum('), game.indexOf('function resetAimSwing('));
+  assert.match(fn, /Math\.asin\(AIM_SWING_SHARPNESS \* Math\.sin\(theta\)\)/);
+  assert.doesNotMatch(fn, /\* 1\.4;/);
+  assert.match(game, /const AIM_SWING_AMPLITUDE = \(85 \* Math\.PI\) \/ 180;/);
+  assert.match(game, /game\.aimClock = Math\.random\(\) < 0\.5 \? 0 : Math\.PI \* AIM_SWING_PERIOD_DIV;/);
+  const setStateFn = game.slice(game.indexOf('function setState('), game.indexOf('function setStatus('));
+  assert.match(setStateFn, /next === S\.AWAIT_CAST && game\.state !== S\.AWAIT_CAST\) resetAimSwing\(\)/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

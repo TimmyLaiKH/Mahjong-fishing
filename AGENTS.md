@@ -229,6 +229,8 @@ stay true.
   object drawn by `drawLineAndHook()`; never the 🪝 glyph. Hook geometry (`hookPositionFor`,
   `maxHookLength`, the aim preview) starts at the visible rod tip `rodTipFor(seat)`, so the hook
   returns under the drawn tip and resumes swinging there (`tests/browser-hook-return.test.html`).
+  Aim swing: `aimPendulum()` is a rounded triangle wave (±85°, `AIM_SWING_SHARPNESS` 0.97); entering
+  `AWAIT_CAST` calls `resetAimSwing()` so it restarts from the middle in a random direction.
 - **Theme.** Jade (`--jade-btn` #1f7a4d) + gold. 胡／碰／上／槓 claim buttons are red #c62828; red
   is otherwise only for money losses, 莊 and 紅中. Menu buttons are white until hover/focus, then
   jade; `#menuHelp`/`#menuSettings` hover/focus must also set `background: var(--jade-btn)`.

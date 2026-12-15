@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.238';
-import { createMusic } from './audio.js?v=1.4.238';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.238';
-import { createNet, randomPlayerId } from './net.js?v=1.4.238';
+} from './tiles.js?v=1.4.239';
+import { createMusic } from './audio.js?v=1.4.239';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.239';
+import { createNet, randomPlayerId } from './net.js?v=1.4.239';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.238';
+} from './rules.js?v=1.4.239';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.238';
+} from './abilities.js?v=1.4.239';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.238';
+} from './items.js?v=1.4.239';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -216,7 +216,23 @@ function aimPendulum() {
   // while the rod was out: after an empty cast the hook returned at a wildly
   // different angle (measured ~1.54 rad / 88° drift over 2.5s). Freezing the
   // clock during CASTING/REELING makes the return angle continuous.
-  return Math.sin((game.aimClock ?? 0) / 1.2) * 1.4;
+  // 1.4.239: rounded triangle wave instead of a plain sine. A sine lingers at
+  // both ends; asin(k·sin θ)/asin(k) keeps a short smooth turn but sweeps at an
+  // almost constant speed, and the sweep reaches the full ±85° (was ±80°).
+  const theta = (game.aimClock ?? 0) / AIM_SWING_PERIOD_DIV;
+  return (Math.asin(AIM_SWING_SHARPNESS * Math.sin(theta)) / Math.asin(AIM_SWING_SHARPNESS))
+    * AIM_SWING_AMPLITUDE;
+}
+/** Peak aim angle: the full ±85° sweep (MAX_SWING_ANGLE). */
+const AIM_SWING_AMPLITUDE = (85 * Math.PI) / 180;
+/** 0 = sine, → 1 = sharp triangle; 0.97 spends ~0.4 s within 5% of each end (sine: 0.76 s). */
+const AIM_SWING_SHARPNESS = 0.97;
+/** aimClock / this = phase; one full left-right-left cycle ≈ 6.2 s. */
+const AIM_SWING_PERIOD_DIV = 0.98;
+/** Restart the aim swing from straight down, heading left or right at random. */
+function resetAimSwing() {
+  game.aimClock = Math.random() < 0.5 ? 0 : Math.PI * AIM_SWING_PERIOD_DIV;
+  game.aimPreviewLen = 0;
 }
 const MAX_FISH = 12;
 const SPAWN_INTERVAL = 1.2;
@@ -702,6 +718,10 @@ function openingWinContext() {
 }
 
 function setState(next) {
+  // 1.4.239: every time the rod becomes ready to cast again (after a reel,
+  // after discarding, new hand) the hook resumes from the middle and swings
+  // off in a random direction.
+  if (next === S.AWAIT_CAST && game.state !== S.AWAIT_CAST) resetAimSwing();
   game.state = next;
   // Discard analysis only applies while choosing a discard. Clearing it on
   // every state change stops stale tiles bouncing after a discard, win or 流局.
@@ -8170,7 +8190,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.238`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.239`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9706,7 +9726,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.238';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.239';
   });
 }
 
@@ -9718,8 +9738,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.238'),
-    load('assets/icons/fishing-rod.png?v=1.4.238'),
+    load('assets/icons/cat-on-boat.png?v=1.4.239'),
+    load('assets/icons/fishing-rod.png?v=1.4.239'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9766,13 +9786,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.238';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.239';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.238';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.239';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9814,7 +9834,7 @@ if (new URLSearchParams(location.search).has('test')) {
     handEndTitle, handEndTiles, showOverlay, matchEndMessage, isTouchOnly, selectDiscard,
     roundInfoText, getHudRoundInfo: () => hudRoundInfo, moneyText, renderStandings,
     requestRestart, startRestartVote, voteRestart, cancelRestart,
-    updateClaimTimer, maxHookLength, swingLimit, spawnFish, rodTipFor,
+    updateClaimTimer, maxHookLength, swingLimit, spawnFish, rodTipFor, aimPendulum, resetAimSwing,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters, renderHelpItems,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
     applyPassiveBonus, applyKingBonus, applyAbilityMoney, attachKingTiles, flowerWinForSeat,

@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-1" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-2" title="遊戲"></iframe>
   <script>
     // 1.4.238: the hook used to park on the LEFT after reeling in (gameplay tip
     // ≠ drawn rod tip) and jump right when aiming resumed. Record the drawn
@@ -76,25 +76,61 @@
 
       function finish() {
         stop = true;
-        let maxJump = 0; let where = '';
+        // A slow headless frame can legitimately move the hook further (the
+        // game caps dt at 0.05 s, hook speed ≤ 1470 px/s), so allow speed × dt;
+        // the old bug teleported 80–250 px in a single frame.
+        const allowed = (a, b) => 30 + 1500 * Math.min(0.05, Math.max(0, (b.t - a.t) / 1000));
+        let maxJump = 0; let where = ''; let worstRatio = 0;
         for (let i = 1; i < samples.length; i += 1) {
           const a = samples[i - 1]; const b = samples[i];
           // the boat drifts slowly; compare relative to the rod tip
           const jump = Math.hypot((b.x - b.tipX) - (a.x - a.tipX), (b.y - b.tipY) - (a.y - a.tipY));
-          if (jump > maxJump) { maxJump = jump; where = `${a.state}→${b.state}`; }
+          const ratio = jump / allowed(a, b);
+          if (ratio > worstRatio) { worstRatio = ratio; maxJump = jump; where = `${a.state}→${b.state}`; }
         }
         check('取得足夠畫面樣本', samples.length > 60, String(samples.length));
         check('有經歷 拋竿→收線→等待→瞄準', samples.some((s) => s.state === mf.S.REELING)
           && samples.some((s) => s.state === mf.S.AWAIT_DISCARD), '');
-        check('魚鈎每格移動不超過 40px（無瞬移／彈位）', maxJump < 40, `${maxJump.toFixed(1)}px @ ${where}`);
+        check('魚鈎每格移動不超過速度×時間（無瞬移／彈位）', worstRatio <= 1, `${maxJump.toFixed(1)}px @ ${where}`);
         const restDx = restAfterReel.x - restAfterReel.tipX;
         check('收回後停在竿頭正下方（不會停在左邊）', Math.abs(restDx) < 1, `dx=${restDx.toFixed(2)}`);
         const rel = (s) => ({ x: s.x - s.tipX, y: s.y - s.tipY });
         const dist = (a, b) => Math.hypot(rel(a).x - rel(b).x, rel(a).y - rel(b).y);
         const castJump = dist(samples[castIndex], samples[castIndex - 1]);
-        check('拋竿瞬間魚鈎不會縮回竿頭', castJump < 30, `${castJump.toFixed(1)}px`);
+        const castAllowed = allowed(samples[castIndex - 1], samples[castIndex]);
+        check('拋竿瞬間魚鈎不會縮回竿頭', castJump <= castAllowed, `${castJump.toFixed(1)}px ≤ ${castAllowed.toFixed(0)}px`);
         const resumeJump = dist(samples[resumeIndex], restAfterReel);
         check('恢復擺動時由停低位置開始', resumeJump < 20, `${resumeJump.toFixed(1)}px`);
+        // 1.4.239: resume from the middle, random direction, full ±85°, short dwell.
+        const realRandom = win.Math.random;
+        const startDir = (r) => {
+          win.Math.random = () => r;
+          try {
+            mf.setState(mf.S.AWAIT_DISCARD);
+            mf.setState(mf.S.AWAIT_CAST);
+            const a0 = mf.aimPendulum();
+            game.aimClock += 0.05;
+            return { a0, d: mf.aimPendulum() - a0 };
+          } finally { win.Math.random = realRandom; }
+        };
+        const left = startDir(0.9);
+        const right = startDir(0.1);
+        check('恢復擺動由正中間開始', Math.abs(left.a0) < 1e-9 && Math.abs(right.a0) < 1e-9, `${left.a0} / ${right.a0}`);
+        check('隨機向左或向右開始擺', left.d < 0 && right.d > 0, `${left.d.toFixed(3)} / ${right.d.toFixed(3)}`);
+        check('恢復擺動時預覽線長由 0 開始', game.aimPreviewLen === 0, String(game.aimPreviewLen));
+        let peak = 0; let nearEnd = 0; let n = 0; let maxStep = 0; let prev = null;
+        const dt = 1 / 120;
+        for (let c = 0; c < 2 * Math.PI * 0.98; c += dt) {
+          game.aimClock = c;
+          const a = mf.aimPendulum();
+          peak = Math.max(peak, Math.abs(a));
+          if (Math.abs(a) > 0.95 * (85 * Math.PI / 180)) nearEnd += dt;
+          if (prev !== null) maxStep = Math.max(maxStep, Math.abs(a - prev));
+          prev = a; n += 1;
+        }
+        check('擺動最大角度為 ±85°', Math.abs(peak - 85 * Math.PI / 180) < 0.002, `${(peak * 180 / Math.PI).toFixed(2)}°`);
+        check('每邊盡頭停留少於 0.5 秒（舊正弦約 0.76 秒）', nearEnd / 2 < 0.5, `${(nearEnd / 2).toFixed(2)}s`);
+        check('擺動仍然順滑（每 1/120 秒少於 0.03 rad）', maxStep < 0.03, maxStep.toFixed(4));
         const tip = mf.rodTipFor(0);
         const pos = mf.hookPositionFor(0.3, 0, 0);
         check('遊戲判定位置與畫面竿頭同一原點', Math.abs(pos.hookX - tip.tipX) < 1e-6, '');
