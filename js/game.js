@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.243';
-import { createMusic } from './audio.js?v=1.4.243';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.243';
-import { createNet, randomPlayerId } from './net.js?v=1.4.243';
+} from './tiles.js?v=1.4.244';
+import { createMusic } from './audio.js?v=1.4.244';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.244';
+import { createNet, randomPlayerId } from './net.js?v=1.4.244';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.243';
+} from './rules.js?v=1.4.244';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.243';
+} from './abilities.js?v=1.4.244';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.243';
+} from './items.js?v=1.4.244';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -187,10 +187,12 @@ const ROD_LENGTH = 86;
 const ROD_BASE_Y = WATER_TOP - ROD_LENGTH;
 /** 1.4.242: fixed visible string length (rod tip → hook) whenever the line is
  *  not paid out, so the hook swings like a real pendulum without stretching. */
-/** 1.4.243: shortened 135 → 80 (user: string far too long). */
-const AIM_STRING_LEN = 80;
-/** The resting/aiming hook stays at least this far below the waterline. */
-const HOOK_WATER_MARGIN = 5;
+/** 1.4.243: shortened 135 → 80 (user: string far too long).
+ *  1.4.244: 88 with no water margin widens the swing ±41° → ±51°. */
+const AIM_STRING_LEN = 88;
+/** The resting/aiming hook stays at least this far below the waterline
+ *  (1.4.244: 0 — at the ends it just touches the surface, never above). */
+const HOOK_WATER_MARGIN = 0;
 /** How fast a waiting hook settles back to hanging straight down (1/s). */
 const HOOK_SETTLE_RATE = 3;
 const HOOK_SPEED_FIXED = 1;
@@ -374,6 +376,9 @@ const game = {
   seenAbilityActions: new Set(),
   seenItems: new Set(),     // host-broadcast item ids already applied on this device
   pendingItemPick: null,    // 'compass' | 'ink' waiting for the local hook to return
+  // 1.4.244: host-side items hooked by a remote guest, applied only when that
+  // guest reports its hook home (seat -> itemId).
+  reelingItems: new Map(),
   itemPickerMode: null,     // which selector is currently open
   itemBankruptShown: false, // one bankruptcy overlay per pocket-with-hole disaster
   pendingPeek: null,        // { seat, target, tiles, melds, until } — giraffe result
@@ -1354,6 +1359,7 @@ function resetAbilityState() {
   game.seenAbilityActions = new Set();
   game.seenItems = new Set();
   game.pendingItemPick = null;
+  game.reelingItems?.clear();
   game.itemBankruptShown = false;
   closeItemPicker();
   game.pendingPeek = null;
@@ -1652,7 +1658,13 @@ function handleCatchRequest(msg, rejectIfMissing = false) {
   };
   if (game.mode === 'multi') net.broadcast(result);
   applyFishCaught(result, fish);
-  if (fish.itemId) applyItemPickup({ seat: msg.seat, itemId: fish.itemId });
+  // 1.4.244: an item only takes effect (and announces itself) once the hook
+  // carries it home, exactly like a tile reaching the hand. The local rod
+  // applies it in finishReel(), AI rods in finishAiReel(), and a remote
+  // guest's rod when the guest sends 'itemReeled'.
+  if (fish.itemId && !game.aiStates[msg.seat] && msg.seat !== game.seat) {
+    game.reelingItems.set(msg.seat, fish.itemId);
+  }
   return true;
 }
 
@@ -1724,6 +1736,10 @@ function finishReel() {
     if (!waitingForKongReplacement) game.grabPending = false;
     renderClaimBoxes();
     setState(S.AWAIT_CAST);
+    // 1.4.244: the item reached the rod — only now apply it and show its
+    // pickup message (the host rolls; a guest asks the host to apply it).
+    if (fishAuthority()) applyItemPickup({ seat: game.seat, itemId });
+    else net.sendToHost({ t: 'itemReeled', seat: game.seat, itemId });
     if (game.pendingItemPick === itemId && (itemId === 'compass' || itemId === 'ink')) {
       game.pendingItemPick = null;
       openItemPicker(itemId);
@@ -2804,9 +2820,15 @@ function finishAiReel(state) {
   state.caughtFromKong = false;
   state.caughtItem = null;
   if (caughtItem) {
-    // The host already applied this item at catch time. AI compass swaps in a
-    // wind tile above; every other item simply returns the empty hook home.
+    // 1.4.244: the item is applied only now that the AI hook is home. 羅盤
+    // sets state.caught to a wind tile, which is then drawn like a fish;
+    // every other item simply returns the empty hook home.
     resetKongChain(seat);
+    applyItemPickup({ seat, itemId: caughtItem });
+    if (state.caught && !state.caughtItem) {
+      finishAiReel(state);
+      return;
+    }
     resetAiRod(state);
     return;
   }
@@ -6637,6 +6659,13 @@ function wireNetEvents() {
     if (net.isHost) handleCatchRequest(msg, true);
   });
 
+  // 1.4.244: a guest's hook brought its item home; apply it exactly once.
+  net.on('itemReeled', (msg) => {
+    if (!net.isHost || game.reelingItems.get(msg.seat) !== msg.itemId) return;
+    game.reelingItems.delete(msg.seat);
+    applyItemPickup({ seat: msg.seat, itemId: msg.itemId });
+  });
+
   net.on('catchRejected', (msg) => {
     if (game.pendingCatch !== msg.fishId) return;
     game.pendingCatch = null;
@@ -7204,7 +7233,7 @@ function hookPositionFor(angle, hookLen, seat = game.seat) {
   // right when the aim pendulum (drawn from the visible tip) resumed.
   // 1.4.242: with the line wound in (hookLen 0) the hook hangs on a string of
   // constant length AIM_STRING_LEN from the visible tip (hookStartFor). In
-  // 1.4.243 it swung round a point on the water while the string was drawn
+  // 1.4.244 it swung round a point on the water while the string was drawn
   // from the tip, so the string looked ~135 px long in the middle and ~93 px
   // at the sides. A cast pays out hookLen from that start point along the aim
   // angle; the start point is always under water, so the hook never rises
@@ -7212,8 +7241,10 @@ function hookPositionFor(angle, hookLen, seat = game.seat) {
   const { baseX, tipX, tipY, startX, startY } = hookStartFor(angle, seat);
   // Safety net after a resize; maxHookLength() normally stops at the edge so
   // the hook reaches it without leaving the canvas.
-  const hookX = Math.max(HOOK_EDGE_MARGIN, Math.min(
-    view.width - HOOK_EDGE_MARGIN,
+  // 1.4.244: never clamp inside the hanging point itself, so the wound-in
+  // string keeps its length even when the boat drifts near a screen edge.
+  const hookX = Math.max(Math.min(HOOK_EDGE_MARGIN, startX), Math.min(
+    Math.max(view.width - HOOK_EDGE_MARGIN, startX),
     startX + Math.sin(angle) * hookLen,
   ));
   const hookY = Math.max(WATER_TOP, Math.min(
@@ -8223,7 +8254,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.243`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.244`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9759,7 +9790,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.243';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.244';
   });
 }
 
@@ -9771,8 +9802,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.243'),
-    load('assets/icons/fishing-rod.png?v=1.4.243'),
+    load('assets/icons/cat-on-boat.png?v=1.4.244'),
+    load('assets/icons/fishing-rod.png?v=1.4.244'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9819,13 +9850,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.243';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.244';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.243';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.244';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9854,7 +9885,7 @@ if (new URLSearchParams(location.search).has('test')) {
     renderHand, renderTarget, updateHUD, findKongTile, hookPosition, music,
     paceFactor, GAME_SECONDS, MIN_GAME_SECONDS, MAX_GAME_SECONDS, formatClock, parseClock,
     HAIDI_SECONDS, winContext, openingWinContext, checkCatch, randomTileKind, analyzeDiscards, selectDiscard,
-    finishReel, startCast, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
+    finishReel, finishAiReel, startCast, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
     continueAfterOpeningFlowerDecline, hookPositionFor,
     MEMORY_FLIP_CHANCE, MEMORY_FLIP_DELAY, MEMORY_FLIP_DURATION, CLAIM_SECONDS, fishFaceDown,
     discard, nextBotDiscard, passClaim, buildClaimActions, chooseOpponentDiscardKind,

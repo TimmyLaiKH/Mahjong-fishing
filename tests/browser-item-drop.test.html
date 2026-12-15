@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-7" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-item-drop-8" title="遊戲"></iframe>
   <script>
     const output = document.getElementById('result');
     const frame = document.getElementById('game');
@@ -97,7 +97,27 @@
         try { mf.handleCatchRequest({ fishId: 'regress-item', seat: 0 }); }
         catch (error) { catchError = `${error.name}: ${error.message}`; }
         check('鉤到道具不會拋出 canvas 例外', !catchError, catchError ?? '');
-        check('道具在鉤到時即時生效', mf.game.abilityState[0].itemKnot === true && mf.game.fish.length === 0);
+        // 1.4.244: like a tile, the item only takes effect once the hook is home.
+        check('鉤到道具時未生效、未顯示拾得訊息', mf.game.abilityState[0].itemKnot === false
+          && mf.game.fish.length === 0 && mf.game.lastDraw?.itemId === 'knot' && !toastText().includes('拾得'),
+          `${mf.game.abilityState[0].itemKnot} / ${toastText()}`);
+        mf.finishReel();
+        check('道具收回到竿頭先生效並顯示拾得訊息', mf.game.abilityState[0].itemKnot === true
+          && toastText().includes('拾得中國結') && !mf.game.lastDraw, toastText());
+        // AI rods: applied in finishAiReel(), not at catch.
+        resetLobby();
+        mf.game.aiStates = { 1: mf.createAiState(1) };
+        mf.game.fish = [{
+          id: 'ai-item', tileId: null, itemId: 'jade', king: false,
+          x: 0.5, y: 500, vx: 0, vy: 0, w: 132, h: 176, rotation: 0, phase: 0,
+          age: 0, memoryFlip: false,
+        }];
+        mf.handleCatchRequest({ fishId: 'ai-item', seat: 1 });
+        const aiBefore = mf.game.abilityState[1].itemJade;
+        mf.finishAiReel(mf.game.aiStates[1]);
+        check('AI 道具亦要收回先生效', aiBefore === false && mf.game.abilityState[1].itemJade === true,
+          `${aiBefore} → ${mf.game.abilityState[1].itemJade}`);
+        mf.game.aiStates = {};
 
         // 2. Holdable items: toast + one-at-a-time.
         resetLobby();

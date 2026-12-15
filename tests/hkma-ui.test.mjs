@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.243/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.243/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.243/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.243/);
-  assert.match(readme, /\?v=1\.4\.243/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.244/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.244/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.244/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.244/);
+  assert.match(readme, /\?v=1\.4\.244/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -736,8 +736,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.243/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.243/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.244/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.244/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1176,7 +1176,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.243/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.244/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1380,8 +1380,8 @@ test('1.4.241 魚鈎以竿頭正下方水面為擺動中心，永不高過水面
 
 test('1.4.242 魚絲擺動時長度固定，唔會中間長兩邊短', () => {
   const game = readFileSync('js/game.js', 'utf8');
-  assert.match(game, /const AIM_STRING_LEN = 80;/);
-  assert.match(game, /const HOOK_WATER_MARGIN = 5;/);
+  assert.match(game, /const AIM_STRING_LEN = 88;/);
+  assert.match(game, /const HOOK_WATER_MARGIN = 0;/);
   const start = game.slice(game.indexOf('function hookStartFor('), game.indexOf('function hookPosition()'));
   assert.match(start, /tip\.tipX \+ Math\.sin\(swing\) \* AIM_STRING_LEN/);
   assert.match(start, /tip\.tipY \+ Math\.cos\(swing\) \* AIM_STRING_LEN/);
@@ -1395,8 +1395,22 @@ test('1.4.242 魚絲擺動時長度固定，唔會中間長兩邊短', () => {
 
 test('1.4.243 魚絲縮短到 80px', () => {
   const game = readFileSync('js/game.js', 'utf8');
-  assert.match(game, /const AIM_STRING_LEN = 80;/);
   assert.doesNotMatch(game, /const AIM_STRING_LEN = 135;/);
+});
+
+test('1.4.244 魚絲擺得闊啲、道具收回先生效', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  assert.match(game, /const AIM_STRING_LEN = 88;/);
+  assert.match(game, /const HOOK_WATER_MARGIN = 0;/);
+  const catchFn = game.slice(game.indexOf('function handleCatchRequest('), game.indexOf('function applyFishCaught('));
+  assert.doesNotMatch(catchFn, /applyItemPickup\(/);
+  assert.match(catchFn, /game\.reelingItems\.set\(msg\.seat, fish\.itemId\)/);
+  const reel = game.slice(game.indexOf('function finishReel('), game.indexOf('function finishReel(') + 1500);
+  assert.match(reel, /if \(fishAuthority\(\)\) applyItemPickup\(\{ seat: game\.seat, itemId \}\);/);
+  assert.match(reel, /net\.sendToHost\(\{ t: 'itemReeled', seat: game\.seat, itemId \}\)/);
+  const aiReel = game.slice(game.indexOf('function finishAiReel('), game.indexOf('function finishAiReel(') + 1200);
+  assert.match(aiReel, /applyItemPickup\(\{ seat, itemId: caughtItem \}\)/);
+  assert.match(game, /net\.on\('itemReeled'/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

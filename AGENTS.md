@@ -194,7 +194,9 @@ stay true.
   `item` + `match`. 中國結／玉珮 are held for the match, public in `#meldRows`/`#itemsHeld`, and
   consumed by settlement; 利是 (`laiSeeGain()`) only credits the picker; 破洞錢包 (`pocketLoss()`, min
   $1) may bankrupt; 羅盤／墨筆 open `#itemPicker` (墨筆 uses `convertInkTile()` with the 青龍 roll).
-  Never let a guest re-roll or re-charge an item.
+  Never let a guest re-roll or re-charge an item. 1.4.244: an item takes effect (and shows its
+  拾得 toast) only when the hook brings it home — `finishReel()` / `finishAiReel()`; a guest sends
+  `itemReeled` and the host applies it once via `game.reelingItems`. Never apply at catch time.
 
 ## 8. Multiplayer
 
@@ -231,7 +233,7 @@ stay true.
   returns under the drawn tip and resumes swinging there (`tests/browser-hook-return.test.html`).
   Aim swing: `aimPendulum()` is a rounded triangle wave (±85°, `AIM_SWING_SHARPNESS` 0.97); entering
   `AWAIT_CAST` calls `resetAimSwing()` so it restarts from the middle in a random direction.
-  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (80 since 1.4.243; 135 felt far too long) from the
+  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (88 since 1.4.244, ±51° swing; 135 felt far too long) from the
   visible tip (`hookStartFor(angle, seat)`); the ±85° aim maps to a string angle that keeps the hook
   `HOOK_WATER_MARGIN` under the water, and a cast pays out `hookLen` from there along the aim angle.
   `game.hookAim` is the angle used by `hookPosition()` (aim pendulum / cast angle / settling to 0

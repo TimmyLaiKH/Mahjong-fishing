@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-6" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-7" title="遊戲"></iframe>
   <script>
     // 1.4.238: the hook used to park on the LEFT after reeling in (gameplay tip
     // ≠ drawn rod tip) and jump right when aiming resumed. Record the drawn
@@ -104,7 +104,7 @@
         const wound = samples.filter((p) => p.state !== mf.S.CASTING && p.state !== mf.S.REELING);
         const lens = wound.map((p) => Math.hypot(p.x - p.tipX, p.y - p.tipY));
         const minL = Math.min(...lens); const maxL = Math.max(...lens);
-        check('擺動／等待時魚絲長度固定 80px（唔會中間長兩邊短）', wound.length > 30 && minL > 79 && maxL < 81,
+        check('擺動／等待時魚絲長度固定 88px（唔會中間長兩邊短）', wound.length > 30 && minL > 87 && maxL < 89,
           `${minL.toFixed(1)}–${maxL.toFixed(1)}px（${wound.length} 格）`);
         const rel = (s) => ({ x: s.x - s.tipX, y: s.y - s.tipY });
         const dist = (a, b) => Math.hypot(rel(a).x - rel(b).x, rel(a).y - rel(b).y);
@@ -142,7 +142,7 @@
           arcMin = Math.min(arcMin, L); arcMax = Math.max(arcMax, L); arcHigh = Math.min(arcHigh, h.hookY);
         }
         check('±85° 每個瞄準角度魚絲長度一樣', arcMax - arcMin < 1e-6, `${arcMin.toFixed(2)}–${arcMax.toFixed(2)}px`);
-        check('兩邊盡頭魚鈎仍喺水面下 ≥5px', arcHigh >= 195 - 1e-6, `最高 y=${arcHigh.toFixed(1)}`);
+        check('兩邊盡頭魚鈎唔高過水面', arcHigh >= 190 - 1e-6, `最高 y=${arcHigh.toFixed(1)}`);
         let peak = 0; let nearEnd = 0; let n = 0; let maxStep = 0; let prev = null;
         const dt = 1 / 120;
         for (let c = 0; c < 2 * Math.PI * 0.94; c += dt) {
@@ -180,6 +180,10 @@
           `最高 y=${highest.toFixed(1)}，畫面最高 y=${aimHighest.toFixed(1)}（水面 190）`);
         check('收回後魚鈎喺水中（唔會停喺竿頭半空）', restAfterReel.y > 190
           && restAfterReel.tipY < 190, `y=${restAfterReel.y.toFixed(1)} 竿頭 y=${restAfterReel.tipY.toFixed(1)}`);
+        // 1.4.244: the visible string swings wider (±41° → about ±51°).
+        const side = mf.hookPositionFor(85 * Math.PI / 180, 0, 0);
+        const sideDeg = Math.atan2(side.hookX - side.tipX, side.hookY - side.tipY) * 180 / Math.PI;
+        check('魚絲擺到兩邊約 ±51°（比 1.4.243 闊）', sideDeg > 50 && sideDeg < 52, `${sideDeg.toFixed(1)}°`);
         check('擺動最大角度為 ±85°', Math.abs(peak - 85 * Math.PI / 180) < 0.002, `${(peak * 180 / Math.PI).toFixed(2)}°`);
         check('每邊盡頭 5% 角度內少於 0.35 秒（舊正弦 0.76 秒）', nearEnd / 2 < 0.35, `${(nearEnd / 2).toFixed(2)}s`);
         check('擺動仍然順滑（每 1/120 秒少於 0.03 rad）', maxStep < 0.03, maxStep.toFixed(4));
@@ -188,7 +192,7 @@
         const start = mf.hookStartFor(0.3, 0);
         const hang = mf.hookStartFor(0, 0);
         check('遊戲判定位置與畫面魚鈎同一原點（掛喺竿頭）', Math.abs(pos.hookX - start.startX) < 1e-6
-          && Math.abs(hang.startX - tip.tipX) < 1e-6 && Math.abs(hang.startY - tip.tipY - 80) < 1e-6, '');
+          && Math.abs(hang.startX - tip.tipX) < 1e-6 && Math.abs(hang.startY - tip.tipY - 88) < 1e-6, '');
         check('沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
         const failed = lines.filter((l) => l.startsWith('FAIL')).length;
         output.textContent = `${lines.join('\n')}\n結果：${lines.length - failed} 通過，${failed} 失敗`;

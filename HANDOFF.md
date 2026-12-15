@@ -1,6 +1,15 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.243** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-15 · 版本 **1.4.244** · 主分支 `main`（已推送上線）
+
+## 1.4.244
+
+- Date: 2026-12-15 · Version: 1.4.244
+- 用戶要求（英文）：魚鈎擺動角度闊啲；鉤到道具唔好即刻生效同出拾得訊息，要等收返嚟先生效（好似牌要返到手先入手牌咁）。
+- 擺幅：`AIM_STRING_LEN` 80 → 88、`HOOK_WATER_MARGIN` 5 → 0 → 魚絲最闊約 ±51°（之前 ±41°），盡頭鈎 y = 190 貼水面。`hookPositionFor()` 嘅 X 邊界限制改為唔會限制入掛鈎點本身（`Math.min(HOOK_EDGE_MARGIN, startX)`／`Math.max(view.width - HOOK_EDGE_MARGIN, startX)`），船近畫面邊時魚絲唔會變短。
+- 道具：`handleCatchRequest()` 唔再即刻 `applyItemPickup()`。本機座位喺 `finishReel()` 道具分支 `setState(AWAIT_CAST)` 後套用（房主／單機直接套用；客人 `sendToHost({ t: 'itemReeled' })`）；房主收到 `itemReeled` 時核對 `game.reelingItems.get(seat) === itemId` 先套用並刪除（每手 `resetAbilityState()` 清空）。AI 喺 `finishAiReel()` 套用；羅盤設定 `state.caught` 為風牌後再呼叫一次 `finishAiReel()` 當普通釣牌。鉤到時狀態列「釣到X！」保留。`finishAiReel` 加入 `window.__mf`。
+- Verification: hkma-ui 25/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 21/0、browser-item-drop 32/0、giraffe-peek 43/0、abilities-all 49/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。Playwright 實際循環：鉤到中國結時 itemKnot=false、無 toast；收回 AWAIT_CAST 時 itemKnot=true、toast「你拾得中國結！…」。
+- 未測：真實兩部機聯機（`itemReeled` 路徑只有靜態測試）。
 
 ## 1.4.243
 
@@ -479,7 +488,7 @@ git diff --cached --check
 下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-hook-return.test.html`（1.4.238–1.4.243，20 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回後鈎喺水中；1.4.242 起未放線時每格魚絲長度固定 80±1 px（1.4.242 為 135）、±85° 每個角度長度一樣、等待時回到中間、恢復擺動由現時角度繼續。需實時 rAF（Playwright），dump-dom 不行。
+- `tests/browser-hook-return.test.html`（1.4.238–1.4.244，21 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回後鈎喺水中；1.4.242 起未放線時每格魚絲長度固定 88±1 px（1.4.242 為 135、1.4.243 為 80）、擺幅約 ±51°、±85° 每個角度長度一樣、等待時回到中間、恢復擺動由現時角度繼續。需實時 rAF（Playwright），dump-dom 不行。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
