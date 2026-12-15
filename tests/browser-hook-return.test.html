@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>魚鈎收回位置回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 960px; height: 640px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-1" title="遊戲"></iframe>
+  <script>
+    // 1.4.238: the hook used to park on the LEFT after reeling in (gameplay tip
+    // ≠ drawn rod tip) and jump right when aiming resumed. Record the drawn
+    // hook every frame through aim → cast → reel → wait → aim and check it
+    // never teleports and rests exactly under the visible rod tip.
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf || !win.__mf.game.drawnHook) { setTimeout(waitForHook, 50); return; }
+        run(win);
+      };
+      waitForHook();
+    });
+
+    function run(win) {
+      const mf = win.__mf;
+      const game = mf.game;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? `：${extra}` : ''}`);
+      for (const m of win.document.querySelectorAll('.modal.show')) m.classList.remove('show');
+      game.mode = 'solo';
+      game.seat = 0;
+      game.fish = [];
+      game.timeLeft = 300;
+      game.lastDraw = null;
+      game.aiStates = {};
+      game.state = mf.S.AWAIT_CAST;
+
+      const samples = [];
+      let stop = false;
+      const record = () => {
+        if (stop) return;
+        game.fish = [];           // nothing to catch: pure geometry test
+        game.spawnTimer = 0;
+        const d = game.drawnHook;
+        if (d) samples.push({ ...d, t: win.performance.now() });
+        win.requestAnimationFrame(record);
+      };
+      win.requestAnimationFrame(record);
+
+      const at = (ms, fn) => setTimeout(() => { try { fn(); } catch (e) { errors.push(String(e)); } }, ms);
+      let restAfterReel = null;
+      let castIndex = 0;
+      let resumeIndex = 0;
+      at(1200, () => { castIndex = samples.length; mf.startCast(); });
+      const waitReturn = () => {
+        if (game.state === mf.S.CASTING || game.state === mf.S.REELING) { setTimeout(waitReturn, 30); return; }
+        // Like catching a tile: rod is home while the player must discard.
+        mf.setState(mf.S.AWAIT_DISCARD);
+        setTimeout(() => {
+          restAfterReel = { ...game.drawnHook };
+          resumeIndex = samples.length;
+          mf.setState(mf.S.AWAIT_CAST);
+          setTimeout(finish, 1500);
+        }, 800);
+      };
+      at(1300, waitReturn);
+
+      function finish() {
+        stop = true;
+        let maxJump = 0; let where = '';
+        for (let i = 1; i < samples.length; i += 1) {
+          const a = samples[i - 1]; const b = samples[i];
+          // the boat drifts slowly; compare relative to the rod tip
+          const jump = Math.hypot((b.x - b.tipX) - (a.x - a.tipX), (b.y - b.tipY) - (a.y - a.tipY));
+          if (jump > maxJump) { maxJump = jump; where = `${a.state}→${b.state}`; }
+        }
+        check('取得足夠畫面樣本', samples.length > 60, String(samples.length));
+        check('有經歷 拋竿→收線→等待→瞄準', samples.some((s) => s.state === mf.S.REELING)
+          && samples.some((s) => s.state === mf.S.AWAIT_DISCARD), '');
+        check('魚鈎每格移動不超過 40px（無瞬移／彈位）', maxJump < 40, `${maxJump.toFixed(1)}px @ ${where}`);
+        const restDx = restAfterReel.x - restAfterReel.tipX;
+        check('收回後停在竿頭正下方（不會停在左邊）', Math.abs(restDx) < 1, `dx=${restDx.toFixed(2)}`);
+        const rel = (s) => ({ x: s.x - s.tipX, y: s.y - s.tipY });
+        const dist = (a, b) => Math.hypot(rel(a).x - rel(b).x, rel(a).y - rel(b).y);
+        const castJump = dist(samples[castIndex], samples[castIndex - 1]);
+        check('拋竿瞬間魚鈎不會縮回竿頭', castJump < 30, `${castJump.toFixed(1)}px`);
+        const resumeJump = dist(samples[resumeIndex], restAfterReel);
+        check('恢復擺動時由停低位置開始', resumeJump < 20, `${resumeJump.toFixed(1)}px`);
+        const tip = mf.rodTipFor(0);
+        const pos = mf.hookPositionFor(0.3, 0, 0);
+        check('遊戲判定位置與畫面竿頭同一原點', Math.abs(pos.hookX - tip.tipX) < 1e-6, '');
+        check('沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
+        const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+        output.textContent = `${lines.join('\n')}\n結果：${lines.length - failed} 通過，${failed} 失敗`;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,6 +1,15 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.237** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-15 · 版本 **1.4.238** · 主分支 `main`（已推送上線）
+
+## 1.4.238
+
+- Date: 2026-12-15 · Version: 1.4.238
+- 用戶回報：魚鈎收回後永遠停在左手邊（有冇釣到都一樣），之後（尤其釣到牌等出牌後再拋竿時）突然彈去右手邊；要求停低後由停低位置繼續擺動。
+- 原因：不是擺動時鐘在背景繼續走（`aimClock` 在拋竿／收線期間本來就凍結）。而是兩個不同的竿頭：遊戲判定用 `baseX ± sin(angle)·ROD_LENGTH`、Y 夾在 `WATER_TOP`，畫面竿頭（PNG 尖端）在 `baseX + ~163`、`WATER_TOP - 55`。收線到 `hookLen = 0` 時鈎停在判定竿頭（左邊），到 `AWAIT_CAST` 時瞄準預覽改由畫面竿頭畫出，所以跳回右邊。
+- 修正：新增 `rodTipFor(seat)`；`hookPositionFor()`／`maxHookLength()` 由畫面竿頭起計（仍保留水面 Y 下限）；`drawRod()` 瞄準預覽改用 `hookPositionFor(pendulum, previewLen)`；`startCast()` 的 `hookLen` 由 `game.aimPreviewLen` 開始。`drawRod()` 每格寫入 `game.drawnHook` 供瀏覽器測試讀取。`__mf` 匯出 `rodTipFor`。
+- 測試：hkma-ui 更新舊 regex（`boatOffset(seat)` → `rodTipFor(seat)`、`hookLen = game.aimPreviewLen`、瞄準用 `hookPositionFor`）及新增 1.4.238 測試；修正 1.4.237 留下的失敗測試（資料來源切片包含 section 屬性）。新增 `tests/browser-hook-return.test.html`（8 項：每格移動 < 40 px、收回停在竿頭正下方 dx=0、拋竿不縮回、恢復擺動由停低位置開始等）。
+- Verification: hkma-ui 19/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 8/0、abilities-all 49/0、giraffe-peek 43/0、item-drop 30/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。沙盒用 Playwright + `/usr/bin/chromium`（`--virtual-time-budget` 的 dump-dom 不會跑完 rAF 驅動的測試）。
 
 ## 1.4.237
 
@@ -430,6 +439,7 @@ git diff --cached --check
 下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
+- `tests/browser-hook-return.test.html`（1.4.238）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方。需實時 rAF（Playwright），dump-dom 不行。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
@@ -510,6 +520,7 @@ git diff --cached --check
 | `assets/tiles/*.png` | 43 張牌面（不可改）。 |
 | `tests/*.test.mjs` | abilities / hkma-ui / custom-patterns / rules / payout / net 六套測試。 |
 | `tests/browser-ai-discard.test.html` | 瀏覽器回歸頁：強制 AI 出牌，檢查例外與河牌。 |
+| `tests/browser-hook-return.test.html` | 瀏覽器回歸頁：魚鈎收回位置與恢復擺動連續（1.4.238）。 |
 | `tests/browser-giraffe-peek.test.html` | 瀏覽器回歸頁：長頸鹿選目標、偷看卡片、5 秒關閉、被偷看提示、冷卻提示。 |
 | `README.md` / `CHANGELOG.md` / `CREDITS.md` / `AGENTS.md` / `HANDOFF.md` | 玩家文件、變更歷史、授權來源、完整規格、本交接文件。 |
 
