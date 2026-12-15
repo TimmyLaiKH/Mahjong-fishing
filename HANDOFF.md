@@ -1,6 +1,13 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.242** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-15 · 版本 **1.4.243** · 主分支 `main`（已推送上線）
+
+## 1.4.243
+
+- Date: 2026-12-15 · Version: 1.4.243
+- 用戶回報（英文）：「the string is way too long now」。
+- 修正：`AIM_STRING_LEN` 135 → 80、`HOOK_WATER_MARGIN` 10 → 5。竿頭喺水面上約 55 px，所以魚絲最少要 > 60 px 先可以喺水下；80 px 時擺幅約 ±41°，兩邊鈎 y = 195。想再改長短只需改 `AIM_STRING_LEN`（同步改 hkma-ui 1.4.243 測試同 browser-hook-return 嘅 80）。
+- Verification: hkma-ui 24/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 20/0（魚絲 80.0 px 固定；盡頭唔停門檻改為平均速度 1/4）、giraffe-peek 43/0、abilities-all 49/0、item-drop 30/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。截圖確認短魚絲、鈎喺水中。
 
 ## 1.4.242
 
@@ -472,7 +479,7 @@ git diff --cached --check
 下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-hook-return.test.html`（1.4.238–1.4.242，20 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回後鈎喺水中；1.4.242 起未放線時每格魚絲長度固定 135±1 px、±85° 每個角度長度一樣、等待時回到中間、恢復擺動由現時角度繼續。需實時 rAF（Playwright），dump-dom 不行。
+- `tests/browser-hook-return.test.html`（1.4.238–1.4.243，20 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回後鈎喺水中；1.4.242 起未放線時每格魚絲長度固定 80±1 px（1.4.242 為 135）、±85° 每個角度長度一樣、等待時回到中間、恢復擺動由現時角度繼續。需實時 rAF（Playwright），dump-dom 不行。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
