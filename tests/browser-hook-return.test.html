@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-3" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-4" title="遊戲"></iframe>
   <script>
     // 1.4.238: the hook used to park on the LEFT after reeling in (gameplay tip
     // ≠ drawn rod tip) and jump right when aiming resumed. Record the drawn
@@ -138,8 +138,18 @@
           last = h;
         }
         check('魚鈎去到兩邊盡頭唔會停（每邊慢過 25px/s 少於 0.15 秒）', slow / 2 < 0.15, `${(slow / 2).toFixed(2)}s`);
-        const wide = mf.hookPositionFor(85 * Math.PI / 180, 400, 0);
-        check('闊角度拋竿仍然貼住水面（唔會飛上天）', Math.abs(wide.hookY - 190) < 1e-6, String(wide.hookY));
+        // 1.4.241: never above the water — while aiming, casting or reeling.
+        let highest = Infinity;
+        for (let a = -85; a <= 85; a += 1) {
+          for (const len of [0, 10, 40, 80, 150, 400]) {
+            highest = Math.min(highest, mf.hookPositionFor(a * Math.PI / 180, len, 0).hookY);
+          }
+        }
+        const aimHighest = Math.min(...samples.map((p) => p.y));
+        check('魚鈎任何角度／長度都唔會高過水面', highest >= 190 && aimHighest >= 190 - 1e-6,
+          `最高 y=${highest.toFixed(1)}，畫面最高 y=${aimHighest.toFixed(1)}（水面 190）`);
+        check('收回後停喺竿頭正下方嘅水面（唔會停喺竿頭半空）', Math.abs(restAfterReel.y - 190) < 1e-6
+          && restAfterReel.tipY < 190, `y=${restAfterReel.y.toFixed(1)} 竿頭 y=${restAfterReel.tipY.toFixed(1)}`);
         check('擺動最大角度為 ±85°', Math.abs(peak - 85 * Math.PI / 180) < 0.002, `${(peak * 180 / Math.PI).toFixed(2)}°`);
         check('每邊盡頭 5% 角度內少於 0.35 秒（舊正弦 0.76 秒）', nearEnd / 2 < 0.35, `${(nearEnd / 2).toFixed(2)}s`);
         check('擺動仍然順滑（每 1/120 秒少於 0.03 rad）', maxStep < 0.03, maxStep.toFixed(4));

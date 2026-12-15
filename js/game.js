@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.240';
-import { createMusic } from './audio.js?v=1.4.240';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.240';
-import { createNet, randomPlayerId } from './net.js?v=1.4.240';
+} from './tiles.js?v=1.4.241';
+import { createMusic } from './audio.js?v=1.4.241';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.241';
+import { createNet, randomPlayerId } from './net.js?v=1.4.241';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.240';
+} from './rules.js?v=1.4.241';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.240';
+} from './abilities.js?v=1.4.241';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.240';
+} from './items.js?v=1.4.241';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -186,8 +186,6 @@ const ROD_LENGTH = 86;
 // The resting hook sits on the waterline: ROD_BASE_Y + ROD_LENGTH === WATER_TOP.
 const ROD_BASE_Y = WATER_TOP - ROD_LENGTH;
 const AIM_PREVIEW_LEN = 80;
-/** Line length over which a cast above the waterline settles onto it. */
-const HOOK_SINK_LEN = 70;
 const HOOK_SPEED_FIXED = 1;
 // The drawn rod is held still on the right; the line+hook pendulum is the only motion.
 const ROD_HOLD_ANGLE = (60 * Math.PI) / 180;
@@ -7162,10 +7160,10 @@ const MAX_SWING_ANGLE = (85 * Math.PI) / 180;
  *  whichever comes first. Keeping both caps lets a nearly sideways cast stop
  *  near the top of the sea instead of shooting off screen. */
 function maxHookLength(angle = game.rodAngle, seat = game.seat) {
-  // 1.4.238: measured from the visible rod tip, the same origin that
-  // hookPositionFor() and the aim pendulum use.
-  const { tipX, tipY } = rodTipFor(seat);
-  const toFloor = (WORLD_H - tipY) / Math.max(Math.cos(angle), 0.01);
+  // 1.4.241: measured from the swing pivot on the water under the rod tip,
+  // the same origin that hookPositionFor() and the aim pendulum use.
+  const { tipX, pivotY } = rodPivotFor(seat);
+  const toFloor = (WORLD_H - pivotY) / Math.max(Math.cos(angle), 0.01);
   const sideways = Math.sin(angle) >= 0
     ? Math.max(0, view.width - HOOK_EDGE_MARGIN - tipX)
     : Math.max(0, tipX - HOOK_EDGE_MARGIN);
@@ -7186,28 +7184,34 @@ function boatOffset(seat = game.seat) {
 }
 
 function hookPositionFor(angle, hookLen, seat = game.seat) {
-  // 1.4.238: the line hangs from the VISIBLE rod tip (rodTipFor). Before this
+  // 1.4.238: the hook belongs to the VISIBLE rod tip (rodTipFor). Before this
   // the gameplay tip was baseX ± sin(angle)·ROD_LENGTH, about 80–250 px left of
   // the drawn tip, so every returning hook parked on the left and then jumped
   // right when the aim pendulum (drawn from the visible tip) resumed.
-  const { baseX, tipX, tipY } = rodTipFor(seat);
+  // 1.4.241: the hook swings and travels around a pivot ON THE WATER directly
+  // under the visible tip (the line is still drawn from the tip itself).
+  // 1.4.239 pinned a tip-centred hook to the surface (looked stopped at the
+  // ends); 1.4.241 let it swing above the water and rest up at the tip. With
+  // the pivot on the surface the hook is never above the water, rests in the
+  // middle, and keeps moving along its arc right through both ends.
+  const { baseX, tipX, tipY, pivotY } = rodPivotFor(seat);
   // Safety net after a resize; maxHookLength() normally stops at the edge so
   // the hook reaches it without leaving the canvas.
   const hookX = Math.max(HOOK_EDGE_MARGIN, Math.min(
     view.width - HOOK_EDGE_MARGIN,
     tipX + Math.sin(angle) * hookLen,
   ));
-  // 1.4.240: within the short aim length the hook swings freely from the rod
-  // tip like a real pendulum (in 1.4.240 it was pinned to the water line at
-  // wide angles, so it crept ~20 px for ~0.8 s and looked stopped at each
-  // end). Past AIM_PREVIEW_LEN it eases down onto the surface over
-  // HOOK_SINK_LEN, so a wide cast still skims the water instead of flying
-  // off in the sky; fish live below WATER_TOP, so catches are unchanged.
-  const rawY = tipY + Math.cos(angle) * hookLen;
-  const sink = Math.max(0, Math.min(1, (hookLen - AIM_PREVIEW_LEN) / HOOK_SINK_LEN));
-  const surfaceY = Math.max(WATER_TOP, rawY);
-  const hookY = Math.min(WORLD_H - TILE_H / 2, rawY + (surfaceY - rawY) * sink);
+  const hookY = Math.max(WATER_TOP, Math.min(
+    WORLD_H - TILE_H / 2,
+    pivotY + Math.cos(angle) * hookLen,
+  ));
   return { baseX, tipX, tipY, hookX, hookY };
+}
+
+/** Swing pivot: the water surface straight below the visible rod tip. */
+function rodPivotFor(seat = game.seat) {
+  const tip = rodTipFor(seat);
+  return { ...tip, pivotY: Math.max(WATER_TOP, tip.tipY) };
 }
 
 function hookPosition() {
@@ -8197,7 +8201,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.240`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.241`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9733,7 +9737,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.240';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.241';
   });
 }
 
@@ -9745,8 +9749,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.240'),
-    load('assets/icons/fishing-rod.png?v=1.4.240'),
+    load('assets/icons/cat-on-boat.png?v=1.4.241'),
+    load('assets/icons/fishing-rod.png?v=1.4.241'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9793,13 +9797,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.240';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.241';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.240';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.241';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9841,7 +9845,7 @@ if (new URLSearchParams(location.search).has('test')) {
     handEndTitle, handEndTiles, showOverlay, matchEndMessage, isTouchOnly, selectDiscard,
     roundInfoText, getHudRoundInfo: () => hudRoundInfo, moneyText, renderStandings,
     requestRestart, startRestartVote, voteRestart, cancelRestart,
-    updateClaimTimer, maxHookLength, swingLimit, spawnFish, rodTipFor, aimPendulum, resetAimSwing,
+    updateClaimTimer, maxHookLength, swingLimit, spawnFish, rodTipFor, rodPivotFor, aimPendulum, resetAimSwing,
     renderMeldsPanel, handleCatchRequest, applyFishCaught, applySea, applyHook, renderHelpCharacters, renderHelpItems,
     // Ability regression hooks: passive fan bonus, ink overlay, 王牌 tiles.
     applyPassiveBonus, applyKingBonus, applyAbilityMoney, attachKingTiles, flowerWinForSeat,

@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.240/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.240/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.240/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.240/);
-  assert.match(readme, /\?v=1\.4\.240/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.241/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.241/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.241/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.241/);
+  assert.match(readme, /\?v=1\.4\.241/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.240/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.240/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.241/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.241/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -902,7 +902,7 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function hookPositionFor('),
     game.indexOf('function hookPosition('),
   );
-  assert.match(hook, /rodTipFor\(seat\)/);
+  assert.match(hook, /rodPivotFor\(seat\)/);
   assert.match(hook, /Math\.max\(WATER_TOP,/);
   assert.match(game, /catBoatImage/);
   assert.match(game, /rodImage/);
@@ -1102,7 +1102,7 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function maxHookLength('),
     game.indexOf('function swingLimit('),
   );
-  assert.match(maxLenFn, /rodTipFor\(seat\)/);
+  assert.match(maxLenFn, /rodPivotFor\(seat\)/);
   const loopCast = game.slice(
     game.indexOf('function gameLoop('),
     game.indexOf('function broadcastSeaSnapshot('),
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.240/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.241/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1335,7 +1335,7 @@ test('1.4.238 魚鈎收回後在停低位置繼續擺動，不會先停左邊再
   assert.match(tipFn, /\(1180 - 323\) \* s/);
   assert.match(tipFn, /\(54 - 727\) \* s/);
   const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function hookPosition()'));
-  assert.match(hook, /rodTipFor\(seat\)/);
+  assert.match(hook, /rodPivotFor\(seat\)/);
   assert.doesNotMatch(hook, /Math\.sin\(angle\) \* ROD_LENGTH/);
   const maxLen = game.slice(game.indexOf('function maxHookLength('), game.indexOf('function swingLimit('));
   assert.doesNotMatch(maxLen, /ROD_BASE_Y/);
@@ -1360,11 +1360,22 @@ test('1.4.240 瞄準魚鈎喺兩邊盡頭唔停、長頸鹿測試用完整 AI st
   const game = readFileSync('js/game.js', 'utf8');
   assert.match(game, /const AIM_SWING_SHARPNESS = 0\.99;/);
   const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function hookPosition()'));
-  assert.match(hook, /\(hookLen - AIM_PREVIEW_LEN\) \/ HOOK_SINK_LEN/);
-  assert.match(hook, /Math\.max\(WATER_TOP, rawY\)/);
+  // 1.4.241 replaced the free-swing/sink blend with a pivot on the water.
+  assert.match(hook, /pivotY \+ Math\.cos\(angle\) \* hookLen/);
   const peek = readFileSync('tests/browser-giraffe-peek.test.html', 'utf8');
   assert.doesNotMatch(peek, /aiStates\[1\] = \{ hand:/);
   assert.match(peek, /Object\.assign\(mf\.createAiState\(1\)/);
+});
+
+test('1.4.241 魚鈎以竿頭正下方水面為擺動中心，永不高過水面', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  assert.match(game, /function rodPivotFor\(seat = game\.seat\)/);
+  assert.match(game, /pivotY: Math\.max\(WATER_TOP, tip\.tipY\)/);
+  const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function rodPivotFor('));
+  assert.match(hook, /Math\.max\(WATER_TOP, Math\.min\(/);
+  assert.doesNotMatch(hook, /HOOK_SINK_LEN|rawY/);
+  const maxLen = game.slice(game.indexOf('function maxHookLength('), game.indexOf('function swingLimit('));
+  assert.match(maxLen, /WORLD_H - pivotY/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

@@ -1,6 +1,14 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.240** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-15 · 版本 **1.4.241** · 主分支 `main`（已推送上線）
+
+## 1.4.241
+
+- Date: 2026-12-15 · Version: 1.4.241
+- 用戶回報（附截圖）：1.4.240 後魚鈎可以瞄到水面以上，收回後永遠停在右邊竿頭、對住天。
+- 原因：1.4.240 為了讓鈎在盡頭不停，線長 ≤ 80 時取消水面下限，鈎由竿頭（水面上 55 px）自由擺動，所以會高過水面，線長 0 時就停在竿頭半空。
+- 修正：新增 `rodPivotFor(seat)` = 竿頭 x、`pivotY = Math.max(WATER_TOP, tipY)`。`hookPositionFor()` 改為 `pivotY + cos·len`（仍保留 `Math.max(WATER_TOP, …)` 安全下限），`maxHookLength()` 由 `pivotY` 計；移除 `HOOK_SINK_LEN`／`rawY` 過渡。釣線仍由竿頭畫到鈎。擺動曲線（0.99、±85°、中間隨機方向開始）不變。
+- Verification: hkma-ui 22/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 17/0、giraffe-peek 43/0（無 pageerror）、abilities-all 49/0、item-drop 30/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。截圖確認靜止時鈎垂直掛在竿頭下水面、擺到左盡頭時在水中。
 
 ## 1.4.240
 
@@ -456,7 +464,7 @@ git diff --cached --check
 下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-hook-return.test.html`（1.4.238–1.4.240，16 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、闊角度拋竿貼水面。需實時 rAF（Playwright），dump-dom 不行。
+- `tests/browser-hook-return.test.html`（1.4.238–1.4.241，17 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回停在竿頭正下方水面。需實時 rAF（Playwright），dump-dom 不行。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
