@@ -231,6 +231,8 @@ stay true.
   returns under the drawn tip and resumes swinging there (`tests/browser-hook-return.test.html`).
   Aim swing: `aimPendulum()` is a rounded triangle wave (±85°, `AIM_SWING_SHARPNESS` 0.97); entering
   `AWAIT_CAST` calls `resetAimSwing()` so it restarts from the middle in a random direction.
+  Up to `AIM_PREVIEW_LEN` the hook hangs freely from the tip (no water-line clamp, otherwise it
+  appears to stop at the ends); longer lines ease onto the surface over `HOOK_SINK_LEN`.
 - **Theme.** Jade (`--jade-btn` #1f7a4d) + gold. 胡／碰／上／槓 claim buttons are red #c62828; red
   is otherwise only for money losses, 莊 and 紅中. Menu buttons are white until hover/focus, then
   jade; `#menuHelp`/`#menuSettings` hover/focus must also set `background: var(--jade-btn)`.

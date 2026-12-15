@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.239/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.239/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.239/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.239/);
-  assert.match(readme, /\?v=1\.4\.239/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.240/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.240/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.240/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.240/);
+  assert.match(readme, /\?v=1\.4\.240/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -735,8 +735,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.239/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.239/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.240/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.240/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1177,7 +1177,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.239/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.240/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1354,6 +1354,17 @@ test('1.4.239 瞄準由中間隨機方向開始、盡頭少停留、擺幅 ±85�
   assert.match(game, /game\.aimClock = Math\.random\(\) < 0\.5 \? 0 : Math\.PI \* AIM_SWING_PERIOD_DIV;/);
   const setStateFn = game.slice(game.indexOf('function setState('), game.indexOf('function setStatus('));
   assert.match(setStateFn, /next === S\.AWAIT_CAST && game\.state !== S\.AWAIT_CAST\) resetAimSwing\(\)/);
+});
+
+test('1.4.240 瞄準魚鈎喺兩邊盡頭唔停、長頸鹿測試用完整 AI state', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  assert.match(game, /const AIM_SWING_SHARPNESS = 0\.99;/);
+  const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function hookPosition()'));
+  assert.match(hook, /\(hookLen - AIM_PREVIEW_LEN\) \/ HOOK_SINK_LEN/);
+  assert.match(hook, /Math\.max\(WATER_TOP, rawY\)/);
+  const peek = readFileSync('tests/browser-giraffe-peek.test.html', 'utf8');
+  assert.doesNotMatch(peek, /aiStates\[1\] = \{ hand:/);
+  assert.match(peek, /Object\.assign\(mf\.createAiState\(1\)/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

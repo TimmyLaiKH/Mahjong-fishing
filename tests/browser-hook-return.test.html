@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-2" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-3" title="遊戲"></iframe>
   <script>
     // 1.4.238: the hook used to park on the LEFT after reeling in (gameplay tip
     // ≠ drawn rod tip) and jump right when aiming resumed. Record the drawn
@@ -120,7 +120,7 @@
         check('恢復擺動時預覽線長由 0 開始', game.aimPreviewLen === 0, String(game.aimPreviewLen));
         let peak = 0; let nearEnd = 0; let n = 0; let maxStep = 0; let prev = null;
         const dt = 1 / 120;
-        for (let c = 0; c < 2 * Math.PI * 0.98; c += dt) {
+        for (let c = 0; c < 2 * Math.PI * 0.94; c += dt) {
           game.aimClock = c;
           const a = mf.aimPendulum();
           peak = Math.max(peak, Math.abs(a));
@@ -128,8 +128,20 @@
           if (prev !== null) maxStep = Math.max(maxStep, Math.abs(a - prev));
           prev = a; n += 1;
         }
+        // 1.4.240: the drawn hook (not just the angle) must keep moving at the
+        // ends; 1.4.239 pinned it to the water line and it crawled for ~0.8 s.
+        let slow = 0; let last = null;
+        for (let c = 0; c < 2 * Math.PI * 0.94; c += dt) {
+          game.aimClock = c;
+          const h = mf.hookPositionFor(mf.aimPendulum(), 80, 0);
+          if (last) { const v = Math.hypot(h.hookX - last.hookX, h.hookY - last.hookY) / dt; if (v < 25) slow += dt; }
+          last = h;
+        }
+        check('魚鈎去到兩邊盡頭唔會停（每邊慢過 25px/s 少於 0.15 秒）', slow / 2 < 0.15, `${(slow / 2).toFixed(2)}s`);
+        const wide = mf.hookPositionFor(85 * Math.PI / 180, 400, 0);
+        check('闊角度拋竿仍然貼住水面（唔會飛上天）', Math.abs(wide.hookY - 190) < 1e-6, String(wide.hookY));
         check('擺動最大角度為 ±85°', Math.abs(peak - 85 * Math.PI / 180) < 0.002, `${(peak * 180 / Math.PI).toFixed(2)}°`);
-        check('每邊盡頭停留少於 0.5 秒（舊正弦約 0.76 秒）', nearEnd / 2 < 0.5, `${(nearEnd / 2).toFixed(2)}s`);
+        check('每邊盡頭 5% 角度內少於 0.35 秒（舊正弦 0.76 秒）', nearEnd / 2 < 0.35, `${(nearEnd / 2).toFixed(2)}s`);
         check('擺動仍然順滑（每 1/120 秒少於 0.03 rad）', maxStep < 0.03, maxStep.toFixed(4));
         const tip = mf.rodTipFor(0);
         const pos = mf.hookPositionFor(0.3, 0, 0);

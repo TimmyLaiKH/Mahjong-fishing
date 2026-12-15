@@ -1,6 +1,14 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.239** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-15 · 版本 **1.4.240** · 主分支 `main`（已推送上線）
+
+## 1.4.240
+
+- Date: 2026-12-15 · Version: 1.4.240
+- 用戶要求：(1) 修正長頸鹿偷看測試頁 console 的 `angle` 錯誤；(2) 魚鈎去到兩邊盡頭唔好停，要繼續擺。
+- (1) 原因：`tests/browser-giraffe-peek.test.html` 2b 步驟設 `aiStates[1] = { hand }`（無 `rod`／`seat`），下一次 `draw()`（ResizeObserver 觸發）時 `renderGhostRods()` → `aiHookPosition()` 讀 `state.rod.angle` 出錯。改用 `Object.assign(mf.createAiState(1), { hand })`。生產碼未改。
+- (2) 原因：1.4.239 的瞄準預覽用 `hookPositionFor()`，其 Y 下限 `WATER_TOP` 在 47° 以外把鈎壓在水面（竿頭在水面上 55 px，線長 80），47°→85° 期間鈎只移動約 20 px，每邊約 0.8 秒看似停住。修正：`hookPositionFor()` 線長 ≤ `AIM_PREVIEW_LEN` 時不壓水面，之後在 `HOOK_SINK_LEN = 70` 內線性過渡到 `Math.max(WATER_TOP, rawY)`；`AIM_SWING_SHARPNESS` 0.99、`AIM_SWING_PERIOD_DIV` 0.94。收線完成（線長 0）時鈎停在竿頭本身。
+- Verification: hkma-ui 21/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 16/0、giraffe-peek 43/0（無 pageerror）、abilities-all 49/0、item-drop 30/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。
 
 ## 1.4.239
 
@@ -8,7 +16,7 @@
 - 用戶滿意 1.4.238（魚鈎收回停在中間），再要求：(1) 恢復擺動時由中間向左或右隨機開始；(2) 去到左右盡頭停留太耐；(3) 盡頭角度唔夠，釣唔到太側邊的牌。
 - 實作：`aimPendulum()` 改為 `asin(AIM_SWING_SHARPNESS·sin(aimClock/AIM_SWING_PERIOD_DIV))/asin(k)·AIM_SWING_AMPLITUDE`（k=0.97、除數 0.98、擺幅 85°）；新增 `resetAimSwing()`（`aimClock` 隨機設 0 或 π·0.98，`aimPreviewLen = 0`），`setState()` 由非 `AWAIT_CAST` 進入 `AWAIT_CAST` 時呼叫。`__mf` 匯出 `aimPendulum`、`resetAimSwing`。AI 魚竿擺動邏輯未改。
 - 數據：盡頭 5% 內停留 0.76 s → 0.38 s；中間角速度 1.17 → 1.06 rad/s；週期 7.5 → 6.2 s。
-- 已知（非本版造成）：`browser-giraffe-peek` 會在 console 報一次 `Cannot read properties of undefined (reading 'angle')`，1.4.237 已存在，源自測試的假 AI state，43 項仍全過。
+- 已知（非本版造成）：`browser-giraffe-peek` 會在 console 報一次 `Cannot read properties of undefined (reading 'angle')`——1.4.240 已修正。
 - Verification: hkma-ui 20/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 14/0、abilities-all 49/0、giraffe-peek 43/0、item-drop 30/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。
 
 ## 1.4.238
@@ -448,7 +456,7 @@ git diff --cached --check
 下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-hook-return.test.html`（1.4.238／1.4.239，14 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭停留 < 0.5 秒。需實時 rAF（Playwright），dump-dom 不行。
+- `tests/browser-hook-return.test.html`（1.4.238–1.4.240，16 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、闊角度拋竿貼水面。需實時 rAF（Playwright），dump-dom 不行。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：

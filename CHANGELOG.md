@@ -1,3 +1,10 @@
+## 1.4.240
+
+- 瞄準魚鈎去到左右盡頭唔再停低：1.4.239 起瞄準預覽沿用遊戲判定的「水面下限」，擺到約 47° 以外時鈎被壓在水面，只能慢慢移動約 20 px，每邊約 0.8 秒看似停住。現在線長在 `AIM_PREVIEW_LEN`（80）以內時魚鈎由竿頭自由擺動；拋竿超過 80 後在 `HOOK_SINK_LEN`（70）內逐漸落到水面，所以闊角度拋竿仍會貼水面前進。轉向亦更快（`AIM_SWING_SHARPNESS` 0.97 → 0.99，週期約 5.9 秒）。每邊慢過 25 px/s 的時間：0.78 秒 → 0.08 秒。
+- 長頸鹿偷看測試頁：2b 步驟用只有 `{ hand }` 的假 AI state，`renderGhostRods()` 畫對手魚竿時讀 `state.rod.angle` 出錯；改用 `Object.assign(mf.createAiState(1), { hand })`，console 不再報錯。
+- 測試：hkma-ui 新增 1.4.240 測試；`browser-hook-return` 增至 16 項（盡頭不停、闊角度拋竿貼水面）。
+- 驗證：Node 及瀏覽器測試全部通過，giraffe-peek 無 console 錯誤。
+
 ## 1.4.239
 
 - 瞄準擺動：每次回到「可以拋竿」（收線後、出牌後、新一局）時，魚鈎由正中間開始，隨機向左或向右擺（`resetAimSwing()`，在 `setState()` 進入 `AWAIT_CAST` 時呼叫）。

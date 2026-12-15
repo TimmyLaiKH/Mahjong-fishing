@@ -81,7 +81,11 @@
         check('偷看卡片在畫面上方', win.getComputedStyle(panel).top !== '50%');
 
         // 2b. 期限內對方出牌／抓牌後，卡片內容要跟著變，期限不變。
-        mf.game.aiStates[1] = { hand: mf.handFrom(['W2', 'W3', 'W4', 'T5', 'T6', 'B7', 'B8', 'B9', 'E', 'S']) };
+        // 1.4.240: a full AI state (with rod/seat); a bare { hand } made
+        // renderGhostRods() throw "reading 'angle'" on the next draw.
+        mf.game.aiStates[1] = Object.assign(mf.createAiState(1), {
+          hand: mf.handFrom(['W2', 'W3', 'W4', 'T5', 'T6', 'B7', 'B8', 'B9', 'E', 'S']),
+        });
         mf.deliverPeek(0, 1, mf.peekSnapshotFor(1), 'test-peek-2');
         const untilBefore = mf.game.pendingPeek.until;
         const countBefore = panel.querySelectorAll('.peek-tiles > *').length;
