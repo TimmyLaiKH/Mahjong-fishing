@@ -11,7 +11,7 @@
 </head>
 <body>
   <pre id="result">測試中…</pre>
-  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-4" title="遊戲"></iframe>
+  <iframe id="game" src="../index.html?test=1&v=browser-hook-return-5" title="遊戲"></iframe>
   <script>
     // 1.4.238: the hook used to park on the LEFT after reeling in (gameplay tip
     // ≠ drawn rod tip) and jump right when aiming resumed. Record the drawn
@@ -58,6 +58,7 @@
 
       const at = (ms, fn) => setTimeout(() => { try { fn(); } catch (e) { errors.push(String(e)); } }, ms);
       let restAfterReel = null;
+      let homeSample = null;
       let castIndex = 0;
       let resumeIndex = 0;
       at(1200, () => { castIndex = samples.length; mf.startCast(); });
@@ -65,6 +66,7 @@
         if (game.state === mf.S.CASTING || game.state === mf.S.REELING) { setTimeout(waitReturn, 30); return; }
         // Like catching a tile: rod is home while the player must discard.
         mf.setState(mf.S.AWAIT_DISCARD);
+        homeSample = { ...game.drawnHook };
         setTimeout(() => {
           restAfterReel = { ...game.drawnHook };
           resumeIndex = samples.length;
@@ -92,8 +94,18 @@
         check('有經歷 拋竿→收線→等待→瞄準', samples.some((s) => s.state === mf.S.REELING)
           && samples.some((s) => s.state === mf.S.AWAIT_DISCARD), '');
         check('魚鈎每格移動不超過速度×時間（無瞬移／彈位）', worstRatio <= 1, `${maxJump.toFixed(1)}px @ ${where}`);
+        // 1.4.242: a waiting hook settles back toward hanging straight down.
         const restDx = restAfterReel.x - restAfterReel.tipX;
-        check('收回後停在竿頭正下方（不會停在左邊）', Math.abs(restDx) < 1, `dx=${restDx.toFixed(2)}`);
+        const homeDx = homeSample.x - homeSample.tipX;
+        check('等待時魚鈎慢慢回到竿頭正下方（不會停在左邊）',
+          Math.abs(restDx) < 15 && Math.abs(restDx) <= Math.abs(homeDx) + 1e-6,
+          `收回時 dx=${homeDx.toFixed(1)} → 等待後 dx=${restDx.toFixed(1)}`);
+        // 1.4.242: the string has one fixed length whenever the line is wound in.
+        const wound = samples.filter((p) => p.state !== mf.S.CASTING && p.state !== mf.S.REELING);
+        const lens = wound.map((p) => Math.hypot(p.x - p.tipX, p.y - p.tipY));
+        const minL = Math.min(...lens); const maxL = Math.max(...lens);
+        check('擺動／等待時魚絲長度固定 135px（唔會中間長兩邊短）', wound.length > 30 && minL > 134 && maxL < 136,
+          `${minL.toFixed(1)}–${maxL.toFixed(1)}px（${wound.length} 格）`);
         const rel = (s) => ({ x: s.x - s.tipX, y: s.y - s.tipY });
         const dist = (a, b) => Math.hypot(rel(a).x - rel(b).x, rel(a).y - rel(b).y);
         const castJump = dist(samples[castIndex], samples[castIndex - 1]);
@@ -106,6 +118,7 @@
         const startDir = (r) => {
           win.Math.random = () => r;
           try {
+            game.hookAim = 0;
             mf.setState(mf.S.AWAIT_DISCARD);
             mf.setState(mf.S.AWAIT_CAST);
             const a0 = mf.aimPendulum();
@@ -117,7 +130,19 @@
         const right = startDir(0.1);
         check('恢復擺動由正中間開始', Math.abs(left.a0) < 1e-9 && Math.abs(right.a0) < 1e-9, `${left.a0} / ${right.a0}`);
         check('隨機向左或向右開始擺', left.d < 0 && right.d > 0, `${left.d.toFixed(3)} / ${right.d.toFixed(3)}`);
-        check('恢復擺動時預覽線長由 0 開始', game.aimPreviewLen === 0, String(game.aimPreviewLen));
+        game.hookAim = 0.5;
+        mf.setState(mf.S.AWAIT_DISCARD);
+        mf.setState(mf.S.AWAIT_CAST);
+        check('恢復擺動由魚鈎現時角度繼續（唔會彈位）', Math.abs(mf.aimPendulum() - 0.5) < 1e-6
+          && Math.abs(game.hookAim - 0.5) < 1e-6, mf.aimPendulum().toFixed(4));
+        let arcMin = Infinity; let arcMax = 0; let arcHigh = Infinity;
+        for (let a = -85; a <= 85; a += 1) {
+          const h = mf.hookPositionFor(a * Math.PI / 180, 0, 0);
+          const L = Math.hypot(h.hookX - h.tipX, h.hookY - h.tipY);
+          arcMin = Math.min(arcMin, L); arcMax = Math.max(arcMax, L); arcHigh = Math.min(arcHigh, h.hookY);
+        }
+        check('±85° 每個瞄準角度魚絲長度一樣', arcMax - arcMin < 1e-6, `${arcMin.toFixed(2)}–${arcMax.toFixed(2)}px`);
+        check('兩邊盡頭魚鈎仍喺水面下 ≥10px', arcHigh >= 200 - 1e-6, `最高 y=${arcHigh.toFixed(1)}`);
         let peak = 0; let nearEnd = 0; let n = 0; let maxStep = 0; let prev = null;
         const dt = 1 / 120;
         for (let c = 0; c < 2 * Math.PI * 0.94; c += dt) {
@@ -133,7 +158,7 @@
         let slow = 0; let last = null;
         for (let c = 0; c < 2 * Math.PI * 0.94; c += dt) {
           game.aimClock = c;
-          const h = mf.hookPositionFor(mf.aimPendulum(), 80, 0);
+          const h = mf.hookPositionFor(mf.aimPendulum(), 0, 0);
           if (last) { const v = Math.hypot(h.hookX - last.hookX, h.hookY - last.hookY) / dt; if (v < 25) slow += dt; }
           last = h;
         }
@@ -148,14 +173,17 @@
         const aimHighest = Math.min(...samples.map((p) => p.y));
         check('魚鈎任何角度／長度都唔會高過水面', highest >= 190 && aimHighest >= 190 - 1e-6,
           `最高 y=${highest.toFixed(1)}，畫面最高 y=${aimHighest.toFixed(1)}（水面 190）`);
-        check('收回後停喺竿頭正下方嘅水面（唔會停喺竿頭半空）', Math.abs(restAfterReel.y - 190) < 1e-6
+        check('收回後魚鈎喺水中（唔會停喺竿頭半空）', restAfterReel.y > 190
           && restAfterReel.tipY < 190, `y=${restAfterReel.y.toFixed(1)} 竿頭 y=${restAfterReel.tipY.toFixed(1)}`);
         check('擺動最大角度為 ±85°', Math.abs(peak - 85 * Math.PI / 180) < 0.002, `${(peak * 180 / Math.PI).toFixed(2)}°`);
         check('每邊盡頭 5% 角度內少於 0.35 秒（舊正弦 0.76 秒）', nearEnd / 2 < 0.35, `${(nearEnd / 2).toFixed(2)}s`);
         check('擺動仍然順滑（每 1/120 秒少於 0.03 rad）', maxStep < 0.03, maxStep.toFixed(4));
         const tip = mf.rodTipFor(0);
         const pos = mf.hookPositionFor(0.3, 0, 0);
-        check('遊戲判定位置與畫面竿頭同一原點', Math.abs(pos.hookX - tip.tipX) < 1e-6, '');
+        const start = mf.hookStartFor(0.3, 0);
+        const hang = mf.hookStartFor(0, 0);
+        check('遊戲判定位置與畫面魚鈎同一原點（掛喺竿頭）', Math.abs(pos.hookX - start.startX) < 1e-6
+          && Math.abs(hang.startX - tip.tipX) < 1e-6 && Math.abs(hang.startY - tip.tipY - 135) < 1e-6, '');
         check('沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
         const failed = lines.filter((l) => l.startsWith('FAIL')).length;
         output.textContent = `${lines.join('\n')}\n結果：${lines.length - failed} 通過，${failed} 失敗`;

@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.241/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.241/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.241/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.241/);
-  assert.match(readme, /\?v=1\.4\.241/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.242/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.242/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.242/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.242/);
+  assert.match(readme, /\?v=1\.4\.242/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -483,8 +483,9 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.195: reverted to 1.4.193 rod behaviour (user preferred it). The
   // 1.4.194 single-clock unification was broken in real play, so restore the
   // original rodDir swing + pendulum visual while keeping the frozen aimClock.
-  assert.match(game, /game\.rodAngle = aimPendulum\(\);[\s\S]{0,200}game\.hookLen = game\.aimPreviewLen;/);
-  assert.match(game, /const pendulum = aimPendulum\(\);/);
+  // 1.4.242: the cast starts from the hanging hook (hookLen 0) along hookAim.
+  assert.match(game, /game\.rodAngle = aimPendulum\(\);[\s\S]{0,200}game\.hookLen = 0;/);
+  assert.match(game, /game\.hookAim = aimPendulum\(\);/);
   assert.match(game, /game\.aimClock = \(game\.aimClock \?\? 0\) \+ dt;/);
   assert.match(game, /const theta = \(game\.aimClock \?\? 0\) \/ AIM_SWING_PERIOD_DIV;/);
   assert.match(game, /game\.rodAngle \+= game\.rodDir/);
@@ -735,8 +736,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.241/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.241/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.242/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.242/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -902,7 +903,7 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function hookPositionFor('),
     game.indexOf('function hookPosition('),
   );
-  assert.match(hook, /rodPivotFor\(seat\)/);
+  assert.match(hook, /hookStartFor\(angle, seat\)/);
   assert.match(hook, /Math\.max\(WATER_TOP,/);
   assert.match(game, /catBoatImage/);
   assert.match(game, /rodImage/);
@@ -944,13 +945,11 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function drawRod('),
     game.indexOf('function draw(dt)'),
   );
-  assert.match(rodDraw128, /game\.aimPreviewLen/);
-  assert.match(game, /AIM_PREVIEW_LEN = 80;/);
-  assert.match(rodDraw128, /game\.state === S\.AWAIT_CAST/);
+  // 1.4.242: the aim preview length was replaced by a constant string length.
+  assert.doesNotMatch(game, /aimPreviewLen|AIM_PREVIEW_LEN/);
+  assert.doesNotMatch(rodDraw128, /previewLen/);
   // 1.4.138: ease the aim-preview length so the hook never teleports from the tip.
-  assert.match(game, /aimPreviewLen: 0/);
-  assert.match(game, /const aimTarget = game\.state === S\.AWAIT_CAST \? AIM_PREVIEW_LEN : 0;/);
-  assert.match(game, /game\.aimPreviewLen \+= \(aimTarget - game\.aimPreviewLen\)/);
+  assert.match(game, /hookAim: 0/);
   // 1.4.133: line attaches to the rod tip; hook swings with the rod to aim.
   // 1.4.134: string+hook pendulum on their own clock, attached to the rod tip.
   assert.match(game, /motionSpeedFactor\(\)/);
@@ -959,7 +958,8 @@ test('玩家版本與 cachebust 已更新', () => {
   assert.match(game, /const theta = \(game\.aimClock \?\? 0\) \/ AIM_SWING_PERIOD_DIV;/);
   assert.doesNotMatch(game, /seconds \/ 1\.2 \* motionSpeedFactor/);
   // 1.4.238: the aim preview uses the same hookPositionFor() geometry as the cast.
-  assert.match(rodDraw128, /const aim = hookPositionFor\(pendulum, previewLen, game\.seat\)/);
+  // 1.4.242: drawRod draws the hook exactly where gameplay puts it.
+  assert.match(rodDraw128, /const hookX = gameHookX;/);
   // 1.4.196: the string and the hook are ONE object. drawRod hands the visible
   // rod tip and the live hook point to a single path helper instead of stroking
   // a line and pasting a separate 🪝 glyph on the end.
@@ -986,7 +986,6 @@ test('玩家版本與 cachebust 已更新', () => {
   );
   assert.match(game, /ROD_HOLD_ANGLE = /);
   assert.match(rodDraw136, /ROD_HOLD_ANGLE/);
-  assert.match(rodDraw136, /const pendulum = aimPendulum\(\);/);
   // 1.4.137: rod held higher; cast launches along the visible aim direction.
   assert.match(game, /ROD_HOLD_ANGLE = \(60 \* Math\.PI\) \/ 180/);
   assert.match(game, /function aimPendulum\(/);
@@ -1102,7 +1101,7 @@ test('玩家版本與 cachebust 已更新', () => {
     game.indexOf('function maxHookLength('),
     game.indexOf('function swingLimit('),
   );
-  assert.match(maxLenFn, /rodPivotFor\(seat\)/);
+  assert.match(maxLenFn, /hookStartFor\(angle, seat\)/);
   const loopCast = game.slice(
     game.indexOf('function gameLoop('),
     game.indexOf('function broadcastSeaSnapshot('),
@@ -1177,7 +1176,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.241/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.242/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1335,14 +1334,14 @@ test('1.4.238 魚鈎收回後在停低位置繼續擺動，不會先停左邊再
   assert.match(tipFn, /\(1180 - 323\) \* s/);
   assert.match(tipFn, /\(54 - 727\) \* s/);
   const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function hookPosition()'));
-  assert.match(hook, /rodPivotFor\(seat\)/);
+  assert.match(hook, /hookStartFor\(angle, seat\)/);
   assert.doesNotMatch(hook, /Math\.sin\(angle\) \* ROD_LENGTH/);
   const maxLen = game.slice(game.indexOf('function maxHookLength('), game.indexOf('function swingLimit('));
   assert.doesNotMatch(maxLen, /ROD_BASE_Y/);
   const rodDraw = game.slice(game.indexOf('function drawRod('), game.indexOf('function draw(dt)'));
-  assert.match(rodDraw, /const aim = hookPositionFor\(pendulum, previewLen, game\.seat\)/);
+  assert.match(rodDraw, /const hookX = gameHookX;/);
   const cast = game.slice(game.indexOf('function startCast('), game.indexOf('function fishAuthority('));
-  assert.match(cast, /game\.hookLen = game\.aimPreviewLen;/);
+  assert.match(cast, /game\.hookLen = 0;/);
 });
 
 test('1.4.239 瞄準由中間隨機方向開始、盡頭少停留、擺幅 ±85°', () => {
@@ -1351,7 +1350,8 @@ test('1.4.239 瞄準由中間隨機方向開始、盡頭少停留、擺幅 ±85�
   assert.match(fn, /Math\.asin\(AIM_SWING_SHARPNESS \* Math\.sin\(theta\)\)/);
   assert.doesNotMatch(fn, /\* 1\.4;/);
   assert.match(game, /const AIM_SWING_AMPLITUDE = \(85 \* Math\.PI\) \/ 180;/);
-  assert.match(game, /game\.aimClock = Math\.random\(\) < 0\.5 \? 0 : Math\.PI \* AIM_SWING_PERIOD_DIV;/);
+  // 1.4.242: resumes from the current hook angle (≈ middle after a wait), random direction.
+  assert.match(game, /game\.aimClock = \(Math\.random\(\) < 0\.5 \? phase : Math\.PI - phase\) \* AIM_SWING_PERIOD_DIV;/);
   const setStateFn = game.slice(game.indexOf('function setState('), game.indexOf('function setStatus('));
   assert.match(setStateFn, /next === S\.AWAIT_CAST && game\.state !== S\.AWAIT_CAST\) resetAimSwing\(\)/);
 });
@@ -1360,8 +1360,8 @@ test('1.4.240 瞄準魚鈎喺兩邊盡頭唔停、長頸鹿測試用完整 AI st
   const game = readFileSync('js/game.js', 'utf8');
   assert.match(game, /const AIM_SWING_SHARPNESS = 0\.99;/);
   const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function hookPosition()'));
-  // 1.4.241 replaced the free-swing/sink blend with a pivot on the water.
-  assert.match(hook, /pivotY \+ Math\.cos\(angle\) \* hookLen/);
+  // 1.4.241 replaced the free-swing/sink blend; 1.4.242 hangs it from the tip.
+  assert.match(hook, /startY \+ Math\.cos\(angle\) \* hookLen/);
   const peek = readFileSync('tests/browser-giraffe-peek.test.html', 'utf8');
   assert.doesNotMatch(peek, /aiStates\[1\] = \{ hand:/);
   assert.match(peek, /Object\.assign\(mf\.createAiState\(1\)/);
@@ -1369,13 +1369,28 @@ test('1.4.240 瞄準魚鈎喺兩邊盡頭唔停、長頸鹿測試用完整 AI st
 
 test('1.4.241 魚鈎以竿頭正下方水面為擺動中心，永不高過水面', () => {
   const game = readFileSync('js/game.js', 'utf8');
-  assert.match(game, /function rodPivotFor\(seat = game\.seat\)/);
-  assert.match(game, /pivotY: Math\.max\(WATER_TOP, tip\.tipY\)/);
-  const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function rodPivotFor('));
+  // 1.4.242 replaced rodPivotFor with hookStartFor (constant string length).
+  assert.doesNotMatch(game, /function rodPivotFor\(/);
+  const hook = game.slice(game.indexOf('function hookPositionFor('), game.indexOf('function hookStartFor('));
   assert.match(hook, /Math\.max\(WATER_TOP, Math\.min\(/);
   assert.doesNotMatch(hook, /HOOK_SINK_LEN|rawY/);
   const maxLen = game.slice(game.indexOf('function maxHookLength('), game.indexOf('function swingLimit('));
-  assert.match(maxLen, /WORLD_H - pivotY/);
+  assert.match(maxLen, /WORLD_H - startY/);
+});
+
+test('1.4.242 魚絲擺動時長度固定，唔會中間長兩邊短', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  assert.match(game, /const AIM_STRING_LEN = 135;/);
+  assert.match(game, /const HOOK_WATER_MARGIN = 10;/);
+  const start = game.slice(game.indexOf('function hookStartFor('), game.indexOf('function hookPosition()'));
+  assert.match(start, /tip\.tipX \+ Math\.sin\(swing\) \* AIM_STRING_LEN/);
+  assert.match(start, /tip\.tipY \+ Math\.cos\(swing\) \* AIM_STRING_LEN/);
+  assert.match(start, /WATER_TOP \+ HOOK_WATER_MARGIN - tip\.tipY/);
+  assert.match(game, /hookPositionFor\(game\.hookAim \?\? game\.rodAngle, game\.hookLen, game\.seat\)/);
+  assert.match(game, /game\.hookAim = \(game\.hookAim \?\? 0\) \* Math\.exp\(-HOOK_SETTLE_RATE \* dt\)/);
+  const reset = game.slice(game.indexOf('function resetAimSwing('), game.indexOf('const MAX_FISH'));
+  assert.match(reset, /game\.hookAim/);
+  assert.doesNotMatch(reset, /aimPreviewLen/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

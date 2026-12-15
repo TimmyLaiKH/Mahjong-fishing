@@ -231,9 +231,12 @@ stay true.
   returns under the drawn tip and resumes swinging there (`tests/browser-hook-return.test.html`).
   Aim swing: `aimPendulum()` is a rounded triangle wave (±85°, `AIM_SWING_SHARPNESS` 0.97); entering
   `AWAIT_CAST` calls `resetAimSwing()` so it restarts from the middle in a random direction.
-  The hook swings and casts around `rodPivotFor(seat)` — the water surface straight under the
-  visible tip — so it is never above the water, rests in the middle, and never stalls at the ends
-  (a tip-centred hook clamped to the water looked stopped; an unclamped one rose into the sky).
+  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (135) from the
+  visible tip (`hookStartFor(angle, seat)`); the ±85° aim maps to a string angle that keeps the hook
+  `HOOK_WATER_MARGIN` under the water, and a cast pays out `hookLen` from there along the aim angle.
+  `game.hookAim` is the angle used by `hookPosition()` (aim pendulum / cast angle / settling to 0
+  while waiting). Don't swing round a point on the water (1.4.241: string length varied 135→93 px),
+  clamp a tip-centred hook to the water (looked stopped) or swing it unclamped (rose into the sky).
 - **Theme.** Jade (`--jade-btn` #1f7a4d) + gold. 胡／碰／上／槓 claim buttons are red #c62828; red
   is otherwise only for money losses, 莊 and 紅中. Menu buttons are white until hover/focus, then
   jade; `#menuHelp`/`#menuSettings` hover/focus must also set `background: var(--jade-btn)`.

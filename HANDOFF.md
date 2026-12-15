@@ -1,6 +1,14 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.241** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-15 · 版本 **1.4.242** · 主分支 `main`（已推送上線）
+
+## 1.4.242
+
+- Date: 2026-12-15 · Version: 1.4.242
+- 用戶回報（英文）：魚鈎擺動時魚絲長度會變，去到中間最長、兩邊最短，想佢永遠一樣長。
+- 原因：1.4.241 嘅 `rodPivotFor()` 以竿頭正下方水面為圓心擺動，但魚絲由竿頭（水面上約 55 px）畫到鈎，所以可見魚絲中間約 135 px、兩邊約 93 px。
+- 修正：新增 `AIM_STRING_LEN = 135`、`HOOK_WATER_MARGIN = 10`、`HOOK_SETTLE_RATE = 3` 同 `hookStartFor(angle, seat)`：未放線時鈎喺以竿頭為圓心、半徑 135 嘅圓上，±85° 瞄準角線性對應到最闊約 ±61°（兩邊鈎 y ≥ 200，水面 190）。`hookPositionFor()` = 掛鈎位置 + `hookLen`·(sin, cos) 瞄準角，`maxHookLength()` 由掛鈎位置計。新增 `game.hookAim`（`hookPosition()` 用）：AWAIT_CAST 時 = `aimPendulum()`，拋竿時 = `rodAngle`，其他等待狀態以 `exp(-3·dt)` 回到 0。`resetAimSwing()` 反推 `aimPendulum()`，由現時 `hookAim` 隨機方向繼續。`startCast` 改 `hookLen = 0`。`drawRod()` 直接用遊戲位置；移除 `AIM_PREVIEW_LEN`／`aimPreviewLen`／`rodPivotFor()`。
+- Verification: hkma-ui 23/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 20/0（魚絲 135.0–135.0 px，211 格）、giraffe-peek 43/0、abilities-all 49/0、item-drop 30/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。截圖確認中間同左盡頭魚絲都係 135 px、鈎喺水中。
 
 ## 1.4.241
 
@@ -464,7 +472,7 @@ git diff --cached --check
 下列瀏覽器回歸頁可用（不必每次都跑，但改到相關路徑要跑）：
 
 - `tests/browser-ai-discard.test.html`：AI 強制出牌。
-- `tests/browser-hook-return.test.html`（1.4.238–1.4.241，17 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回停在竿頭正下方水面。需實時 rAF（Playwright），dump-dom 不行。
+- `tests/browser-hook-return.test.html`（1.4.238–1.4.242，20 項）：魚鈎拋竿→收線→等出牌→再瞄準逐格位置，不可瞬移、收回停在畫面竿頭正下方；恢復擺動由中間隨機方向開始、±85°、盡頭不停（每邊慢過 25 px/s < 0.15 秒）、任何角度／長度不高過水面、收回後鈎喺水中；1.4.242 起未放線時每格魚絲長度固定 135±1 px、±85° 每個角度長度一樣、等待時回到中間、恢復擺動由現時角度繼續。需實時 rAF（Playwright），dump-dom 不行。
 - `tests/browser-giraffe-peek.test.html`：選目標彈窗、角色圖示／門風、海底不停、手牌＋副露卡片、
   5 秒關閉與即時更新、被偷看提示、冷卻提示、按鈕尺寸與跳動、回主選單移除按鈕、企鵝選牌冰凍／
   8 秒停住／只有施術企鵝能鉤／碰撞即收竿／60 秒 CD／旋轉冰霜繪製（40 項）。WSL 的 chromium 缺 `libnspr4`，改用 Windows Chrome：
