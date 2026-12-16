@@ -1,6 +1,16 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-15 · 版本 **1.4.244** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-16 · 版本 **1.4.245** · 主分支 `main`（已推送上線）
+
+## 1.4.245
+
+- Date: 2026-12-16 · Version: 1.4.245
+- 用戶要求（粵語）：擺動角度再大少少，而家收唔到最右上角或者左上角啲牌；並問可唔可以用兩部機聯機測試。
+- 原因：拋竿方向係瞄準角（最大 ±85°），闊屏世界約 2870 px，船喺一邊時拋去另一邊要行約 2670 px，cos 85° 令鈎沉約 230 px，去到邊時 y≈423，最頂排牌（中心 y = 294）只喺鈎 y ≤ 398 先夾到。
+- 修正：`MAX_SWING_ANGLE`、`AIM_SWING_AMPLITUDE` 85° → 88°（最多沉約 100 px）；`AIM_STRING_LEN` 88 → 96（可見擺幅約 ±55°）。AI 經 `swingLimit()` 一齊用 ±88°。
+- Verification: hkma-ui 26/0、abilities 20/0、custom-patterns 12/0、rules 64/0、payout 14/0、net 2/0、items 11/0、payout-order 3/0；瀏覽器 browser-hook-return 22/0（新增上角測試：左 y=284）、giraffe-peek 43/0、abilities-all 49/0、item-drop 32/0、king-tiles 31/0、scoring-fixes 27/0、character-tip 28/0、payout-order 10/0、wildcard-display 10/0、ai-discard 通過。截圖確認 -88° 拋竿貼頂排橫過並釣到牌。
+- 真實聯機（兩個獨立 Chromium context 經 PeerJS 雲端）：開房／加入／準備／開局正常，35 秒對打無錯誤；客人釣利是／中國結後房主同客人 `match.money` 同 `itemKnot` 完全一致。
+- 已知未修（用戶要求先報告）：(1) 客人鉤到羅盤／墨筆收回後如果即刻再拋竿，房主通知到時唔係 `AWAIT_CAST`，選擇框唔會開、`pendingItemPick` 卡住，效果消失（真聯機 3 次重現 1 次）；(2) `chooseInkTile()` 改牌後冇 `sortHand()`，亦冇再檢查暗槓；(3) `browser-hook-return`「每格移動」門檻喺高負載（dt 上限 0.05 s → 49 px）會偶發失敗。
 
 ## 1.4.244
 
@@ -308,7 +318,7 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.237**（資料來源用字修正、AGENTS.md 重寫）；各版本細節見 `CHANGELOG.md`。
+- 目前版本 **1.4.245**（擺動角度 ±88°）；各版本細節見 `CHANGELOG.md`。
 - 1.4.209：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
   - 計算：`applyAbilityMoney()` 每位輸家先玄武後玉珮；金額與零和不變，只把兩個全域迴圈合併成一個 payer 迴圈。
   - 顯示：`payoutSummary()` 玉珮改在玄武之後；`abilityPercentNote()` 中國結改在招財貓／朱雀之後，計分板與摘要次序跟返計算次序。

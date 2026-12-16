@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.237**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.245**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -227,14 +227,15 @@ stay true.
 
 - **Geometry.** `#hud` has a fixed `--hud-height` (`clamp(250px, 33vh, 330px)`); status, toasts,
   claim boxes, melds, flowers and modals must never resize the canvas or sea. `WATER_TOP = 190`,
-  `ROD_BASE_Y = WATER_TOP - ROD_LENGTH`, `WORLD_H = 1080`, swing ±85°. Line and hook are one
+  `ROD_BASE_Y = WATER_TOP - ROD_LENGTH`, `WORLD_H = 1080`, swing ±88° (1.4.245; at ±85° a far cast on a
+  wide sea sank below the top row of tiles before reaching the corner). Line and hook are one
   object drawn by `drawLineAndHook()`; never the 🪝 glyph. Hook geometry (`hookPositionFor`,
   `maxHookLength`, the aim preview) starts at the visible rod tip `rodTipFor(seat)`, so the hook
   returns under the drawn tip and resumes swinging there (`tests/browser-hook-return.test.html`).
-  Aim swing: `aimPendulum()` is a rounded triangle wave (±85°, `AIM_SWING_SHARPNESS` 0.97); entering
+  Aim swing: `aimPendulum()` is a rounded triangle wave (±88°, `AIM_SWING_SHARPNESS` 0.99); entering
   `AWAIT_CAST` calls `resetAimSwing()` so it restarts from the middle in a random direction.
-  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (88 since 1.4.244, ±51° swing; 135 felt far too long) from the
-  visible tip (`hookStartFor(angle, seat)`); the ±85° aim maps to a string angle that keeps the hook
+  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (96 since 1.4.245, ±55° swing; 135 felt far too long) from the
+  visible tip (`hookStartFor(angle, seat)`); the ±88° aim maps to a string angle that keeps the hook
   `HOOK_WATER_MARGIN` under the water, and a cast pays out `hookLen` from there along the aim angle.
   `game.hookAim` is the angle used by `hookPosition()` (aim pendulum / cast angle / settling to 0
   while waiting). Don't swing round a point on the water (1.4.241: string length varied 135→93 px),

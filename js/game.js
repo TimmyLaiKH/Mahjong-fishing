@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.244';
-import { createMusic } from './audio.js?v=1.4.244';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.244';
-import { createNet, randomPlayerId } from './net.js?v=1.4.244';
+} from './tiles.js?v=1.4.245';
+import { createMusic } from './audio.js?v=1.4.245';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.245';
+import { createNet, randomPlayerId } from './net.js?v=1.4.245';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.244';
+} from './rules.js?v=1.4.245';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.244';
+} from './abilities.js?v=1.4.245';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.244';
+} from './items.js?v=1.4.245';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -188,8 +188,9 @@ const ROD_BASE_Y = WATER_TOP - ROD_LENGTH;
 /** 1.4.242: fixed visible string length (rod tip → hook) whenever the line is
  *  not paid out, so the hook swings like a real pendulum without stretching. */
 /** 1.4.243: shortened 135 → 80 (user: string far too long).
- *  1.4.244: 88 with no water margin widens the swing ±41° → ±51°. */
-const AIM_STRING_LEN = 88;
+ *  1.4.244: 88 with no water margin widens the swing ±41° → ±51°.
+ *  1.4.245: 96 widens it a little more, to about ±55°. */
+const AIM_STRING_LEN = 96;
 /** The resting/aiming hook stays at least this far below the waterline
  *  (1.4.244: 0 — at the ends it just touches the surface, never above). */
 const HOOK_WATER_MARGIN = 0;
@@ -232,8 +233,8 @@ function aimPendulum() {
   return (Math.asin(AIM_SWING_SHARPNESS * Math.sin(theta)) / Math.asin(AIM_SWING_SHARPNESS))
     * AIM_SWING_AMPLITUDE;
 }
-/** Peak aim angle: the full ±85° sweep (MAX_SWING_ANGLE). */
-const AIM_SWING_AMPLITUDE = (85 * Math.PI) / 180;
+/** Peak aim angle: the full sweep (MAX_SWING_ANGLE). 1.4.245: ±85° → ±88°. */
+const AIM_SWING_AMPLITUDE = (88 * Math.PI) / 180;
 /** 0 = sine, → 1 = sharp triangle. 1.4.240: 0.99 turns round in well under
  *  0.1 s, so the hook keeps swinging through each end instead of pausing. */
 const AIM_SWING_SHARPNESS = 0.99;
@@ -7195,9 +7196,12 @@ window.addEventListener('resize', () => {
 // The HUD height is fixed by CSS; the observer only reacts to viewport changes.
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resizeCanvas()).observe(ui.hud);
 
-/** Rod sweeps almost 170° (±85° from vertical), so its ray can reach the sea's
- *  top corners as well as the floor. */
-const MAX_SWING_ANGLE = (85 * Math.PI) / 180;
+/** Rod sweeps almost 180° (±88° from vertical), so its ray can reach the sea's
+ *  top corners as well as the floor. 1.4.245: 85° → 88°. On a wide sea (world
+ *  ≈ 2870 px) an 85° cast sank ~230 px before reaching the far edge (y≈423),
+ *  below the top row of tiles (catchable only while y ≤ 398); at 88° it sinks
+ *  only ~95 px, so both top corners are reachable from anywhere. */
+const MAX_SWING_ANGLE = (88 * Math.PI) / 180;
 
 /** Line length at which the hook reaches the floor or the nearest side edge,
  *  whichever comes first. Keeping both caps lets a nearly sideways cast stop
@@ -7216,7 +7220,7 @@ function maxHookLength(angle = game.rodAngle, seat = game.seat) {
   return Math.max(0, Math.min(toFloor, toSide));
 }
 
-/** Full sweep is a fixed ±85° so the hook covers the fan of water under the
+/** Full sweep is a fixed ±88° so the hook covers the fan of water under the
  *  rod, from the top corners down to the bottom edge. */
 function swingLimit() {
   return MAX_SWING_ANGLE;
@@ -7255,7 +7259,7 @@ function hookPositionFor(angle, hookLen, seat = game.seat) {
 }
 
 /** Where the wound-in hook hangs for an aim angle: on a circle of radius
- *  AIM_STRING_LEN round the visible rod tip. The ±85° aim maps onto the widest
+ *  AIM_STRING_LEN round the visible rod tip. The ±88° aim maps onto the widest
  *  string angle that still keeps the hook HOOK_WATER_MARGIN under the water. */
 function hookStartFor(angle, seat = game.seat) {
   const tip = rodTipFor(seat);
@@ -8254,7 +8258,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.244`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.245`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9790,7 +9794,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.244';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.245';
   });
 }
 
@@ -9802,8 +9806,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.244'),
-    load('assets/icons/fishing-rod.png?v=1.4.244'),
+    load('assets/icons/cat-on-boat.png?v=1.4.245'),
+    load('assets/icons/fishing-rod.png?v=1.4.245'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9850,13 +9854,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.244';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.245';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.244';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.245';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
