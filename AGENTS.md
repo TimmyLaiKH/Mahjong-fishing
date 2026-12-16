@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.249**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.250**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -189,6 +189,11 @@ stay true.
   (rain / rise / burst / orbit / swirl); colours and `.win-sig-a/b` signature props live in theme.css
   under `.win-<character id>`. New characters need a theme entry and CSS block
   (`tests/browser-win-fx.test.html`).
+  1.4.250: slogans are the owner's 四字口號 (招財進寶、蜂芒畢露、龍顏大悅、鹿路亨通、齊天大勝、熊霸天下、
+  企定定贏、涅槃重生、豬事順利、雀躍萬分、粉墨登場、財玄滾滾) — do not change them without the owner.
+  Each CSS block acts out its slogan; props may also use `.win-<id> .win-hero::before/::after` and
+  override `.win-portrait` animation. Motion `roll` (玄武 coins) uses `--yy`; odd bits get `.win-roll-back`.
+  墨魚 bits use `splat` with alternating `.win-splat-ink` / `.win-splat-powder`.
 - **Penguin** picks a sea tile or item; `fish.frozenUntil` / `frozenBy` for `FREEZE_SECONDS = 8`.
   `canHookFish()` allows only the caster; other hooks retract (`retractFromFrozenFish()`,
   `catchRejected.reason = 'frozen'`). Pressing the skill again while `game.freezeSelection` is on

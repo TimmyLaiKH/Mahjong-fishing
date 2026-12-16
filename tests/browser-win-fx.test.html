@@ -88,7 +88,7 @@
           && win.getComputedStyle(overlay).visibility === 'hidden');
         check('播放勝方角色動畫', fx?.dataset.winFx === 'dragon' && fx.classList.contains('win-dragon'));
         check('動畫有角色頭像', /assets\/characters\/dragon\.png/.test(fx?.querySelector('.win-portrait')?.src ?? ''));
-        check('動畫顯示口號同番數', fx?.querySelector('.win-slogan')?.textContent === '青龍出海'
+        check('動畫顯示口號同番數', fx?.querySelector('.win-slogan')?.textContent === '龍顏大悅'
           && /\d+ 番/.test(fx?.querySelector('.win-fan')?.textContent ?? ''));
         check('自摸顯示自摸印章', fx?.querySelector('.win-stamp')?.textContent === '自摸');
         check('動畫有胡牌手牌', (fx?.querySelectorAll('.win-tiles-fx > *').length ?? 0) >= 14);

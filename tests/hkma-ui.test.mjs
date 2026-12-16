@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.249/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.249/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.249/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.249/);
-  assert.match(readme, /\?v=1\.4\.249/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.250/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.250/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.250/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.250/);
+  assert.match(readme, /\?v=1\.4\.250/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -736,8 +736,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.249/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.249/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.250/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.250/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1176,7 +1176,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.249/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.250/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1485,6 +1485,28 @@ test('1.4.249 每個角色有胡牌動畫，播完先顯示結算畫面', () => 
   assert.ok(end.indexOf('showHandEndOverlay(') < end.indexOf('holdOverlayForWinFx('));
   assert.match(theme, /#overlay\.win-fx-hold \{ visibility: hidden; opacity: 0; \}/);
   assert.match(theme, /\.win-fx-layer\.active \{ pointer-events: auto;/);
+});
+
+test('1.4.250 胡牌動畫用新四字口號，每個角色按口號演出', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const theme = readFileSync('css/theme.css', 'utf8');
+  const slogans = {
+    'cat-boat': '招財進寶', bee: '蜂芒畢露', dragon: '龍顏大悅', 'giraffe-boat': '鹿路亨通',
+    'monkey-boat': '齊天大勝', 'panda-raft': '熊霸天下', 'penguin-iceberg': '企定定贏', phoenix: '涅槃重生',
+    'pig-boat': '豬事順利', sparrow: '雀躍萬分', squid: '粉墨登場', turtle: '財玄滾滾',
+  };
+  for (const [id, slogan] of Object.entries(slogans)) {
+    assert.match(game, new RegExp(`'?${id}'?: \\{ slogan: '${slogan}'`));
+  }
+  assert.match(game, /squid: \{ slogan: '粉墨登場', bit: 'splat', motion: 'burst'/);
+  assert.match(game, /turtle: \{ slogan: '財玄滾滾', bit: 'coin', motion: 'roll'/);
+  assert.match(game, /set\('--yy', /);
+  for (const kf of ['win-slash', 'win-firework', 'win-road', 'win-band', 'win-crown', 'win-podium',
+    'win-rebirth', 'win-rainbow', 'win-hop', 'win-curtain-l', 'win-curtain-r', 'win-roll', 'win-roll-back']) {
+    assert.match(theme, new RegExp(`@keyframes ${kf} \\{`));
+  }
+  assert.match(theme, /\.win-bit-splat::before \{/);
+  assert.match(theme, /\.win-move-roll \{ animation-name: win-roll;/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

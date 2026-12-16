@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.249';
-import { createMusic } from './audio.js?v=1.4.249';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.249';
-import { createNet, randomPlayerId } from './net.js?v=1.4.249';
+} from './tiles.js?v=1.4.250';
+import { createMusic } from './audio.js?v=1.4.250';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.250';
+import { createNet, randomPlayerId } from './net.js?v=1.4.250';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.249';
+} from './rules.js?v=1.4.250';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.249';
+} from './abilities.js?v=1.4.250';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.249';
+} from './items.js?v=1.4.250';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -4065,17 +4065,17 @@ function speakDraw() {
 const WIN_FX_MS = 3600;
 const WIN_FX_THEMES = {
   'cat-boat': { slogan: '招財進寶', bit: 'coin', motion: 'rain', count: 26 },
-  bee: { slogan: '百花齊放', bit: 'bee', motion: 'orbit', count: 14 },
-  dragon: { slogan: '青龍出海', bit: 'scale', motion: 'swirl', count: 24 },
-  'giraffe-boat': { slogan: '高瞻遠矚', bit: 'star', motion: 'burst', count: 22 },
-  'monkey-boat': { slogan: '大鬧天宮', bit: 'peach', motion: 'rise', count: 16 },
-  'panda-raft': { slogan: '竹報平安', bit: 'leaf', motion: 'rain', count: 24 },
-  'penguin-iceberg': { slogan: '冰封千里', bit: 'flake', motion: 'rain', count: 26 },
-  phoenix: { slogan: '浴火重生', bit: 'flame', motion: 'rise', count: 26 },
-  'pig-boat': { slogan: '金豬滿屋', bit: 'ingot', motion: 'rain', count: 20 },
-  sparrow: { slogan: '雀神降臨', bit: 'tile', motion: 'burst', count: 18 },
-  squid: { slogan: '翻江倒海', bit: 'bubble', motion: 'rise', count: 24 },
-  turtle: { slogan: '玄武鎮海', bit: 'hex', motion: 'burst', count: 20 },
+  bee: { slogan: '蜂芒畢露', bit: 'bee', motion: 'orbit', count: 14 },
+  dragon: { slogan: '龍顏大悅', bit: 'scale', motion: 'swirl', count: 24 },
+  'giraffe-boat': { slogan: '鹿路亨通', bit: 'star', motion: 'burst', count: 22 },
+  'monkey-boat': { slogan: '齊天大勝', bit: 'peach', motion: 'rise', count: 16 },
+  'panda-raft': { slogan: '熊霸天下', bit: 'leaf', motion: 'rain', count: 24 },
+  'penguin-iceberg': { slogan: '企定定贏', bit: 'flake', motion: 'rain', count: 26 },
+  phoenix: { slogan: '涅槃重生', bit: 'flame', motion: 'rise', count: 26 },
+  'pig-boat': { slogan: '豬事順利', bit: 'ingot', motion: 'rain', count: 20 },
+  sparrow: { slogan: '雀躍萬分', bit: 'tile', motion: 'burst', count: 18 },
+  squid: { slogan: '粉墨登場', bit: 'splat', motion: 'burst', count: 24 },
+  turtle: { slogan: '財玄滾滾', bit: 'coin', motion: 'roll', count: 22 },
 };
 let winFxTimer = null;
 
@@ -4105,6 +4105,9 @@ function winFxParticle(theme, i) {
   set('--s', (0.65 + f2 * 0.8).toFixed(2));
   set('--d', `${(0.25 + f4 * 1.1).toFixed(2)}s`);
   set('--t', `${(1.6 + f3 * 1.1).toFixed(2)}s`);
+  set('--yy', `${Math.round(8 + f2 * 38)}vh`);
+  if (theme.motion === 'roll' && i % 2) bit.classList.add('win-roll-back');
+  if (theme.bit === 'splat') bit.classList.add(i % 2 ? 'win-splat-powder' : 'win-splat-ink');
   if (theme.bit === 'tile') {
     const ids = ['m1', 'p9', 's5', 'E', 'C', 'F', 'B', 'm9', 'N', 's1'];
     bit.appendChild(createTileElement(ids[i % ids.length], { images: game.images }));
@@ -8517,7 +8520,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.249`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.250`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -10142,7 +10145,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.249';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.250';
   });
 }
 
@@ -10154,8 +10157,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.249'),
-    load('assets/icons/fishing-rod.png?v=1.4.249'),
+    load('assets/icons/cat-on-boat.png?v=1.4.250'),
+    load('assets/icons/fishing-rod.png?v=1.4.250'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -10202,13 +10205,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.249';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.250';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.249';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.250';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

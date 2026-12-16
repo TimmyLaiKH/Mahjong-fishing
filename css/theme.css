@@ -1635,7 +1635,7 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 .win-sig { position: absolute; left: 50%; top: var(--win-y); width: 0; height: 0; display: none; }
 .win-sig::before, .win-sig::after { content: ''; position: absolute; }
 
-/* 招財貓: gold & red, a beckoning paw waving and a 福 diamond behind. */
+/* 招財貓「招財進寶」: gold & red, a beckoning paw waving and a 福 diamond behind. */
 .win-cat-boat { --c1: #ffd54a; --c2: #fff3c4; --c3: #c62828; --glow: rgba(255, 190, 40, 0.55); }
 .win-cat-boat .win-sig-a { display: block; animation: win-fade-in 0.3s ease-out 0.7s both; }
 .win-cat-boat .win-sig-a::before {
@@ -1658,7 +1658,9 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   font: 900 210px/1 "Noto Serif TC", "Noto Serif CJK TC", "Songti TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; color: rgba(255, 213, 74, 0.32);
 }
 
-/* 蜜蜂: honey gold, a spinning honeycomb and a blooming flower. */
+/* 1.4.250: each block now acts out the character's own 四字口號. */
+
+/* 蜜蜂「蜂芒畢露」: a spinning honeycomb, then golden stinger blades slash across. */
 .win-bee { --c1: #ffcc00; --c2: #fff6c8; --c3: #8a5a00; --glow: rgba(255, 204, 0, 0.5); }
 .win-bee .win-sig-a, .win-bee .win-sig-b { display: block; }
 .win-bee .win-sig-a::before {
@@ -1669,16 +1671,21 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
   animation: win-spin 14s linear infinite, win-fade-in 0.6s ease-out 0.3s both;
 }
-.win-bee .win-sig-b::before {
-  left: -150px; top: -150px; width: 300px; height: 300px; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 158, 199, 0.75) 0 18deg, rgba(255, 230, 120, 0.6) 18deg 36deg);
-  -webkit-mask: radial-gradient(circle, transparent 0 34%, #000 36% 62%, transparent 64%);
-  mask: radial-gradient(circle, transparent 0 34%, #000 36% 62%, transparent 64%);
-  animation: win-bloom 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) 0.6s both, win-spin 9s linear 0.6s infinite;
+.win-bee .win-sig-b::before, .win-bee .win-sig-b::after {
+  left: -60vw; top: -9px; width: 120vw; height: 18px; border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255, 246, 200, 0.2) 20%, #fff 50%, #ffcc00 60%, transparent);
+  box-shadow: 0 0 26px 6px rgba(255, 204, 0, 0.75);
+  transform: rotate(-28deg) scaleX(0); opacity: 0;
+  animation: win-slash 0.5s cubic-bezier(0.1, 0.9, 0.3, 1) 0.62s forwards;
 }
-@keyframes win-bloom { from { opacity: 0; transform: scale(0.2) rotate(-90deg); } to { opacity: 1; transform: scale(1); } }
+.win-bee .win-sig-b::after { --slash: 28deg; transform: rotate(28deg) scaleX(0); animation-delay: 0.86s; }
+@keyframes win-slash {
+  0% { opacity: 1; transform: rotate(var(--slash, -28deg)) translateX(-40vw) scaleX(0.2); }
+  45% { opacity: 1; transform: rotate(var(--slash, -28deg)) translateX(0) scaleX(1); }
+  100% { opacity: 0.18; transform: rotate(var(--slash, -28deg)) translateX(10vw) scaleX(1) scaleY(0.3); }
+}
 
-/* 青龍: jade scales swirl out while a glowing dragon pearl circles the hero. */
+/* 青龍「龍顏大悅」: the dragon pearl circles the hero while festive fireworks pop. */
 .win-dragon { --c1: #4ee0a0; --c2: #d8ffe9; --c3: #0b6b47; --glow: rgba(40, 200, 140, 0.5); }
 .win-dragon .win-sig-a, .win-dragon .win-sig-b { display: block; }
 .win-dragon .win-sig-a { animation: win-spin 2.2s linear 0.5s infinite; }
@@ -1688,30 +1695,50 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   box-shadow: 0 0 30px 10px rgba(255, 200, 60, 0.8);
   animation: win-fade-in 0.3s ease-out 0.5s both;
 }
-.win-dragon .win-sig-b::before {
-  left: -175px; top: -175px; width: 350px; height: 350px; border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 40%, rgba(78, 224, 160, 0.85) 70%, #d8ffe9 75%, transparent 76%);
-  -webkit-mask: radial-gradient(circle, transparent 0 58%, #000 60% 70%, transparent 72%);
-  mask: radial-gradient(circle, transparent 0 58%, #000 60% 70%, transparent 72%);
-  animation: win-spin 1.1s linear 0.3s infinite, win-fade-in 0.4s ease-out 0.3s both;
+.win-dragon .win-sig-b::before, .win-dragon .win-sig-b::after {
+  width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, #ffd54a 0 3deg, transparent 3deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 30%, #000 32% 50%, transparent 52%);
+  mask: radial-gradient(circle, transparent 0 30%, #000 32% 50%, transparent 52%);
+  left: -32vw; top: -24vh; animation: win-firework 1.1s ease-out 0.6s infinite;
+}
+.win-dragon .win-sig-b::after {
+  left: 30vw; top: -14vh; width: 250px; height: 250px; margin: -125px 0 0 -125px;
+  background: repeating-conic-gradient(from 7deg, #ff6b6b 0 3deg, transparent 3deg 15deg);
+  animation-delay: 1s;
+}
+@keyframes win-firework {
+  0% { opacity: 0; transform: scale(0.1); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.5) rotate(12deg); }
 }
 
-/* 長頸鹿: golden stars and spots, two spotlights sweeping up from below. */
+/* 長頸鹿「鹿路亨通」: a golden road rolls up to a glowing horizon arch; stars burst. */
 .win-giraffe-boat { --c1: #f2c14e; --c2: #fbe7b0; --c3: #8a4b17; --glow: rgba(242, 176, 60, 0.5); }
-.win-giraffe-boat .win-sig-a, .win-giraffe-boat .win-sig-b { display: block; top: 100%; }
-.win-giraffe-boat .win-sig-a { left: 12%; }
-.win-giraffe-boat .win-sig-b { left: 88%; }
-.win-giraffe-boat .win-sig::before {
-  left: -60px; bottom: 0; width: 120px; height: 120vh; transform-origin: 50% 100%;
-  background: linear-gradient(0deg, rgba(255, 240, 190, 0.55), rgba(255, 240, 190, 0) 85%);
-  clip-path: polygon(42% 100%, 58% 100%, 100% 0, 0 0);
-  animation: win-beam-l 1.6s ease-in-out 0.3s infinite alternate, win-fade-in 0.4s 0.3s both;
+.win-giraffe-boat .win-sig-a, .win-giraffe-boat .win-sig-b { display: block; }
+.win-giraffe-boat .win-sig-a::before {
+  left: -50vw; top: 2vh; width: 100vw; height: 60vh; transform-origin: 50% 100%;
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background:
+    linear-gradient(90deg, transparent calc(50% - 3px), rgba(255, 255, 255, 0.85) calc(50% - 3px) calc(50% + 3px), transparent calc(50% + 3px)) 0 0 / 100% 46px,
+    linear-gradient(0deg, rgba(242, 193, 78, 0.85), rgba(251, 231, 176, 0.25));
+  animation: win-road 0.9s cubic-bezier(0.2, 1, 0.4, 1) 0.3s both, win-road-run 0.5s linear 1.2s infinite;
 }
-.win-giraffe-boat .win-sig-b::before { animation-name: win-beam-r, win-fade-in; }
-@keyframes win-beam-l { from { transform: rotate(-8deg); } to { transform: rotate(34deg); } }
-@keyframes win-beam-r { from { transform: rotate(8deg); } to { transform: rotate(-34deg); } }
+@keyframes win-road { from { opacity: 0; transform: scaleY(0); } to { opacity: 0.75; transform: none; } }
+@keyframes win-road-run {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 46px, 0 0; }
+}
+.win-giraffe-boat .win-sig-b::before {
+  left: -230px; top: -230px; width: 460px; height: 460px; border-radius: 50%;
+  border: 10px solid transparent; border-top-color: rgba(255, 240, 190, 0.85);
+  box-shadow: 0 -18px 40px -10px rgba(242, 193, 78, 0.8);
+  animation: win-arch 0.8s cubic-bezier(0.2, 1.2, 0.4, 1) 0.7s both;
+}
+@keyframes win-arch { from { opacity: 0; transform: scale(0.4) translateY(80px); } to { opacity: 1; transform: none; } }
 
-/* 猴子: peaches fly up, a 筋斗雲 sweeps under the hero, the 金箍棒 spins behind. */
+/* 猴子「齊天大勝」: peaches fly up, a 筋斗雲 sweeps under the hero, the 金箍棒
+ * spins behind and a gold 緊箍 lands on the medallion. */
 .win-monkey-boat { --c1: #ff9f43; --c2: #ffe3c2; --c3: #b3471b; --glow: rgba(255, 140, 60, 0.5); }
 .win-monkey-boat .win-sig-a, .win-monkey-boat .win-sig-b { display: block; }
 .win-monkey-boat .win-sig-a::before {
@@ -1732,39 +1759,60 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   animation: win-staff 1.4s cubic-bezier(0.3, 0.7, 0.4, 1) 0.4s both;
 }
 @keyframes win-staff { from { opacity: 0; transform: rotate(-720deg) scaleX(0.1); } to { opacity: 0.9; transform: rotate(-25deg) scaleX(1); } }
+.win-monkey-boat .win-hero::after {
+  content: ''; position: absolute; left: 14%; right: 14%; top: -10px; height: 30px; border-radius: 50%;
+  border: 9px solid #ffd54a; border-bottom-color: transparent;
+  box-shadow: 0 -4px 14px rgba(255, 213, 74, 0.9);
+  animation: win-band 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 1s both;
+}
+@keyframes win-band { from { opacity: 0; transform: translateY(-80px) scale(1.8); } to { opacity: 1; transform: none; } }
 
-/* 熊貓: bamboo leaves rain and two bamboo stalks shoot up beside the hero. */
+/* 熊貓「熊霸天下」: a gold crown drops onto the hero, bamboo walls rise both sides. */
 .win-panda-raft { --c1: #7ed957; --c2: #effbe6; --c3: #24502a; --glow: rgba(110, 210, 90, 0.45); }
-.win-panda-raft .win-sig-a, .win-panda-raft .win-sig-b { display: block; top: 100%; }
-.win-panda-raft .win-sig-a { left: 22%; }
-.win-panda-raft .win-sig-b { left: 78%; }
-.win-panda-raft .win-sig::before {
-  left: -16px; bottom: 0; width: 32px; height: 92vh; border-radius: 10px; transform-origin: 50% 100%;
+.win-panda-raft .win-sig-b { display: block; }
+.win-panda-raft .win-sig-b::before, .win-panda-raft .win-sig-b::after {
+  left: -36vw; top: 50vh; width: 32px; height: 96vh; margin-top: -96vh; border-radius: 10px; transform-origin: 50% 100%;
   background: repeating-linear-gradient(0deg, #2f8a3a 0 70px, #a5e08a 70px 76px, #3fa34c 76px 140px);
-  box-shadow: inset -6px 0 0 rgba(0, 0, 0, 0.18), 0 0 16px rgba(126, 217, 87, 0.5);
+  box-shadow: inset -6px 0 0 rgba(0, 0, 0, 0.18), 0 0 16px rgba(126, 217, 87, 0.5),
+    -46px 40px 0 -4px #2a7a33, 46px 70px 0 -6px #36923f;
   animation: win-grow 0.9s cubic-bezier(0.2, 1.1, 0.4, 1) 0.4s both;
 }
-.win-panda-raft .win-sig-b::before { animation-delay: 0.55s; height: 80vh; }
+.win-panda-raft .win-sig-b::after { left: calc(36vw - 32px); animation-delay: 0.55s; }
 @keyframes win-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.win-panda-raft .win-hero::after {
+  content: ''; position: absolute; left: 50%; top: -74px; width: 120px; height: 78px; margin-left: -60px;
+  clip-path: polygon(0 100%, 0 30%, 22% 62%, 36% 8%, 50% 52%, 64% 8%, 78% 62%, 100% 30%, 100% 100%);
+  background:
+    radial-gradient(circle at 50% 76%, #e53935 0 8px, transparent 9px),
+    radial-gradient(circle at 25% 80%, #4ee0a0 0 5px, transparent 6px),
+    radial-gradient(circle at 75% 80%, #4ee0a0 0 5px, transparent 6px),
+    linear-gradient(180deg, #fff6c4, #ffcf33 45%, #b8860b);
+  filter: drop-shadow(0 0 12px rgba(255, 213, 74, 0.9));
+  animation: win-crown 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 1.05s both;
+}
+@keyframes win-crown { 0% { opacity: 0; transform: translateY(-45vh) rotate(-25deg); } 100% { opacity: 1; transform: rotate(-6deg); } }
 
-/* 企鵝: snow, an aurora rippling overhead and an iceberg rising from below. */
+/* 企鵝「企定定贏」: snow, an aurora overhead and the hero standing firm on an ice podium. */
 .win-penguin-iceberg { --c1: #9fe3ff; --c2: #e8f8ff; --c3: #1f5f8b; --glow: rgba(120, 210, 255, 0.5); }
-.win-penguin-iceberg .win-sig-a, .win-penguin-iceberg .win-sig-b { display: block; }
+.win-penguin-iceberg .win-sig-a { display: block; }
 .win-penguin-iceberg .win-sig-a::before {
   left: -60vw; top: -46vh; width: 120vw; height: 26vh; filter: blur(14px);
   background: linear-gradient(90deg, transparent, rgba(80, 255, 170, 0.7), rgba(90, 200, 255, 0.7), rgba(190, 120, 255, 0.6), transparent);
   border-radius: 50%; animation: win-aurora 1.8s ease-in-out 0.2s infinite alternate, win-fade-in 0.6s 0.2s both;
 }
 @keyframes win-aurora { from { transform: skewX(-18deg) scaleY(0.8); } to { transform: skewX(18deg) scaleY(1.2) translateX(6vw); } }
-.win-penguin-iceberg .win-sig-b::before {
-  left: -42vw; top: 18vh; width: 84vw; height: 40vh;
-  background: linear-gradient(160deg, #ffffff, #bfe9ff 40%, #5fb6e6 80%);
-  clip-path: polygon(0 100%, 14% 40%, 26% 58%, 42% 8%, 58% 46%, 72% 22%, 86% 60%, 100% 100%);
-  opacity: 0.55; animation: win-berg 0.9s cubic-bezier(0.2, 1.1, 0.4, 1) 0.4s both;
+.win-penguin-iceberg .win-hero::before {
+  content: ''; position: absolute; left: 50%; bottom: -34px; width: 230px; height: 56px; margin-left: -115px;
+  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, #ffffff, #bfe9ff 45%, #5fb6e6);
+  box-shadow: inset 0 6px 0 rgba(255, 255, 255, 0.9);
+  animation: win-podium 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) 0.35s both;
 }
-@keyframes win-berg { from { transform: translateY(40vh); } to { transform: none; } }
+@keyframes win-podium { from { opacity: 0; transform: translateY(60px) scaleY(0.2); } to { opacity: 1; transform: none; } }
+.win-penguin-iceberg .win-portrait { animation: win-steady 0.5s ease-out 0.6s both; }
+@keyframes win-steady { 0% { transform: rotate(-9deg); } 40% { transform: rotate(6deg); } 70% { transform: rotate(-2deg); } 100% { transform: none; } }
 
-/* 朱雀: flames rise and burning wings unfold either side of the hero. */
+/* 朱雀「涅槃重生」: the hero starts as grey ash, bursts into flame and returns in full colour. */
 .win-phoenix { --c1: #ff6b35; --c2: #ffe0c2; --c3: #a3121b; --glow: rgba(255, 90, 40, 0.6); }
 .win-phoenix .win-sig, .win-sparrow .win-sig { display: block; }
 .win-phoenix .win-sig::before, .win-sparrow .win-sig::before {
@@ -1774,11 +1822,24 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   filter: drop-shadow(0 0 18px rgba(255, 110, 40, 0.9));
   animation: win-wing 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) 0.6s both, win-flap 0.6s ease-in-out 1.1s infinite alternate;
 }
+.win-phoenix .win-sig::before { animation-delay: 1.15s, 1.65s; }
 .win-phoenix .win-sig-b, .win-sparrow .win-sig-b { transform: scaleX(-1); }
 @keyframes win-wing { from { opacity: 0; transform: rotate(40deg) scale(0.2); } to { opacity: 1; transform: none; } }
 @keyframes win-flap { from { transform: rotate(0deg); } to { transform: rotate(-14deg) scaleY(1.06); } }
+.win-phoenix .win-portrait { animation: win-rebirth 1.3s ease-out 0.2s both, win-bob 1.4s ease-in-out 1.5s infinite alternate; }
+@keyframes win-rebirth {
+  0%, 55% { filter: grayscale(1) brightness(0.55) drop-shadow(0 0 0 transparent); }
+  70% { filter: grayscale(0.3) brightness(2.2) drop-shadow(0 0 30px #ffb347); }
+  100% { filter: grayscale(0) brightness(1) drop-shadow(0 0 14px rgba(255, 110, 40, 0.9)); }
+}
+.win-phoenix .win-hero::after {
+  content: ''; position: absolute; inset: -30px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 240, 190, 0.95), rgba(255, 110, 40, 0.6) 40%, transparent 70%);
+  animation: win-ignite 0.7s ease-out 0.85s both;
+}
+@keyframes win-ignite { 0% { opacity: 0; transform: scale(0.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.8); } }
 
-/* 小豬: 元寶 rain, a giant spinning gold coin and a pink sparkle ring. */
+/* 小豬「豬事順利」: 元寶 rain, a giant spinning gold coin and a rainbow arch overhead. */
 .win-pig-boat { --c1: #ff9ec7; --c2: #ffe6f1; --c3: #c2185b; --glow: rgba(255, 150, 200, 0.5); }
 .win-pig-boat .win-sig-a, .win-pig-boat .win-sig-b { display: block; }
 .win-pig-boat .win-sig-a::before {
@@ -1793,34 +1854,69 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 }
 @keyframes win-coin-spin { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
 .win-pig-boat .win-sig-b::before {
-  left: -210px; top: -210px; width: 420px; height: 420px; border-radius: 50%;
-  border: 3px dotted #ffc1dc; box-shadow: 0 0 20px #ff9ec7;
-  animation: win-spin 5s linear infinite reverse, win-fade-in 0.5s 0.5s both;
+  left: -42vw; top: -30vh; width: 84vw; height: 84vw; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 60%, #ff6b6b 60% 62.5%, #ffb347 62.5% 65%, #ffe066 65% 67.5%,
+    #7ed957 67.5% 70%, #5ab0ff 70% 72.5%, #b48ce6 72.5% 75%, transparent 75%);
+  -webkit-mask: linear-gradient(180deg, #000 30%, transparent 46%);
+  mask: linear-gradient(180deg, #000 30%, transparent 46%);
+  opacity: 0.7; transform-origin: 50% 50%;
+  animation: win-rainbow 0.9s cubic-bezier(0.2, 1, 0.4, 1) 0.5s both;
 }
+@keyframes win-rainbow { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 0.7; clip-path: inset(0 0 0 0); } }
 
-/* 麻雀: mahjong tiles burst out and brown sparrow wings flap. */
+/* 麻雀「雀躍萬分」: tiles burst out, wings flap and the hero hops for joy. */
 .win-sparrow { --c1: #e9c46a; --c2: #f7ecd0; --c3: #6b4226; --glow: rgba(233, 196, 106, 0.5); }
 .win-sparrow .win-sig::before {
   width: 210px; height: 180px; top: -120px;
   background: linear-gradient(200deg, #f7ecd0, #c08a52 35%, #7a4b26 70%, #3d2412);
   filter: drop-shadow(0 0 12px rgba(233, 196, 106, 0.8));
 }
-
-/* 墨魚: bubbles rise and two ink tides surge up from below. */
-.win-squid { --c1: #b48ce6; --c2: #efe4fb; --c3: #3b1f5c; --glow: rgba(140, 90, 220, 0.5); }
-.win-squid .win-sig-a, .win-squid .win-sig-b { display: block; }
-.win-squid .win-sig::before {
-  left: -70vw; top: 20vh; width: 140vw; height: 50vh;
-  background: #2a1440;
-  -webkit-mask: radial-gradient(circle 40px at 40px 0, transparent 98%, #000) 0 0 / 80px 100% repeat-x;
-  mask: radial-gradient(circle 40px at 40px 0, transparent 98%, #000) 0 0 / 80px 100% repeat-x;
-  opacity: 0.55; animation: win-tide 1.1s cubic-bezier(0.2, 1, 0.4, 1) 0.35s both, win-sway 1.6s ease-in-out 1.4s infinite alternate;
+.win-sparrow .win-portrait { animation: win-hop 0.5s cubic-bezier(0.3, 0, 0.5, 1) 0.9s infinite; transform-origin: 50% 100%; }
+@keyframes win-hop {
+  0% { transform: translateY(0) scale(1.08, 0.9); }
+  35% { transform: translateY(-34px) scale(0.95, 1.06) rotate(-6deg); }
+  65% { transform: translateY(-34px) scale(0.95, 1.06) rotate(6deg); }
+  100% { transform: translateY(0) scale(1.08, 0.9); }
 }
-.win-squid .win-sig-b::before { top: 30vh; background: #4a2a70; opacity: 0.45; animation-delay: 0.5s, 1.5s; }
-@keyframes win-tide { from { transform: translateY(50vh); } to { transform: none; } }
-@keyframes win-sway { from { transform: translateX(0); } to { transform: translateX(40px); } }
 
-/* 玄武: hexagonal shell shield behind the hero, shell shards burst out. */
+/* 墨魚「粉墨登場」: red stage curtains part, a spotlight hits the hero, ink and powder splash. */
+.win-squid { --c1: #ff7ab8; --c2: #ffe4f1; --c3: #3b1f5c; --glow: rgba(255, 120, 190, 0.5); }
+.win-squid .win-sig-a, .win-squid .win-sig-b { display: block; }
+.win-squid .win-sig-a { z-index: 5; }
+.win-squid .win-sig-a::before, .win-squid .win-sig-a::after {
+  top: -60vh; width: 56vw; height: 120vh;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 6px, transparent 6px 34px, rgba(255, 255, 255, 0.08) 34px 40px, transparent 40px 60px),
+    linear-gradient(180deg, #b3121b, #7a0a12);
+  box-shadow: inset 0 -30px 40px rgba(0, 0, 0, 0.4), 0 0 30px rgba(0, 0, 0, 0.6);
+  border-bottom: 14px solid #ffcf33;
+}
+.win-squid .win-sig-a::before { left: -56vw; animation: win-curtain-l 1.1s cubic-bezier(0.6, 0, 0.3, 1) 0.1s both; }
+.win-squid .win-sig-a::after { left: 0; animation: win-curtain-r 1.1s cubic-bezier(0.6, 0, 0.3, 1) 0.1s both; }
+@keyframes win-curtain-l { 0%, 20% { transform: none; } 100% { transform: translateX(-43vw) skewX(3deg); } }
+@keyframes win-curtain-r { 0%, 20% { transform: none; } 100% { transform: translateX(43vw) skewX(-3deg); } }
+.win-squid .win-sig-b::before {
+  left: -170px; top: -60vh; width: 340px; height: 66vh; transform-origin: 50% 0;
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(255, 250, 220, 0.05), rgba(255, 250, 220, 0.45));
+  animation: win-fade-in 0.4s ease-out 0.9s both;
+}
+.win-squid .win-sig-b::after {
+  left: -150px; top: 30px; width: 300px; height: 60px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 250, 220, 0.55), transparent 70%);
+  animation: win-fade-in 0.4s ease-out 0.9s both;
+}
+.win-bit-splat::before {
+  inset: 0; border-radius: 50% 40% 55% 45% / 45% 55% 40% 50%;
+  background: #1c0f2b;
+  box-shadow: 14px 6px 0 -8px #1c0f2b, -10px 12px 0 -9px #1c0f2b, 4px -12px 0 -9px #1c0f2b;
+}
+.win-splat-powder::before {
+  background: radial-gradient(circle at 40% 35%, #fff, #ff9ec7 55%, #e0488a);
+  box-shadow: 0 0 12px rgba(255, 158, 199, 0.9), 14px 6px 0 -8px #ffc1dc, -10px 12px 0 -9px #ffc1dc;
+}
+
+/* 玄武「財玄滾滾」: the shell shield turns, water ripples and gold coins roll across. */
 .win-turtle { --c1: #3fd0c9; --c2: #dcfaf8; --c3: #0c3b3a; --glow: rgba(50, 200, 190, 0.45); }
 .win-turtle .win-sig-a, .win-turtle .win-sig-b { display: block; }
 .win-turtle .win-sig::before {
@@ -1839,6 +1935,22 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
 }
 @keyframes win-shield { from { opacity: 0; transform: scale(0.2) rotate(-60deg); } to { opacity: 1; transform: none; } }
 @keyframes win-ripple { from { opacity: 0.9; transform: scale(0.5); } to { opacity: 0; transform: scale(1.4); } }
+.win-turtle .win-bit-coin { width: 34px; height: 34px; left: -17px; top: -17px; }
+.win-turtle .win-bit-coin::after { left: 12px; top: 12px; }
+.win-move-roll { animation-name: win-roll; animation-timing-function: linear; }
+.win-move-roll.win-roll-back { animation-name: win-roll-back; }
+@keyframes win-roll {
+  0% { opacity: 0; transform: translate(-62vw, var(--yy)) rotate(0deg) scale(var(--s)); }
+  8% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate(62vw, var(--yy)) rotate(1080deg) scale(var(--s)); }
+}
+@keyframes win-roll-back {
+  0% { opacity: 0; transform: translate(62vw, var(--yy)) rotate(0deg) scale(var(--s)); }
+  8% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-62vw, var(--yy)) rotate(-1080deg) scale(var(--s)); }
+}
 
 @media (max-width: 560px) {
   .win-fx { --win-y: 47%; }
@@ -1851,6 +1963,9 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   .win-cat-boat .win-sig-a::before { left: -165px; top: -130px; width: 56px; height: 70px; }
   .win-phoenix .win-sig::before { left: 44px; width: 170px; height: 150px; top: -100px; }
   .win-sparrow .win-sig::before { left: 44px; width: 150px; height: 130px; top: -90px; }
+  .win-panda-raft .win-hero::after { top: -56px; width: 92px; height: 60px; margin-left: -46px; }
+  .win-penguin-iceberg .win-hero::before { width: 176px; margin-left: -88px; bottom: -28px; height: 44px; }
+  .win-giraffe-boat .win-sig-b::before { left: -170px; top: -170px; width: 340px; height: 340px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .win-fx, .win-fx *, .win-fx *::before, .win-fx *::after { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
