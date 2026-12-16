@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.248';
-import { createMusic } from './audio.js?v=1.4.248';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.248';
-import { createNet, randomPlayerId } from './net.js?v=1.4.248';
+} from './tiles.js?v=1.4.249';
+import { createMusic } from './audio.js?v=1.4.249';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.249';
+import { createNet, randomPlayerId } from './net.js?v=1.4.249';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.248';
+} from './rules.js?v=1.4.249';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.248';
+} from './abilities.js?v=1.4.249';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.248';
+} from './items.js?v=1.4.249';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -34,7 +34,7 @@ const ui = {
   hud: el('hud'), status: el('status'), toast: el('toast'), hand: el('hand'), target: el('target'),
   abilityButtons: el('abilityButtons'), giraffeTargetPicker: el('giraffeTargetPicker'),
   giraffeTargetOptions: el('giraffeTargetOptions'), giraffeTargetCancel: el('giraffeTargetCancel'),
-  peekPanel: el('peekPanel'), inkOverlay: el('inkOverlay'), castFx: el('castFx'),
+  peekPanel: el('peekPanel'), inkOverlay: el('inkOverlay'), castFx: el('castFx'), winFx: el('winFx'),
   characterTip: el('characterTip'), characterTipName: el('characterTipName'),
   characterTipKind: el('characterTipKind'), characterTipDesc: el('characterTipDesc'),
   tilesMeta: el('tilesMeta'), flowers: el('flowers'), itemsHeld: el('itemsHeld'),
@@ -4054,6 +4054,149 @@ function speakDraw() {
   speakCantonese(game.match?.over ? `${text} ${matchEndMessage()}.` : text);
 }
 
+/* ------------------------------------------------------------------ *
+ * 1.4.249: per-character win animation. showWinEnd() builds the settlement
+ * overlay as before (game state and tests see it at once) but holds it
+ * invisible with `.win-fx-hold` while a full-screen DOM/CSS sequence plays:
+ * backdrop → sunburst → hero medallion slam → 胡／自摸 stamp → banner with the
+ * fan count → winning tiles flip in, with the character's own particles and
+ * signature prop. A tap skips it; the overlay then fades in. Styles: theme.css.
+ * ------------------------------------------------------------------ */
+const WIN_FX_MS = 3600;
+const WIN_FX_THEMES = {
+  'cat-boat': { slogan: '招財進寶', bit: 'coin', motion: 'rain', count: 26 },
+  bee: { slogan: '百花齊放', bit: 'bee', motion: 'orbit', count: 14 },
+  dragon: { slogan: '青龍出海', bit: 'scale', motion: 'swirl', count: 24 },
+  'giraffe-boat': { slogan: '高瞻遠矚', bit: 'star', motion: 'burst', count: 22 },
+  'monkey-boat': { slogan: '大鬧天宮', bit: 'peach', motion: 'rise', count: 16 },
+  'panda-raft': { slogan: '竹報平安', bit: 'leaf', motion: 'rain', count: 24 },
+  'penguin-iceberg': { slogan: '冰封千里', bit: 'flake', motion: 'rain', count: 26 },
+  phoenix: { slogan: '浴火重生', bit: 'flame', motion: 'rise', count: 26 },
+  'pig-boat': { slogan: '金豬滿屋', bit: 'ingot', motion: 'rain', count: 20 },
+  sparrow: { slogan: '雀神降臨', bit: 'tile', motion: 'burst', count: 18 },
+  squid: { slogan: '翻江倒海', bit: 'bubble', motion: 'rise', count: 24 },
+  turtle: { slogan: '玄武鎮海', bit: 'hex', motion: 'burst', count: 20 },
+};
+let winFxTimer = null;
+
+function winFxTheme(characterId) {
+  const def = characterDef(characterId);
+  return { id: def.id, name: def.name, ...(WIN_FX_THEMES[def.id] ?? WIN_FX_THEMES['cat-boat']) };
+}
+
+/** Pseudo-random but repeatable spread for particle i of n. */
+function winFxSpread(i, n) {
+  const f = (k) => ((i * k) % 97) / 97;
+  return { i, n, f1: f(37), f2: f(53), f3: f(71), f4: f(89) };
+}
+
+function winFxParticle(theme, i) {
+  const { f1, f2, f3, f4 } = winFxSpread(i, theme.count);
+  const bit = document.createElement('span');
+  bit.className = `win-bit win-bit-${theme.bit} win-move-${theme.motion}`;
+  const set = (k, v) => bit.style.setProperty(k, v);
+  const angle = (i / theme.count) * 360 + f1 * 30;
+  set('--x', `${Math.round((f1 * 2 - 1) * 48)}vw`);
+  set('--drift', `${Math.round((f2 * 2 - 1) * 14)}vw`);
+  set('--a', `${Math.round(angle)}deg`);
+  set('--r', `${Math.round(110 + f3 * 160)}px`);
+  set('--far', `${Math.round(28 + f3 * 26)}vmax`);
+  set('--spin', `${Math.round((f4 * 2 - 1) * 720)}deg`);
+  set('--s', (0.65 + f2 * 0.8).toFixed(2));
+  set('--d', `${(0.25 + f4 * 1.1).toFixed(2)}s`);
+  set('--t', `${(1.6 + f3 * 1.1).toFixed(2)}s`);
+  if (theme.bit === 'tile') {
+    const ids = ['m1', 'p9', 's5', 'E', 'C', 'F', 'B', 'm9', 'N', 's1'];
+    bit.appendChild(createTileElement(ids[i % ids.length], { images: game.images }));
+  }
+  return bit;
+}
+
+/** Play the win animation; `onDone` runs once when it ends or is skipped. */
+function playWinFx(seat, result, log, onDone = () => {}) {
+  const layer = ui.winFx;
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(winFxTimer);
+    winFxTimer = null;
+    if (layer) {
+      layer.classList.remove('active');
+      layer.innerHTML = '';
+    }
+    onDone();
+  };
+  if (!layer) { finish(); return finish; }
+  clearTimeout(winFxTimer);
+  layer.innerHTML = '';
+  const theme = winFxTheme(characterForSeat(seat));
+  const mine = seat === game.seat;
+  const selfDraw = Boolean(log?.selfDraw ?? (result && winIsSelfDraw(result)));
+  const fx = document.createElement('div');
+  fx.className = `win-fx win-${theme.id}${mine ? ' win-mine' : ''}`;
+  fx.dataset.winFx = theme.id;
+  const add = (className, parent = fx, tag = 'div') => {
+    const node = document.createElement(tag);
+    node.className = className;
+    parent.appendChild(node);
+    return node;
+  };
+  add('win-backdrop');
+  add('win-rays');
+  add('win-sig win-sig-a');
+  add('win-sig win-sig-b');
+  const particles = add('win-particles');
+  for (let i = 0; i < theme.count; i += 1) particles.appendChild(winFxParticle(theme, i));
+  add('win-shock win-shock-1');
+  add('win-shock win-shock-2');
+  const stage = add('win-stage');
+  const hero = add('win-hero', stage);
+  add('win-hero-ring', hero);
+  const portrait = add('win-portrait', hero, 'img');
+  portrait.src = `assets/characters/${theme.id}.png?v=${CHARACTER_ASSET_VERSION}`;
+  portrait.alt = '';
+  const stamp = add('win-stamp', stage);
+  stamp.textContent = selfDraw ? '自摸' : '胡';
+  const banner = add('win-banner', stage);
+  const who = add('win-who', banner, 'span');
+  who.textContent = mine ? `${theme.name}（你）胡牌！` : `${scoreSeatName(seat)}（${theme.name}）胡牌！`;
+  const slogan = add('win-slogan', banner, 'span');
+  slogan.textContent = theme.slogan;
+  const fan = add('win-fan', banner, 'span');
+  fan.textContent = `${result?.totalFan ?? 0} 番`;
+  const tiles = (() => { try { return handEndTiles(result) ?? []; } catch { return []; } })();
+  if (tiles.length) {
+    const row = add('win-tiles-fx', stage);
+    tiles.slice(0, 18).forEach((tile, index) => {
+      const id = typeof tile === 'string' ? tile : tile.id;
+      const el = createTileElement(id, {
+        images: game.images, faceDown: Boolean(tile?.faceDown), king: Boolean(tile?.king),
+      });
+      el.style.setProperty('--k', index);
+      row.appendChild(el);
+    });
+  }
+  const skip = add('win-skip', fx, 'span');
+  skip.textContent = '點擊略過';
+  fx.addEventListener('pointerdown', (event) => { event.stopPropagation(); finish(); });
+  layer.appendChild(fx);
+  layer.classList.add('active');
+  winFxTimer = setTimeout(finish, WIN_FX_MS);
+  return finish;
+}
+
+/** Hold the settlement overlay invisible until the win animation finishes. */
+function holdOverlayForWinFx(seat, result, log) {
+  if (!ui.overlay || !ui.winFx) return;
+  ui.overlay.classList.add('win-fx-hold');
+  ui.overlay.classList.remove('win-fx-reveal');
+  playWinFx(seat, result, log, () => {
+    ui.overlay.classList.remove('win-fx-hold');
+    ui.overlay.classList.add('win-fx-reveal');
+  });
+}
+
 /** Every winning seat uses one terminal screen; a broken result or speech
  *  engine must never leave the hand without a settlement overlay. */
 function showWinEnd(seat, result, log) {
@@ -4067,6 +4210,13 @@ function showWinEnd(seat, result, log) {
   } catch (error) {
     console.warn('[mf] 結算畫面顯示失敗', error);
     showOverlay({ title: handEndTitle(seat), message: `共 ${result?.totalFan ?? 0} 番` });
+  }
+  // 1.4.249: the character's win animation plays before the settlement shows.
+  try {
+    holdOverlayForWinFx(seat, result, log);
+  } catch (error) {
+    console.warn('[mf] 胡牌動畫失敗', error);
+    ui.overlay?.classList.remove('win-fx-hold');
   }
   const kongNote = log?.kongClaim ? `由 ${scoreSeatName(log.discarder)} 出槓。` : '';
   const matchNote = game.match?.over ? `${matchEndMessage()}.` : '';
@@ -8367,7 +8517,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.248`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.249`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -9992,7 +10142,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.248';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.249';
   });
 }
 
@@ -10004,8 +10154,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.248'),
-    load('assets/icons/fishing-rod.png?v=1.4.248'),
+    load('assets/icons/cat-on-boat.png?v=1.4.249'),
+    load('assets/icons/fishing-rod.png?v=1.4.249'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -10052,13 +10202,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.248';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.249';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.248';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.249';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -10087,7 +10237,7 @@ if (new URLSearchParams(location.search).has('test')) {
     renderHand, renderTarget, updateHUD, findKongTile, hookPosition, music,
     paceFactor, GAME_SECONDS, MIN_GAME_SECONDS, MAX_GAME_SECONDS, formatClock, parseClock,
     HAIDI_SECONDS, winContext, openingWinContext, checkCatch, randomTileKind, analyzeDiscards, selectDiscard,
-    finishReel, finishAiReel, startCast, playCastFx, castFxLine, togglePeekCollapsed, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
+    finishReel, finishAiReel, startCast, playCastFx, castFxLine, togglePeekCollapsed, playWinFx, winFxTheme, WIN_FX_THEMES, WIN_FX_MS, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
     continueAfterOpeningFlowerDecline, hookPositionFor,
     MEMORY_FLIP_CHANCE, MEMORY_FLIP_DELAY, MEMORY_FLIP_DURATION, CLAIM_SECONDS, fishFaceDown,
     discard, nextBotDiscard, passClaim, buildClaimActions, chooseOpponentDiscardKind,

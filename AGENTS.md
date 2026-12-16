@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.248**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.249**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -181,6 +181,14 @@ stay true.
   dedupe in `applyAbilityResult()` (guests), so it plays once per device. DOM/CSS only (theme.css),
   never the canvas; only the four active skills (squid ink drop/splats, giraffe lens + patches,
   monkey coins flying in, penguin crystal + snowflakes).
+- **Win animations (1.4.249).** `showWinEnd()` (the single funnel for solo, AI and multiplayer wins)
+  still builds the settlement overlay immediately, then `holdOverlayForWinFx()` adds `#overlay.win-fx-hold`
+  (visibility hidden) and `playWinFx()` fills the `#winFx` layer for `WIN_FX_MS` (3.6 s) or until a tap,
+  then swaps to `.win-fx-reveal`. Game state, settlement and speech are unchanged — never delay those.
+  `WIN_FX_THEMES` gives every one of the 12 characters a slogan, particle shape and motion
+  (rain / rise / burst / orbit / swirl); colours and `.win-sig-a/b` signature props live in theme.css
+  under `.win-<character id>`. New characters need a theme entry and CSS block
+  (`tests/browser-win-fx.test.html`).
 - **Penguin** picks a sea tile or item; `fish.frozenUntil` / `frozenBy` for `FREEZE_SECONDS = 8`.
   `canHookFish()` allows only the caster; other hooks retract (`retractFromFrozenFish()`,
   `catchRejected.reason = 'frozen'`). Pressing the skill again while `game.freezeSelection` is on

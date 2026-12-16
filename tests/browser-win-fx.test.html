@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>角色胡牌動畫回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 960px; height: 640px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-win-fx-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const until = async (fn, ms = 3000) => {
+      const end = Date.now() + ms;
+      while (!fn() && Date.now() < end) await wait(40);
+      return fn();
+    };
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win).catch((error) => { output.textContent = `測試失敗：${error}`; });
+      };
+      waitForHook();
+    });
+
+    async function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? `：${extra}` : ''}`);
+      };
+      const CHARS = ['cat-boat', 'bee', 'dragon', 'giraffe-boat', 'monkey-boat', 'panda-raft',
+        'penguin-iceberg', 'phoenix', 'pig-boat', 'sparrow', 'squid', 'turtle'];
+      const overlay = doc.getElementById('overlay');
+      const layer = doc.getElementById('winFx');
+      const setup = (character) => {
+        doc.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show'));
+        mf.game.mode = 'solo';
+        mf.game.seat = 0;
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.game.players = [
+          { seat: 0, name: '幼羚', isBot: false, isEmpty: false, character: 'giraffe-boat' },
+          { seat: 1, name: '允行', isBot: true, isEmpty: false, character },
+          { seat: 2, name: '一心', isBot: true, isEmpty: false, character: 'bee' },
+          { seat: 3, name: '念慈', isBot: true, isEmpty: false, character: 'pig-boat' },
+        ];
+        mf.game.match = {
+          active: true, money: [128, 128, 128, 128], winds: 1, base: 1,
+          minFan: 0, fanCap: Infinity, handNumber: 0, dealerSeat: 0,
+          repeatCount: 0, history: [], over: false,
+        };
+        mf.game.settings = { ...mf.game.settings, fanCap: Infinity };
+        mf.game.flowers = [];
+        mf.game.melds = [];
+      };
+      const winResult = () => mf.evaluateWithWildcard({
+        concealed: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'p1', 'p2', 'p3', 'E', 'E'],
+        melds: [], winningTile: 'E', context: { selfDraw: true, customPatterns: true, fanCap: Infinity },
+        flowers: [], seatWind: 'E',
+      });
+
+      try {
+        // 1. 十二個角色都有自己嘅主題同口號。
+        const slogans = CHARS.map((id) => mf.winFxTheme(id).slogan);
+        check('十二個角色都有胡牌主題', CHARS.every((id) => mf.WIN_FX_THEMES[id]), slogans.join(' '));
+        check('每個角色口號都唔同', new Set(slogans).size === CHARS.length);
+
+        // 2. 真實 AI 胡牌：結算畫面已建立但隱藏，動畫先播。
+        setup('dragon');
+        const result = winResult();
+        check('測試手牌可以胡', result.isWin === true);
+        mf.commitAiWin(1, result);
+        const fx = layer.querySelector('.win-fx');
+        check('胡牌後狀態即刻係 WIN', mf.game.state === mf.S.WIN);
+        check('結算畫面已建立', overlay.classList.contains('show') && overlay.querySelector('h2') !== null);
+        check('結算畫面喺動畫期間隱藏', overlay.classList.contains('win-fx-hold')
+          && win.getComputedStyle(overlay).visibility === 'hidden');
+        check('播放勝方角色動畫', fx?.dataset.winFx === 'dragon' && fx.classList.contains('win-dragon'));
+        check('動畫有角色頭像', /assets\/characters\/dragon\.png/.test(fx?.querySelector('.win-portrait')?.src ?? ''));
+        check('動畫顯示口號同番數', fx?.querySelector('.win-slogan')?.textContent === '青龍出海'
+          && /\d+ 番/.test(fx?.querySelector('.win-fan')?.textContent ?? ''));
+        check('自摸顯示自摸印章', fx?.querySelector('.win-stamp')?.textContent === '自摸');
+        check('動畫有胡牌手牌', (fx?.querySelectorAll('.win-tiles-fx > *').length ?? 0) >= 14);
+        check('動畫有粒子同標誌道具', (fx?.querySelectorAll('.win-bit').length ?? 0) >= 10
+          && win.getComputedStyle(fx.querySelector('.win-sig-a')).display !== 'none');
+        check('動畫圖層可以撳', layer.classList.contains('active')
+          && win.getComputedStyle(layer).pointerEvents === 'auto');
+
+        // 3. 撳一下略過 → 結算畫面淡入。
+        fx.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+        check('撳一下即刻略過動畫', layer.children.length === 0 && !layer.classList.contains('active'));
+        check('略過後結算畫面顯示', !overlay.classList.contains('win-fx-hold')
+          && overlay.classList.contains('win-fx-reveal') && win.getComputedStyle(overlay).visibility === 'visible');
+
+        // 4. 唔撳都會自動完。
+        setup('phoenix');
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.commitAiWin(1, winResult());
+        check('第二局播朱雀動畫', layer.querySelector('.win-fx')?.dataset.winFx === 'phoenix');
+        const t0 = Date.now();
+        const done = await until(() => !overlay.classList.contains('win-fx-hold'), mf.WIN_FX_MS + 2500);
+        check('動畫播完自動顯示結算畫面', done && layer.children.length === 0, `${Date.now() - t0} ms`);
+
+        // 5. 每個角色都可以播，冇例外。
+        for (const id of CHARS) {
+          setup(id);
+          mf.playWinFx(1, winResult(), { selfDraw: false });
+          const node = layer.querySelector('.win-fx');
+          check(`${mf.winFxTheme(id).name}：動畫正常`, node?.dataset.winFx === id
+            && node.querySelector('.win-stamp')?.textContent === '胡');
+          node?.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+        }
+        check('全部略過後圖層清空', layer.children.length === 0);
+        overlay.classList.remove('show', 'win-fx-hold', 'win-fx-reveal');
+      } catch (error) {
+        errors.push(String(error));
+      }
+      check('沒有 JavaScript 例外', errors.length === 0, errors.join('；'));
+      const pass = lines.filter((line) => line.startsWith('PASS')).length;
+      output.textContent = `結果：${pass} 通過，${lines.length - pass} 失敗\n${lines.join('\n')}`;
+    }
+  </script>
+</body>
+</html>
