@@ -1451,8 +1451,10 @@ const WEST = {
     c.closePath();
     c.fill();
     bigBuddha(c, bx, pl, 1.15);
-    // 昂坪360 cable with lattice towers.
-    out.cable = [bx + 46, pl - 10, W + 20, top - 24];
+    // 昂坪360 cable with lattice towers. 1.4.247: the cable starts inside the
+    // 昂坪站 terminal on the hill beside the Buddha instead of in thin air.
+    const st = { x: bx + 40, w: 18, top: pl - 14, base: pl + 3 };
+    out.cable = [st.x + st.w, pl - 10, W + 20, top - 24];
     c.strokeStyle = 'rgba(60, 60, 70, 0.7)';
     c.lineWidth = 0.6;
     c.beginPath();
@@ -1479,6 +1481,21 @@ const WEST = {
       c.stroke();
       c.fillRect(tx - 3, ty - 0.8, 6, 1);
     }
+    // 昂坪站: low terminal with a pitched roof and a dark bay the cable runs into.
+    extrude(c, st.x, st.top, st.w, st.base, 3, 'rgb(226, 222, 210)', 'rgb(168, 162, 148)', 'rgb(122, 58, 46)');
+    c.fillStyle = 'rgb(140, 66, 52)';
+    c.beginPath();
+    c.moveTo(st.x - 2, st.top);
+    c.lineTo(st.x + st.w / 2 + 1, st.top - 5);
+    c.lineTo(st.x + st.w + 4, st.top);
+    c.closePath();
+    c.fill();
+    c.fillStyle = 'rgba(40, 44, 52, 0.85)';
+    c.fillRect(st.x + st.w - 6, pl - 12, 6, 8);
+    c.fillStyle = 'rgba(200, 228, 240, 0.8)';
+    for (let wx = st.x + 2; wx < st.x + st.w - 8; wx += 4) c.fillRect(wx, st.top + 4, 2.2, 2.4);
+    c.fillStyle = '#c62828';
+    c.fillRect(st.x, st.top + 0.5, st.w, 1);
     stiltHouses(c, Math.min(W * 0.26, 360), top);
   },
   sky(ctx, W, top) {

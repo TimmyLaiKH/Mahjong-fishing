@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.246**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.247**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -272,6 +272,8 @@ stay true.
   from `tools/render-sea.html`; menu backdrops `assets/bg/menu-{e,s,w,n}.jpg` from
   `tools/render-menu-bg.html?scene=X`. No tracked file may contain the bytes `E5B9BA`
   (re-encode a JPEG at another quality if it does).
+  西 W: the 昂坪360 cable starts inside the 昂坪站 terminal (`st`, beside the Buddha on the hill) —
+  a cable end must always meet a station or run off-screen, never stop in mid-air (1.4.247).
 - **Music.** Four original tracks from `scripts/compose_music.py` (numpy + `lameenc`; avoid
   `scipy.signal`): 茶樓早晨 古箏+洞簫, 維港夜色 lo-fi Rhodes, 漁港晨曦 ambient pads, 南丫島午後
   bossa nova. They must stay distinct and relaxing: soft attacks, no woodblock/cymbal/gong/rim/
