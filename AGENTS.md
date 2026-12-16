@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.245**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.246**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -166,6 +166,10 @@ stay true.
 - Cooldowns: giraffe 20 s, penguin 20 s, squid 40 s, monkey 120 s.
 - **Giraffe** opens a non-pausing target picker; the docked result card follows the hand for 5 s.
   Human hands are fetched via `peekAsk` / `peekReply` / `peekFeed`; the target gets `peekNotice`.
+  1.4.246 card (`renderPeekPanel()`): `.peek-head` with `.peek-avatar`, `.peek-kicker`, `.peek-name`,
+  `.peek-wind`, `.peek-timer[data-peek-timer]`; `.peek-progress > span[data-peek-bar]` (scaled in
+  `syncPeekTimer()`); hand in `.peek-tiles.peek-hand`, melds in `.peek-melds > .peek-meld`. Its look
+  lives in theme.css under `#peekPanel` / `#giraffeTargetOptions` (style.css rules are test-locked).
 - **Penguin** picks a sea tile or item; `fish.frozenUntil` / `frozenBy` for `FREEZE_SECONDS = 8`.
   `canHookFish()` allows only the caster; other hooks retract (`retractFromFrozenFish()`,
   `catchRejected.reason = 'frozen'`). Pressing the skill again while `game.freezeSelection` is on
@@ -194,6 +198,8 @@ stay true.
   `item` + `match`. 中國結／玉珮 are held for the match, public in `#meldRows`/`#itemsHeld`, and
   consumed by settlement; 利是 (`laiSeeGain()`) only credits the picker; 破洞錢包 (`pocketLoss()`, min
   $1) may bankrupt; 羅盤／墨筆 open `#itemPicker` (墨筆 uses `convertInkTile()` with the 青龍 roll).
+  A 羅盤／墨筆 notice that arrives while the rod is out stays in `game.pendingItemPick`; `gameStep()`
+  opens it once the state is `AWAIT_CAST` and no modal is open (1.4.246, `browser-item-race`). 墨筆 re-sorts the hand.
   Never let a guest re-roll or re-charge an item. 1.4.244: an item takes effect (and shows its
   拾得 toast) only when the hook brings it home — `finishReel()` / `finishAiReel()`; a guest sends
   `itemReeled` and the host applies it once via `game.reelingItems`. Never apply at catch time.
@@ -234,12 +240,14 @@ stay true.
   returns under the drawn tip and resumes swinging there (`tests/browser-hook-return.test.html`).
   Aim swing: `aimPendulum()` is a rounded triangle wave (±88°, `AIM_SWING_SHARPNESS` 0.99); entering
   `AWAIT_CAST` calls `resetAimSwing()` so it restarts from the middle in a random direction.
-  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (96 since 1.4.245, ±55° swing; 135 felt far too long) from the
+  1.4.242: the wound-in hook hangs on a string of constant length `AIM_STRING_LEN` (86 since 1.4.246, ±50° swing; 96 still felt long, 135 far too long; the cast stays ±88°) from the
   visible tip (`hookStartFor(angle, seat)`); the ±88° aim maps to a string angle that keeps the hook
   `HOOK_WATER_MARGIN` under the water, and a cast pays out `hookLen` from there along the aim angle.
   `game.hookAim` is the angle used by `hookPosition()` (aim pendulum / cast angle / settling to 0
   while waiting). Don't swing round a point on the water (1.4.241: string length varied 135→93 px),
   clamp a tip-centred hook to the water (looked stopped) or swing it unclamped (rose into the sky).
+  1.4.246: `hookStartFor()` also clamps the hanging string angle (asin) so the hook stays
+  `HOOK_EDGE_MARGIN` inside both world edges when the boat drifts to a side (length unchanged).
 - **Theme.** Jade (`--jade-btn` #1f7a4d) + gold. 胡／碰／上／槓 claim buttons are red #c62828; red
   is otherwise only for money losses, 莊 and 紅中. Menu buttons are white until hover/focus, then
   jade; `#menuHelp`/`#menuSettings` hover/focus must also set `background: var(--jade-btn)`.

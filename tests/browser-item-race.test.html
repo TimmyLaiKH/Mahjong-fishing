@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>道具選擇競態回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 960px; height: 640px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-item-race-1" title="遊戲"></iframe>
+  <script type="module">
+    import { TILE_IDS } from '../js/tiles.js';
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+    const frames = (win, n) => new Promise((resolve) => {
+      const step = () => (n-- <= 0 ? resolve() : win.requestAnimationFrame(step));
+      step();
+    });
+
+    const start = () => {
+      const win = frame.contentWindow;
+      if (!win?.__mf) { setTimeout(start, 50); return; }
+      run(win).catch((error) => { output.textContent = `測試失敗：${error}`; });
+    };
+    frame.addEventListener('load', start);
+
+    async function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? `：${extra}` : ''}`);
+      };
+      const seat = (id, character) => ({ seat: id, name: `P${id}`, wind: 'ESWN'[id], isBot: false, playerId: null, character });
+      const pickerShown = () => doc.getElementById('itemPicker').classList.contains('show');
+      const reset = () => {
+        mf.closeItemPicker();
+        // 模擬開咗局：主選單唔再遮住遊戲。
+        doc.querySelectorAll('.modal.show').forEach((modal) => modal.classList.remove('show'));
+        mf.game.mode = 'solo';
+        mf.game.seat = 0;
+        mf.game.players = [seat(0, 'cat-boat'), seat(1, 'bee'), seat(2, 'turtle'), seat(3, 'pig')];
+        mf.game.abilityState = {};
+        for (let i = 0; i < 4; i += 1) {
+          mf.game.abilityState[i] = { cooldowns: {}, phoenixRevived: false, phoenixDoublePending: false, itemKnot: false, itemJade: false };
+        }
+        mf.game.seenItems.clear();
+        mf.game.pendingItemPick = null;
+        mf.game.lastDraw = null;
+        mf.game.hand = mf.handFrom(['s9', 'm1', 'E', 'p5', 'm2', 'C', 's3', 'p1', 'm7', 'N', 'p4', 's6', 'm8']);
+      };
+
+      try {
+        for (const [index, itemId] of ['compass', 'ink'].entries()) {
+          // 客人已經再拋竿：主機通知遲到，竿唔喺手。
+          reset();
+          mf.game.state = mf.S.CASTING;
+          mf.applyItemNotice({ t: 'item', seat: 0, itemId, actionId: `race-${itemId}-${index}` });
+          check(`${itemId}：竿未返時先記住，不即刻開框`, mf.game.pendingItemPick === itemId && !pickerShown());
+          await frames(win, 3);
+          check(`${itemId}：竿未返時仍然等待`, mf.game.pendingItemPick === itemId && !pickerShown());
+          // 魚鈎返到船：下一格畫面應該開選擇框。
+          mf.game.state = mf.S.AWAIT_CAST;
+          await frames(win, 4);
+          check(`${itemId}：竿返到 AWAIT_CAST 後自動開選擇框`, pickerShown() && mf.game.pendingItemPick === null,
+            `show=${pickerShown()} pending=${mf.game.pendingItemPick}`);
+          mf.closeItemPicker();
+        }
+
+        // 墨筆換牌之後手牌要重新排序。
+        reset();
+        mf.game.state = mf.S.AWAIT_CAST;
+        mf.openItemPicker('ink');
+        mf.chooseInkTile(0);
+        const ids = mf.game.hand.map((tile) => tile.id);
+        const sorted = [...ids].sort((a, b) => TILE_IDS.indexOf(a) - TILE_IDS.indexOf(b));
+        check('墨筆換牌後手牌按次序排列', ids.length === 13 && ids.join(',') === sorted.join(','), ids.join(' '));
+      } catch (error) {
+        errors.push(String(error));
+      }
+      mf.closeItemPicker();
+      check('沒有 JavaScript 例外', errors.length === 0, errors.join('；'));
+      const pass = lines.filter((line) => line.startsWith('PASS')).length;
+      const fail = lines.length - pass;
+      output.textContent = `結果：${pass} 通過，${fail} 失敗\n${lines.join('\n')}`;
+    }
+  </script>
+</body>
+</html>

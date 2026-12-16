@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.245';
-import { createMusic } from './audio.js?v=1.4.245';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.245';
-import { createNet, randomPlayerId } from './net.js?v=1.4.245';
+} from './tiles.js?v=1.4.246';
+import { createMusic } from './audio.js?v=1.4.246';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.246';
+import { createNet, randomPlayerId } from './net.js?v=1.4.246';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.245';
+} from './rules.js?v=1.4.246';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.245';
+} from './abilities.js?v=1.4.246';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.245';
+} from './items.js?v=1.4.246';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -189,8 +189,10 @@ const ROD_BASE_Y = WATER_TOP - ROD_LENGTH;
  *  not paid out, so the hook swings like a real pendulum without stretching. */
 /** 1.4.243: shortened 135 → 80 (user: string far too long).
  *  1.4.244: 88 with no water margin widens the swing ±41° → ±51°.
- *  1.4.245: 96 widens it a little more, to about ±55°. */
-const AIM_STRING_LEN = 96;
+ *  1.4.245: 96 widens it a little more, to about ±55°.
+ *  1.4.246: 86 (user: a little shorter), about ±50°; the cast itself still
+ *  sweeps ±88°, so the top corners stay reachable. */
+const AIM_STRING_LEN = 86;
 /** The resting/aiming hook stays at least this far below the waterline
  *  (1.4.244: 0 — at the ends it just touches the surface, never above). */
 const HOOK_WATER_MARGIN = 0;
@@ -4830,6 +4832,7 @@ function applyItemPickup({ seat, itemId, actionId = null }) {
         ? candidates[Math.floor(Math.random() * candidates.length)] : 0;
       if (ai.hand[index]) {
         const { previous, next, king } = convertInkTile(ai.hand[index]);
+        ai.hand.sort((a, b) => TILE_IDS.indexOf(a.id) - TILE_IDS.indexOf(b.id));
         notice.fromTile = previous;
         notice.toTile = next;
         notice.toKing = king;
@@ -4927,6 +4930,8 @@ function chooseInkTile(index) {
   if (!tile) return;
   const { previous, next, king } = convertInkTile(tile);
   game.lastDraw = null;
+  // 1.4.246: the new tile takes its sorted place in the hand.
+  sortHand();
   updateHUD();
   showToast(`墨筆把${tileName(previous)}變成${tileName(next)}${king ? '（王牌）' : ''}。`);
 }
@@ -7266,7 +7271,14 @@ function hookStartFor(angle, seat = game.seat) {
   const depth = WATER_TOP + HOOK_WATER_MARGIN - tip.tipY;
   const widest = Math.acos(Math.max(0, Math.min(1, depth / AIM_STRING_LEN)));
   const aim = Math.max(-MAX_SWING_ANGLE, Math.min(MAX_SWING_ANGLE, angle));
-  const swing = (aim / MAX_SWING_ANGLE) * widest;
+  let swing = (aim / MAX_SWING_ANGLE) * widest;
+  // 1.4.246: when the boat drifts near a screen edge, the hanging hook stops
+  // at the edge (like touching a wall) instead of swinging off screen.
+  const hi = (view.width - HOOK_EDGE_MARGIN - tip.tipX) / AIM_STRING_LEN;
+  const lo = (HOOK_EDGE_MARGIN - tip.tipX) / AIM_STRING_LEN;
+  if (hi < 1) swing = Math.min(swing, Math.asin(Math.max(-1, hi)));
+  if (lo > -1) swing = Math.max(swing, Math.asin(Math.min(1, lo)));
+  swing = Math.max(-widest, Math.min(widest, swing));
   return {
     ...tip,
     startX: tip.tipX + Math.sin(swing) * AIM_STRING_LEN,
@@ -7929,6 +7941,14 @@ function gameStep(timestamp) {
   updateAbilityCountdown(); // refresh cooldown countdown
   syncInkOverlay();
   syncPeekTimer(); // the peek card counts itself down and closes
+  // 1.4.246: a 羅盤／墨筆 notice can reach a guest after it has already cast
+  // again (the host only replies once the hook is home). Keep the choice and
+  // open it as soon as the rod is home and nothing else is open.
+  if (game.pendingItemPick && game.state === S.AWAIT_CAST && !modalOpen()) {
+    const pick = game.pendingItemPick;
+    game.pendingItemPick = null;
+    openItemPicker(pick);
+  }
   if (!simulationPaused()) {
     if (game.state !== S.WIN && game.state !== S.DRAW_GAME) {
       if (game.mode !== 'multi') updateClaimTimer(dt);
@@ -8258,7 +8278,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.245`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.246`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8605,55 +8625,94 @@ function renderPeekPanel() {
   ui.peekPanel.hidden = false;
   ui.peekPanel.innerHTML = '';
 
+  // 1.4.246: restyled card — portrait, name + 門風, draining time bar, the
+  // hand on a felt rack like the player's own, melds as small gold chips.
   const target = game.players.find((p) => p?.seat === peek.target);
+  const targetDef = characterDef(target?.character);
   const head = document.createElement('div');
   head.className = 'peek-title';
+  const avatar = document.createElement('img');
+  avatar.className = 'peek-avatar';
+  avatar.src = `assets/characters/${targetDef.id}.png?v=${CHARACTER_ASSET_VERSION}`;
+  avatar.alt = '';
+  const headText = document.createElement('div');
+  headText.className = 'peek-head-text';
+  const kicker = document.createElement('span');
+  kicker.className = 'peek-kicker';
+  kicker.textContent = '長頸鹿偷看中';
   const who = document.createElement('span');
-  who.textContent = `偷看 ${playerDisplayName(target)}（${characterDef(target?.character).name}）的手牌`;
+  who.className = 'peek-name';
+  who.textContent = `${playerDisplayName(target)}（${targetDef.name}）`;
+  const wind = TILE_INFO[seatWindOf(peek.target)]?.name ?? '';
+  if (wind) {
+    const windTag = document.createElement('span');
+    windTag.className = 'peek-wind';
+    windTag.textContent = wind;
+    who.appendChild(windTag);
+  }
+  headText.append(kicker, who);
   const timer = document.createElement('span');
   timer.className = 'peek-timer';
   timer.dataset.peekTimer = '1';
-  head.append(who, timer);
+  head.append(avatar, headText, timer);
   ui.peekPanel.appendChild(head);
+  const progress = document.createElement('div');
+  progress.className = 'peek-progress';
+  const bar = document.createElement('span');
+  bar.dataset.peekBar = '1';
+  progress.appendChild(bar);
+  ui.peekPanel.appendChild(progress);
 
   const tiles = peek.tiles ?? [];
-  const handLabel = document.createElement('div');
-  handLabel.className = 'peek-section';
-  handLabel.textContent = `手牌（${tiles.length} 張）`;
-  ui.peekPanel.appendChild(handLabel);
-  const row = document.createElement('div');
-  row.className = 'peek-tiles';
-  const peekTiles = peek.tiles ?? [];
-  const peekKings = peek.tileKings ?? [];
-  peekTiles.forEach((id, index) => row.appendChild(createTileElement(id, {
-    images: game.images, king: Boolean(peekKings[index]),
-  })));
-  ui.peekPanel.appendChild(row);
+  const sectionLabel = (text, count) => {
+    const label = document.createElement('div');
+    label.className = 'peek-section';
+    label.append(text);
+    if (count !== null) {
+      const badge = document.createElement('span');
+      badge.className = 'peek-count';
+      badge.textContent = count;
+      label.appendChild(badge);
+    }
+    return label;
+  };
+  if (tiles.length) {
+    ui.peekPanel.appendChild(sectionLabel('手牌', `${tiles.length} 張`));
+    const row = document.createElement('div');
+    row.className = 'peek-tiles peek-hand';
+    const peekKings = peek.tileKings ?? [];
+    tiles.forEach((id, index) => row.appendChild(createTileElement(id, {
+      images: game.images, king: Boolean(peekKings[index]),
+    })));
+    ui.peekPanel.appendChild(row);
+  }
 
   const melds = peek.melds ?? [];
-  const meldLabelRow = document.createElement('div');
-  meldLabelRow.className = 'peek-section';
-  meldLabelRow.textContent = melds.length ? '副露' : '副露：無';
-  ui.peekPanel.appendChild(meldLabelRow);
-  for (const meld of melds) {
-    const line = document.createElement('div');
-    line.className = 'peek-meld';
-    const tag = document.createElement('span');
-    tag.className = 'peek-meld-label';
-    tag.textContent = meld.label ?? '';
-    const set = document.createElement('div');
-    set.className = 'peek-tiles';
-    (meld.tiles ?? []).forEach((id, index) => set.appendChild(createTileElement(id, {
-      images: game.images,
-      faceDown: Boolean(meld.concealed) && (index === 0 || index === 3),
-      king: Boolean(meld.kings?.[index]),
-    })));
-    line.append(tag, set);
-    ui.peekPanel.appendChild(line);
+  ui.peekPanel.appendChild(sectionLabel(melds.length ? '副露' : '副露：無', melds.length ? `${melds.length} 組` : null));
+  if (melds.length) {
+    const meldWrap = document.createElement('div');
+    meldWrap.className = 'peek-melds';
+    for (const meld of melds) {
+      const line = document.createElement('div');
+      line.className = 'peek-meld';
+      const tag = document.createElement('span');
+      tag.className = 'peek-meld-label';
+      tag.textContent = meld.label ?? '';
+      const set = document.createElement('div');
+      set.className = 'peek-tiles';
+      (meld.tiles ?? []).forEach((id, index) => set.appendChild(createTileElement(id, {
+        images: game.images,
+        faceDown: Boolean(meld.concealed) && (index === 0 || index === 3),
+        king: Boolean(meld.kings?.[index]),
+      })));
+      line.append(tag, set);
+      meldWrap.appendChild(line);
+    }
+    ui.peekPanel.appendChild(meldWrap);
   }
   if (!tiles.length && !melds.length) {
     const empty = document.createElement('div');
-    empty.className = 'peek-section';
+    empty.className = 'peek-empty';
     empty.textContent = '（暫時拿不到對方手牌）';
     ui.peekPanel.appendChild(empty);
   }
@@ -8677,6 +8736,11 @@ function syncPeekTimer() {
   }
   const timer = ui.peekPanel.querySelector('[data-peek-timer]');
   if (timer) timer.textContent = `${left} 秒後關閉`;
+  const bar = ui.peekPanel.querySelector('[data-peek-bar]');
+  if (bar) {
+    const frac = Math.max(0, Math.min(1, ((peek.until ?? 0) - nowSec()) / PEEK_SECONDS));
+    bar.style.transform = `scaleX(${frac.toFixed(4)})`;
+  }
   refreshPeekFeed();
 }
 
@@ -9794,7 +9858,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.245';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.246';
   });
 }
 
@@ -9806,8 +9870,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.245'),
-    load('assets/icons/fishing-rod.png?v=1.4.245'),
+    load('assets/icons/cat-on-boat.png?v=1.4.246'),
+    load('assets/icons/fishing-rod.png?v=1.4.246'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9854,13 +9918,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.245';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.246';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.245';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.246';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };

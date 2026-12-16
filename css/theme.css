@@ -995,3 +995,108 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   transform: translateY(1px);
 }
 
+
+/* 1.4.246: giraffe peek card — dark jade glass with gold trim, the target's
+   portrait and 門風, a draining time bar, the hand on a felt rack like the
+   player's own and each meld as a small gold-labelled chip. Base geometry
+   (fixed, docked at the top) stays in style.css. */
+#peekPanel.peek-panel {
+  width: min(96vw, 540px);
+  max-height: 42vh;
+  overflow-x: hidden;
+  padding: 10px 12px 12px;
+  color: #f3efe2;
+  background: linear-gradient(160deg, #163e2e, #0b211d);
+  border: 2px solid #d8b45a;
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#peekPanel.peek-panel:not([hidden]) { animation: peek-drop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes peek-drop {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+#peekPanel .peek-title { display: flex; align-items: center; gap: 10px; color: #fff; }
+#peekPanel .peek-avatar {
+  flex: none; width: 44px; height: 44px; padding: 2px; border-radius: 50%; object-fit: contain;
+  background: radial-gradient(circle at 50% 38%, #fff8e1, #e6cf92);
+  border: 2px solid #d8b45a; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+#peekPanel .peek-head-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+#peekPanel .peek-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #e9c46a; }
+#peekPanel .peek-name {
+  font-size: 16px; font-weight: 800; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#peekPanel .peek-wind {
+  display: inline-block; margin-left: 7px; padding: 0 8px; border-radius: 999px;
+  background: #d8b45a; color: #1d2a22; font-size: 12px; font-weight: 800; vertical-align: 2px;
+}
+#peekPanel .peek-timer {
+  flex: none; padding: 3px 10px; border-radius: 999px;
+  background: #f3e3b0; color: #1d2a22; font-size: 12px; font-weight: 800;
+}
+#peekPanel .peek-progress {
+  height: 4px; margin: 9px 0 2px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+#peekPanel .peek-progress > span {
+  display: block; height: 100%; transform-origin: left center;
+  background: linear-gradient(90deg, #f4a261, #e9c46a);
+}
+#peekPanel .peek-section {
+  display: flex; align-items: center; gap: 6px; margin-top: 8px;
+  font-size: 12px; font-weight: 700; color: #cfe3d6;
+}
+#peekPanel .peek-count {
+  padding: 0 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+  color: #fff; font-size: 11px; font-weight: 700;
+}
+#peekPanel .peek-tiles { gap: 3px; margin-top: 4px; }
+#peekPanel .peek-tiles .tile-img img { height: 40px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+#peekPanel .peek-hand {
+  justify-content: center; padding: 7px 8px; border-radius: 10px;
+  background: linear-gradient(180deg, #2d7b56, #1a5a3d);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+#peekPanel .peek-melds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+#peekPanel .peek-meld {
+  margin: 0; gap: 6px; padding: 4px 7px; border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(216, 180, 90, 0.45);
+}
+#peekPanel .peek-meld-label {
+  min-width: 0; padding: 1px 7px; border-radius: 6px;
+  background: #e9c46a; color: #1d2a22; font-size: 12px;
+}
+#peekPanel .peek-meld .peek-tiles { margin: 0; gap: 2px; }
+#peekPanel .peek-meld .peek-tiles .tile-img img { height: 32px; }
+#peekPanel .peek-empty { margin-top: 8px; font-size: 12px; color: #cfe3d6; }
+@media (max-width: 520px) {
+  #peekPanel .peek-tiles .tile-img img { height: 30px; }
+  #peekPanel .peek-meld .peek-tiles .tile-img img { height: 25px; }
+  #peekPanel .peek-avatar { width: 36px; height: 36px; }
+  #peekPanel .peek-name { font-size: 14px; }
+}
+
+/* 1.4.246: giraffe target picker — portrait in a gold ring, 門風 as a pill,
+   a gentle lift on hover. Scoped so the 羅盤／墨筆 picker is unchanged. */
+#giraffeTargetOptions .skill-target-btn {
+  display: flex; justify-content: flex-start; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+#giraffeTargetOptions .skill-target-btn:hover {
+  transform: translateY(-1px); background: #f2faf5; box-shadow: 0 4px 12px rgba(15, 74, 47, 0.22);
+}
+#giraffeTargetOptions .skill-target-icon {
+  flex: none; width: 46px; height: 46px; padding: 2px; border-radius: 50%; object-fit: contain;
+  background: radial-gradient(circle at 50% 38%, #fff8e1, #e6cf92); border: 2px solid #d8b45a;
+}
+#giraffeTargetOptions .skill-target-text {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+  flex: 1; gap: 8px; text-align: left;
+  font-size: 15px; font-weight: 700;
+}
+#giraffeTargetOptions .skill-target-wind {
+  flex: none; padding: 1px 11px; border-radius: 999px;
+  background: var(--jade-btn); color: #fff; font-size: 13px; font-weight: 800;
+}

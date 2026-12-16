@@ -1,6 +1,16 @@
 # 交接文件 · 香港麻雀釣魚（給下一位代理）
 
-> 最後更新：2026-12-16 · 版本 **1.4.245** · 主分支 `main`（已推送上線）
+> 最後更新：2026-12-16 · 版本 **1.4.246** · 主分支 `main`（已推送上線）
+
+## 1.4.246
+
+- Date: 2026-12-16 · Version: 1.4.246
+- 用戶要求（粵語）：修正 1.4.245 報告咗嘅 bug；魚鈎條線改短少少；長頸鹿偷看人哋手牌嘅 UI 改靚啲。
+- 修正：(1) 羅盤／墨筆競態：房主通知遲過客人再拋竿時，`pendingItemPick` 保留，`gameStep()` 每格檢查，返到 `AWAIT_CAST` 而冇其他框開住就開 `#itemPicker`；(2) `chooseInkTile()` 換牌後 `sortHand()`，AI 墨筆亦排序 `ai.hand`（暗槓留畀下次摸牌 `findKongTile()` 提出）；(3) `hookStartFor()` 用 asin 限制掛線角度，船貼邊時鈎唔會出畫面（以前右邊出界約 12 px）；(4) `browser-hook-return` 每格移動改用 rAF timestamp 計，唔再受 dt 上限影響而偶發失敗。
+- 魚絲：`AIM_STRING_LEN` 96 → 86（擺幅約 ±55° → ±50°）；拋竿角度仍係 ±88°，上角照夾得到。
+- 偷看卡：`renderPeekPanel()` 重寫——角色頭像、「長頸鹿偷看中」、名稱（角色）、門風 pill、倒數「N 秒後關閉」＋時間條、手牌張數 badge、副露分組（`.peek-meld`）、冇資料時 `.peek-empty`。樣式全部喺 theme.css（`#peekPanel` 深翠綠實色漸變、金邊、進場動畫；手機牌縮細）；目標選擇框 `#giraffeTargetOptions` 頭像金圈、hover 上浮、門風 pill。
+- Verification: Node 測試全綠（hkma-ui 27/0 等）；瀏覽器 11 頁全部 0 失敗（新增 `browser-item-race` 8/0，拆走修正會 3 項失敗；hook-return 23/0；giraffe-peek 43/0；abilities-all 49/0）。真實 PeerJS 聯機：客人鉤到羅盤後即刻再拋竿，選擇框正常彈出、`pendingItemPick` 清空，無錯誤。截圖確認偷看卡 1366 及 390 闊都正常。
+- 已知未修：`pendingItemPick` 只得一格，同一竿期間收到兩件選擇道具會覆蓋（極罕見）。
 
 ## 1.4.245
 
@@ -318,7 +328,7 @@
 
 ## 2. 目前狀態
 
-- 目前版本 **1.4.245**（擺動角度 ±88°）；各版本細節見 `CHANGELOG.md`。
+- 目前版本 **1.4.246**（修正羅盤／墨筆競態、魚絲 86 px、偷看卡新設計）；各版本細節見 `CHANGELOG.md`。
 - 1.4.209：派彩順序統一為招財貓／朱雀 → 中國結 → 玄武 → 玉珮，出銃與自摸一致。
   - 計算：`applyAbilityMoney()` 每位輸家先玄武後玉珮；金額與零和不變，只把兩個全域迴圈合併成一個 payer 迴圈。
   - 顯示：`payoutSummary()` 玉珮改在玄武之後；`abilityPercentNote()` 中國結改在招財貓／朱雀之後，計分板與摘要次序跟返計算次序。

@@ -46,12 +46,14 @@
 
       const samples = [];
       let stop = false;
-      const record = () => {
+      const record = (ts) => {
         if (stop) return;
         game.fish = [];           // nothing to catch: pure geometry test
         game.spawnTimer = 0;
         const d = game.drawnHook;
-        if (d) samples.push({ ...d, t: win.performance.now() });
+        // 1.4.246: use the frame timestamp the game itself uses; performance.now()
+        // drifted from it under load and made this check flaky.
+        if (d) samples.push({ ...d, t: ts });
         win.requestAnimationFrame(record);
       };
       win.requestAnimationFrame(record);
@@ -104,7 +106,7 @@
         const wound = samples.filter((p) => p.state !== mf.S.CASTING && p.state !== mf.S.REELING);
         const lens = wound.map((p) => Math.hypot(p.x - p.tipX, p.y - p.tipY));
         const minL = Math.min(...lens); const maxL = Math.max(...lens);
-        check('擺動／等待時魚絲長度固定 96px（唔會中間長兩邊短）', wound.length > 30 && minL > 95 && maxL < 97,
+        check('擺動／等待時魚絲長度固定 86px（唔會中間長兩邊短）', wound.length > 30 && minL > 85 && maxL < 87,
           `${minL.toFixed(1)}–${maxL.toFixed(1)}px（${wound.length} 格）`);
         const rel = (s) => ({ x: s.x - s.tipX, y: s.y - s.tipY });
         const dist = (a, b) => Math.hypot(rel(a).x - rel(b).x, rel(a).y - rel(b).y);
@@ -180,10 +182,10 @@
           `最高 y=${highest.toFixed(1)}，畫面最高 y=${aimHighest.toFixed(1)}（水面 190）`);
         check('收回後魚鈎喺水中（唔會停喺竿頭半空）', restAfterReel.y > 190
           && restAfterReel.tipY < 190, `y=${restAfterReel.y.toFixed(1)} 竿頭 y=${restAfterReel.tipY.toFixed(1)}`);
-        // 1.4.244: the visible string swings wider (±41° → about ±51°); 1.4.245: about ±55°.
+        // 1.4.244: ±41° → about ±51°; 1.4.245: about ±55°; 1.4.246: 86 px, about ±50°.
         const side = mf.hookPositionFor(88 * Math.PI / 180, 0, 0);
         const sideDeg = Math.atan2(side.hookX - side.tipX, side.hookY - side.tipY) * 180 / Math.PI;
-        check('魚絲擺到兩邊約 ±55°（比 1.4.244 闊）', sideDeg > 54 && sideDeg < 56, `${sideDeg.toFixed(1)}°`);
+        check('魚絲擺到兩邊約 ±50°（86px 魚絲）', sideDeg > 49 && sideDeg < 51.5, `${sideDeg.toFixed(1)}°`);
         check('擺動最大角度為 ±88°', Math.abs(peak - 88 * Math.PI / 180) < 0.002, `${(peak * 180 / Math.PI).toFixed(2)}°`);
         // 1.4.245: a full-angle cast reaches the top row of tiles at both far edges.
         const topRowMaxY = 190 + 176 / 2 + 16 + 176 / 2 + 16;
@@ -200,7 +202,19 @@
         const start = mf.hookStartFor(0.3, 0);
         const hang = mf.hookStartFor(0, 0);
         check('遊戲判定位置與畫面魚鈎同一原點（掛喺竿頭）', Math.abs(pos.hookX - start.startX) < 1e-6
-          && Math.abs(hang.startX - tip.tipX) < 1e-6 && Math.abs(hang.startY - tip.tipY - 96) < 1e-6, '');
+          && Math.abs(hang.startX - tip.tipX) < 1e-6 && Math.abs(hang.startY - tip.tipY - 86) < 1e-6, '');
+        // 1.4.246: the hanging hook never leaves the screen, whatever the boat position.
+        let offScreen = 0;
+        const realWidth = mf.view.width;
+        for (const w of [700, 1200, realWidth]) {
+          mf.view.width = w;
+          for (let a = -88; a <= 88; a += 2) {
+            const st = mf.hookStartFor(a * Math.PI / 180, 0);
+            if (st.tipX >= 20 && st.tipX <= w - 20 && (st.startX < 20 - 1e-6 || st.startX > w - 20 + 1e-6)) offScreen += 1;
+          }
+        }
+        mf.view.width = realWidth;
+        check('掛住嘅魚鈎唔會擺出畫面邊', offScreen === 0, `${offScreen} 個角度出界`);
         check('沒有 JavaScript 錯誤', errors.length === 0, errors.join(' | '));
         const failed = lines.filter((l) => l.startsWith('FAIL')).length;
         output.textContent = `${lines.join('\n')}\n結果：${lines.length - failed} 通過，${failed} 失敗`;
