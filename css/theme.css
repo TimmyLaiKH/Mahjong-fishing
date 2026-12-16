@@ -1100,3 +1100,262 @@ input.switch:checked { background: var(--jade); border-color: #7fd4aa; }
   flex: none; padding: 1px 11px; border-radius: 999px;
   background: var(--jade-btn); color: #fff; font-size: 13px; font-weight: 800;
 }
+
+/* ------------------------------------------------------------------ *
+ * 1.4.248: peek card fold button. Folded, the card keeps only its title
+ * row and time bar so the player's own hand is free again.
+ * ------------------------------------------------------------------ */
+#peekPanel.peek-panel.peek-settled:not([hidden]) { animation: none; }
+#peekPanel .peek-toggle {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  min-height: 30px; padding: 4px 11px 4px 12px; border-radius: 999px;
+  border: 1.5px solid #d8b45a; background: rgba(216, 180, 90, 0.16); color: #f8e7b4;
+  font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+#peekPanel .peek-toggle:hover { background: rgba(216, 180, 90, 0.32); }
+#peekPanel .peek-toggle:active { transform: scale(0.95); }
+#peekPanel .peek-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#peekPanel .peek-toggle-chevron {
+  width: 7px; height: 7px; margin-top: 3px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-135deg); transition: transform 0.2s ease;
+}
+#peekPanel.peek-collapsed .peek-toggle-chevron { transform: rotate(45deg); margin-top: -3px; }
+#peekPanel.peek-collapsed.peek-panel { width: min(96vw, 400px); padding: 7px 10px 8px; }
+#peekPanel.peek-collapsed .peek-avatar { width: 34px; height: 34px; }
+#peekPanel.peek-collapsed .peek-kicker { font-size: 10px; }
+#peekPanel.peek-collapsed .peek-name { font-size: 14px; }
+#peekPanel.peek-collapsed .peek-progress { margin-top: 6px; }
+#peekPanel .peek-body[hidden] { display: none; }
+
+/* ------------------------------------------------------------------ *
+ * 1.4.248: skill-cast animations (playCastFx). One `.cast-fx` per cast:
+ * glow + ring + particles + a skill prop + the caster card.
+ * ------------------------------------------------------------------ */
+.cast-fx-layer { position: fixed; inset: 0; z-index: 66; pointer-events: none; overflow: hidden; }
+.cast-fx {
+  --dur: 1.7s; --c1: #fff; --c2: #ccc; --glow: rgba(255, 255, 255, 0.5);
+  position: absolute; left: 50%; top: calc(var(--hud-height, 33vh) + (100vh - var(--hud-height, 33vh)) * 0.42);
+  width: 0; height: 0;
+}
+.cast-fx.cast-other { --dur: 1.3s; top: calc(var(--hud-height, 33vh) + 64px); }
+.cast-fx > * { position: absolute; left: 0; top: 0; }
+.cast-glow {
+  width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 65%);
+  animation: cast-glow var(--dur) ease-out both;
+}
+.cast-ring {
+  width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%;
+  border: 4px solid var(--c1); box-shadow: 0 0 18px var(--c1), inset 0 0 14px var(--c1);
+  animation: cast-ring calc(var(--dur) * 0.6) ease-out both;
+}
+.cast-other .cast-glow { width: 220px; height: 220px; margin: -110px 0 0 -110px; }
+.cast-other .cast-ring { width: 80px; height: 80px; margin: -40px 0 0 -40px; border-width: 3px; }
+.cast-bit {
+  --dx: 0px; --dy: 0px; --rot: 0deg; --delay: 0s; --size: 1;
+  position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+  animation: cast-burst calc(var(--dur) * 0.75) cubic-bezier(0.15, 0.8, 0.3, 1) var(--delay) both;
+}
+.cast-card {
+  display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px;
+  transform: translate(-50%, -50%); white-space: nowrap; border-radius: 999px;
+  background: linear-gradient(135deg, rgba(14, 20, 30, 0.9), rgba(30, 38, 52, 0.88));
+  border: 2px solid var(--c1); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 22px var(--glow);
+  animation: cast-card var(--dur) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.cast-avatar {
+  width: 64px; height: 64px; padding: 3px; border-radius: 50%; object-fit: contain;
+  background: radial-gradient(circle at 50% 38%, #fffaf0, var(--c2)); border: 3px solid var(--c1);
+}
+.cast-text { display: flex; flex-direction: column; line-height: 1.15; color: #fff; }
+.cast-who { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--c1); }
+.cast-skill {
+  font-size: 34px; font-weight: 900; letter-spacing: 0.18em;
+  color: #fff; text-shadow: 0 0 12px var(--c1), 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+.cast-line { font-size: 13px; font-weight: 700; color: #e8edf3; }
+.cast-other .cast-card { gap: 8px; padding: 5px 14px 5px 5px; }
+.cast-other .cast-avatar { width: 38px; height: 38px; border-width: 2px; }
+.cast-other .cast-skill { font-size: 20px; letter-spacing: 0.12em; }
+.cast-other .cast-who, .cast-other .cast-line { font-size: 11px; }
+
+@keyframes cast-card {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  28% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); }
+}
+@keyframes cast-glow {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes cast-ring {
+  0% { opacity: 0.95; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+@keyframes cast-burst {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.2); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(var(--size)); }
+}
+
+/* 墨魚 潑墨: an ink drop falls, splats and throws blobs of ink outwards. */
+.cast-squid { --c1: #b48ce6; --c2: #d9c6f2; --glow: rgba(60, 24, 92, 0.75); }
+.cast-squid .cast-bit {
+  width: 30px; height: 26px; margin: -13px 0 0 -15px; border-radius: 52% 48% 60% 40% / 55% 45% 55% 45%;
+  background: radial-gradient(circle at 35% 30%, #5b3a7a, #1a0d26 60%, #07030b);
+  box-shadow: 0 0 0 2px rgba(20, 8, 30, 0.35);
+}
+.cast-squid .cast-bit:nth-child(3n)::after {
+  content: ''; position: absolute; right: -9px; bottom: -6px; width: 9px; height: 9px; border-radius: 50%;
+  background: #12081b;
+}
+.cast-squid .cast-prop {
+  width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 0 50% 50% 50%; transform: rotate(45deg);
+  background: radial-gradient(circle at 60% 60%, #4a2c66, #0d0614 70%);
+  animation: cast-ink-drop calc(var(--dur) * 0.5) cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+.cast-other.cast-squid .cast-prop { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+@keyframes cast-ink-drop {
+  0% { opacity: 0; transform: translateY(-220px) rotate(45deg) scale(0.6); }
+  20% { opacity: 1; }
+  60% { transform: translateY(0) rotate(45deg) scale(1); border-radius: 0 50% 50% 50%; }
+  75% { opacity: 1; transform: translateY(0) rotate(45deg) scale(2.6, 0.5); border-radius: 50%; }
+  100% { opacity: 0; transform: translateY(0) rotate(45deg) scale(3.4, 0.3); border-radius: 50%; }
+}
+
+/* 長頸鹿 偷看: a magnifying glass sweeps across, giraffe patches pop round it. */
+.cast-giraffe { --c1: #f2c14e; --c2: #f7dfa0; --glow: rgba(242, 176, 60, 0.6); }
+.cast-giraffe .cast-bit {
+  width: 26px; height: 22px; margin: -11px 0 0 -13px;
+  border-radius: 38% 62% 45% 55% / 50% 40% 60% 50%;
+  background: #b8662a; border: 3px solid #f7dfa0;
+}
+.cast-giraffe .cast-prop {
+  width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%;
+  border: 7px solid #e8b04a; box-shadow: 0 0 14px rgba(242, 193, 78, 0.8), inset 0 0 12px rgba(255, 255, 255, 0.6);
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.85) 0 9%, rgba(200, 235, 255, 0.35) 10% 100%);
+  animation: cast-lens var(--dur) ease-in-out both;
+}
+.cast-giraffe .cast-prop::after {
+  content: ''; position: absolute; left: 50%; top: 100%; width: 10px; height: 42px; margin-left: -5px;
+  border-radius: 5px; background: linear-gradient(90deg, #7b4a1e, #b8662a);
+  transform-origin: 50% -28px; transform: translateY(2px) rotate(-38deg);
+}
+.cast-other.cast-giraffe .cast-prop { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-width: 4px; }
+.cast-other.cast-giraffe .cast-prop::after { width: 6px; height: 22px; margin-left: -3px; transform-origin: 50% -16px; }
+@keyframes cast-lens {
+  0% { opacity: 0; transform: translate(-190px, -70px) scale(0.6); }
+  15% { opacity: 1; }
+  45% { transform: translate(150px, -90px) scale(1); }
+  70% { opacity: 1; transform: translate(-40px, -110px) scale(1.05); }
+  100% { opacity: 0; transform: translate(0, -120px) scale(0.9); }
+}
+.cast-other.cast-giraffe .cast-prop { animation-name: cast-lens-small; }
+@keyframes cast-lens-small {
+  0% { opacity: 0; transform: translate(-90px, -36px); }
+  20% { opacity: 1; }
+  60% { transform: translate(80px, -40px); }
+  100% { opacity: 0; transform: translate(0, -44px); }
+}
+
+/* 馬騮 偷錢: gold coins fly IN to the monkey while one big coin flips above. */
+.cast-monkey { --c1: #ffd54a; --c2: #ffeaa0; --glow: rgba(255, 196, 40, 0.55); }
+.cast-monkey .cast-bit {
+  width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b8, #f2b51f 55%, #b77b0c);
+  border: 2px solid #8d5c05; box-shadow: inset 0 0 0 3px rgba(255, 240, 180, 0.6);
+  animation-name: cast-coin-in;
+}
+.cast-monkey .cast-bit::after {
+  content: '$'; position: absolute; inset: 0; display: grid; place-items: center;
+  font: 900 13px/1 system-ui, sans-serif; color: #8d5c05;
+}
+@keyframes cast-coin-in {
+  0% { opacity: 0; transform: translate(calc(var(--dx) * 1.7), calc(var(--dy) * 1.7)) rotateY(0deg) scale(var(--size)); }
+  20% { opacity: 1; }
+  85% { opacity: 1; transform: translate(0, 0) rotateY(720deg) scale(0.7); }
+  100% { opacity: 0; transform: translate(0, 0) rotateY(900deg) scale(0.3); }
+}
+.cast-monkey .cast-prop {
+  width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c4, #f5bd25 55%, #a96f08);
+  border: 3px solid #8d5c05; box-shadow: 0 0 18px rgba(255, 213, 74, 0.9);
+  animation: cast-big-coin var(--dur) ease-out both;
+}
+.cast-monkey .cast-prop::after {
+  content: '$'; position: absolute; inset: 0; display: grid; place-items: center;
+  font: 900 30px/1 system-ui, sans-serif; color: #7a4e03;
+}
+.cast-other.cast-monkey .cast-prop { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.cast-other.cast-monkey .cast-prop::after { font-size: 16px; }
+@keyframes cast-big-coin {
+  0% { opacity: 0; transform: translateY(0) rotateY(0deg) scale(0.3); }
+  25% { opacity: 1; transform: translateY(-100px) rotateY(360deg) scale(1.1); }
+  60% { opacity: 1; transform: translateY(-112px) rotateY(900deg) scale(1); }
+  100% { opacity: 0; transform: translateY(-140px) rotateY(1260deg) scale(0.8); }
+}
+.cast-other.cast-monkey .cast-prop { animation-name: cast-big-coin-small; }
+@keyframes cast-big-coin-small {
+  0% { opacity: 0; transform: translateY(0) rotateY(0deg); }
+  30% { opacity: 1; transform: translateY(-46px) rotateY(540deg); }
+  100% { opacity: 0; transform: translateY(-58px) rotateY(1080deg); }
+}
+
+/* 企鵝 冰凍: an ice crystal grows, a frost ring rings out, snowflakes scatter. */
+.cast-penguin { --c1: #9fe3ff; --c2: #d8f4ff; --glow: rgba(120, 210, 255, 0.6); }
+.cast-penguin .cast-ring { border-style: dashed; border-width: 5px; }
+.cast-penguin .cast-bit { width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+.cast-penguin .cast-bit::before,
+.cast-penguin .cast-bit::after,
+.cast-penguin .cast-bit {
+  background: linear-gradient(#fff, #fff) center / 3px 100% no-repeat;
+}
+.cast-penguin .cast-bit::before,
+.cast-penguin .cast-bit::after { content: ''; position: absolute; inset: 0; }
+.cast-penguin .cast-bit::before { transform: rotate(60deg); }
+.cast-penguin .cast-bit::after { transform: rotate(120deg); }
+.cast-penguin .cast-bit { filter: drop-shadow(0 0 4px #9fe3ff); }
+.cast-penguin .cast-prop {
+  width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 6px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(160, 225, 255, 0.85) 45%, rgba(70, 160, 220, 0.9));
+  border: 2px solid #fff; box-shadow: 0 0 22px rgba(159, 227, 255, 0.95);
+  animation: cast-crystal var(--dur) ease-out both;
+}
+.cast-other.cast-penguin .cast-prop { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+@keyframes cast-crystal {
+  0% { opacity: 0; transform: translateY(-96px) rotate(45deg) scale(0.1); }
+  25% { opacity: 1; transform: translateY(-96px) rotate(45deg) scale(1.15); }
+  45% { transform: translateY(-96px) rotate(45deg) scale(1); }
+  80% { opacity: 1; transform: translateY(-96px) rotate(225deg) scale(1); }
+  100% { opacity: 0; transform: translateY(-96px) rotate(225deg) scale(1.6); }
+}
+.cast-other.cast-penguin .cast-prop { animation-name: cast-crystal-small; }
+@keyframes cast-crystal-small {
+  0% { opacity: 0; transform: translateY(-44px) rotate(45deg) scale(0.1); }
+  30% { opacity: 1; transform: translateY(-44px) rotate(45deg) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-44px) rotate(225deg) scale(1.3); }
+}
+.cast-mine.cast-penguin::before {
+  content: ''; position: fixed; inset: 0;
+  box-shadow: inset 0 0 90px rgba(160, 225, 255, 0.75);
+  animation: cast-glow var(--dur) ease-out both;
+}
+
+@media (max-width: 520px) {
+  .cast-mine .cast-avatar { width: 48px; height: 48px; }
+  .cast-mine .cast-skill { font-size: 26px; }
+  .cast-mine .cast-card { padding: 8px 16px 8px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cast-fx .cast-bit, .cast-fx .cast-ring, .cast-fx .cast-prop, .cast-fx .cast-glow,
+  .cast-mine.cast-penguin::before { display: none; }
+  .cast-fx .cast-card { animation-name: cast-card-fade; }
+  @keyframes cast-card-fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
+}

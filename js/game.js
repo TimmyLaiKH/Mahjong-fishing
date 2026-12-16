@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.247';
-import { createMusic } from './audio.js?v=1.4.247';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.247';
-import { createNet, randomPlayerId } from './net.js?v=1.4.247';
+} from './tiles.js?v=1.4.248';
+import { createMusic } from './audio.js?v=1.4.248';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.248';
+import { createNet, randomPlayerId } from './net.js?v=1.4.248';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.247';
+} from './rules.js?v=1.4.248';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.247';
+} from './abilities.js?v=1.4.248';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.247';
+} from './items.js?v=1.4.248';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -34,7 +34,7 @@ const ui = {
   hud: el('hud'), status: el('status'), toast: el('toast'), hand: el('hand'), target: el('target'),
   abilityButtons: el('abilityButtons'), giraffeTargetPicker: el('giraffeTargetPicker'),
   giraffeTargetOptions: el('giraffeTargetOptions'), giraffeTargetCancel: el('giraffeTargetCancel'),
-  peekPanel: el('peekPanel'), inkOverlay: el('inkOverlay'),
+  peekPanel: el('peekPanel'), inkOverlay: el('inkOverlay'), castFx: el('castFx'),
   characterTip: el('characterTip'), characterTipName: el('characterTipName'),
   characterTipKind: el('characterTipKind'), characterTipDesc: el('characterTipDesc'),
   tilesMeta: el('tilesMeta'), flowers: el('flowers'), itemsHeld: el('itemsHeld'),
@@ -386,6 +386,7 @@ const game = {
   itemBankruptShown: false, // one bankruptcy overlay per pocket-with-hole disaster
   pendingPeek: null,        // { seat, target, tiles, melds, until } — giraffe result
   peekKey: null,            // signature of the rendered peek card
+  peekCollapsedKey: null,   // 1.4.248: `${target}|${until}` of a peek the player folded away
   inkUntil: {},
   frozenUntil: {}, // per-seat deadlines retained for legacy notices
   freezeSelection: false, // penguin skill waiting for a sea tile tap
@@ -4646,13 +4647,101 @@ function resolveAbility({ seat, id, target = null, actionId = null }) {
   // 1.4.190: no toast for a penguin freeze — the frozen tile is visible on the
   // sea and the skill is self-evident. Only squid/monkey keep announcements.
   if (canonical === 'monkey') showStealToast(seat, monkeyVictim, monkeyAmount);
+  playCastFx(seat, canonical, { target: giraffeTarget, victim: monkeyVictim, amount: monkeyAmount });
   return true;
+}
+
+/* ------------------------------------------------------------------ *
+ * 1.4.248: skill-cast animations. A DOM/CSS layer (never the canvas) plays
+ * once per resolved cast on every device: a full centre burst for your own
+ * skill, a compact banner for someone else's. Styles live in theme.css.
+ * ------------------------------------------------------------------ */
+const CAST_FX_MS = { mine: 1700, other: 1300 };
+const CAST_FX_PARTICLES = { squid: 12, giraffe: 8, monkey: 10, penguin: 12 };
+
+function castFxLine(seat, id, info = {}) {
+  const mine = seat === game.seat;
+  const name = (s) => (s === game.seat ? '你' : scoreSeatName(s));
+  if (id === 'squid') {
+    if (mine) return '對手視野被墨遮擋 5 秒';
+    return abilitySeats(seat).includes(game.seat) ? '你的視野被墨遮擋 5 秒' : '對手視野被墨遮擋 5 秒';
+  }
+  if (id === 'giraffe') {
+    if (!Number.isInteger(info.target)) return '偷看對手手牌';
+    return info.target === game.seat ? '正在偷看你的手牌' : `偷看${name(info.target)}的手牌`;
+  }
+  if (id === 'monkey') {
+    if (!Number.isInteger(info.victim)) return '偷走對手資金';
+    return `從${name(info.victim)}偷走 ${moneyText(info.amount ?? 0)}`;
+  }
+  if (id === 'penguin') return `冰封一張牌 ${FREEZE_SECONDS} 秒`;
+  return '';
+}
+
+/** Play the cast animation for `seat` using active skill `id`. */
+function playCastFx(seat, id, info = {}) {
+  const layer = ui.castFx;
+  const canonical = abilityIdFor(id);
+  if (!layer || !CAST_FX_PARTICLES[canonical]) return;
+  const mine = seat === game.seat;
+  const player = game.players.find((p) => p?.seat === seat);
+  const def = characterDef(player?.character ?? (mine ? game.playerCharacter : null));
+  const fx = document.createElement('div');
+  fx.className = `cast-fx cast-${canonical} ${mine ? 'cast-mine' : 'cast-other'}`;
+  fx.dataset.castFx = canonical;
+  const glow = document.createElement('div');
+  glow.className = 'cast-glow';
+  const ring = document.createElement('div');
+  ring.className = 'cast-ring';
+  const sparks = document.createElement('div');
+  sparks.className = 'cast-particles';
+  const count = mine ? CAST_FX_PARTICLES[canonical] : Math.ceil(CAST_FX_PARTICLES[canonical] / 2);
+  for (let i = 0; i < count; i += 1) {
+    const bit = document.createElement('span');
+    bit.className = 'cast-bit';
+    // Even spread round the circle with a little deterministic jitter.
+    const angle = (i / count) * Math.PI * 2 + ((i * 37) % 11) / 20;
+    const reach = (mine ? 150 : 70) * (0.7 + ((i * 53) % 7) / 14);
+    bit.style.setProperty('--dx', `${Math.round(Math.cos(angle) * reach)}px`);
+    bit.style.setProperty('--dy', `${Math.round(Math.sin(angle) * reach)}px`);
+    bit.style.setProperty('--rot', `${(i * 67) % 360}deg`);
+    bit.style.setProperty('--delay', `${((i * 29) % 9) * 0.025}s`);
+    bit.style.setProperty('--size', `${0.7 + ((i * 41) % 6) / 10}`);
+    sparks.appendChild(bit);
+  }
+  const prop = document.createElement('div');
+  prop.className = 'cast-prop'; // lens / coin stack / ice crystal / ink drop
+  const card = document.createElement('div');
+  card.className = 'cast-card';
+  const avatar = document.createElement('img');
+  avatar.className = 'cast-avatar';
+  avatar.src = `assets/characters/${def.id}.png?v=${CHARACTER_ASSET_VERSION}`;
+  avatar.alt = '';
+  const text = document.createElement('div');
+  text.className = 'cast-text';
+  const who = document.createElement('span');
+  who.className = 'cast-who';
+  who.textContent = mine ? `${def.name} 發動技能` : `${scoreSeatName(seat)}（${def.name}）發動`;
+  const skill = document.createElement('span');
+  skill.className = 'cast-skill';
+  skill.textContent = abilityLabel(canonical);
+  const line = document.createElement('span');
+  line.className = 'cast-line';
+  line.textContent = castFxLine(seat, canonical, info);
+  text.append(who, skill, line);
+  card.append(avatar, text);
+  fx.append(glow, ring, sparks, prop, card);
+  // Keep at most three overlapping casts on screen.
+  while (layer.children.length >= 3) layer.firstElementChild.remove();
+  layer.appendChild(fx);
+  setTimeout(() => fx.remove(), mine ? CAST_FX_MS.mine : CAST_FX_MS.other);
 }
 
 function applyAbilityResult(msg) {
   if (!msg || game.seenAbilityActions.has(msg.actionId)) return;
   game.seenAbilityActions.add(msg.actionId);
   const id = msg.id;
+  playCastFx(msg.seat, id, { target: msg.target, victim: msg.victim, amount: msg.amount });
   if (id === 'squid' && Array.isArray(msg.inkUntil)) {
     abilitySeats(msg.seat).forEach((s, i) => { game.inkUntil[s] = msg.inkUntil[i] ?? 0; });
     showInkToast(msg.seat);
@@ -8278,7 +8367,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.247`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.248`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -8613,17 +8702,24 @@ function renderPeekPanel() {
     hidePeekPanel();
     return;
   }
+  const collapsed = game.peekCollapsedKey === peekFoldKey(peek);
   const key = [
     peek.target, peek.until, (peek.tiles ?? []).join(','), (peek.tileKings ?? []).join(','),
-    JSON.stringify(peek.melds ?? []),
+    JSON.stringify(peek.melds ?? []), collapsed ? 'folded' : 'open',
   ].join('|');
   if (key === game.peekKey) {
     ui.peekPanel.hidden = false;
     return;
   }
+  const wasShown = !ui.peekPanel.hidden;
   game.peekKey = key;
   ui.peekPanel.hidden = false;
   ui.peekPanel.innerHTML = '';
+  // 1.4.248: the card can fold down to its title row so it never sits on the
+  // player's own hand; the drop-in animation only plays when it first appears.
+  ui.peekPanel.classList.toggle('peek-collapsed', collapsed);
+  ui.peekPanel.classList.toggle('peek-settled', wasShown);
+  bindPeekToggle();
 
   // 1.4.246: restyled card — portrait, name + 門風, draining time bar, the
   // hand on a felt rack like the player's own, melds as small gold chips.
@@ -8654,7 +8750,14 @@ function renderPeekPanel() {
   const timer = document.createElement('span');
   timer.className = 'peek-timer';
   timer.dataset.peekTimer = '1';
-  head.append(avatar, headText, timer);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'peek-toggle';
+  toggle.dataset.peekToggle = '1';
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-label', collapsed ? '展開偷看的手牌' : '收起偷看的手牌');
+  toggle.innerHTML = `<span class="peek-toggle-text">${collapsed ? '展開' : '收起'}</span><span class="peek-toggle-chevron" aria-hidden="true"></span>`;
+  head.append(avatar, headText, timer, toggle);
   ui.peekPanel.appendChild(head);
   const progress = document.createElement('div');
   progress.className = 'peek-progress';
@@ -8662,6 +8765,10 @@ function renderPeekPanel() {
   bar.dataset.peekBar = '1';
   progress.appendChild(bar);
   ui.peekPanel.appendChild(progress);
+  const body = document.createElement('div');
+  body.className = 'peek-body';
+  body.hidden = collapsed;
+  ui.peekPanel.appendChild(body);
 
   const tiles = peek.tiles ?? [];
   const sectionLabel = (text, count) => {
@@ -8677,18 +8784,18 @@ function renderPeekPanel() {
     return label;
   };
   if (tiles.length) {
-    ui.peekPanel.appendChild(sectionLabel('手牌', `${tiles.length} 張`));
+    body.appendChild(sectionLabel('手牌', `${tiles.length} 張`));
     const row = document.createElement('div');
     row.className = 'peek-tiles peek-hand';
     const peekKings = peek.tileKings ?? [];
     tiles.forEach((id, index) => row.appendChild(createTileElement(id, {
       images: game.images, king: Boolean(peekKings[index]),
     })));
-    ui.peekPanel.appendChild(row);
+    body.appendChild(row);
   }
 
   const melds = peek.melds ?? [];
-  ui.peekPanel.appendChild(sectionLabel(melds.length ? '副露' : '副露：無', melds.length ? `${melds.length} 組` : null));
+  body.appendChild(sectionLabel(melds.length ? '副露' : '副露：無', melds.length ? `${melds.length} 組` : null));
   if (melds.length) {
     const meldWrap = document.createElement('div');
     meldWrap.className = 'peek-melds';
@@ -8708,15 +8815,40 @@ function renderPeekPanel() {
       line.append(tag, set);
       meldWrap.appendChild(line);
     }
-    ui.peekPanel.appendChild(meldWrap);
+    body.appendChild(meldWrap);
   }
   if (!tiles.length && !melds.length) {
     const empty = document.createElement('div');
     empty.className = 'peek-empty';
     empty.textContent = '（暫時拿不到對方手牌）';
-    ui.peekPanel.appendChild(empty);
+    body.appendChild(empty);
   }
   syncPeekTimer();
+}
+
+/** Identity of one peek for the fold state: same target and same deadline. */
+function peekFoldKey(peek) {
+  return peek ? `${peek.target}|${peek.until}` : null;
+}
+
+/** 1.4.248: fold / unfold the peek card (one delegated listener survives re-renders). */
+function togglePeekCollapsed() {
+  const peek = game.pendingPeek;
+  if (!peek) return;
+  const fold = peekFoldKey(peek);
+  game.peekCollapsedKey = game.peekCollapsedKey === fold ? null : fold;
+  renderPeekPanel();
+}
+
+function bindPeekToggle() {
+  if (!ui.peekPanel || ui.peekPanel.dataset.toggleBound) return;
+  ui.peekPanel.dataset.toggleBound = '1';
+  ui.peekPanel.addEventListener('click', (event) => {
+    if (!event.target.closest?.('[data-peek-toggle]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    togglePeekCollapsed();
+  });
 }
 
 /** 偷看面板只活 5 秒：每幀更新倒數，時間到就自己關掉。 */
@@ -8751,7 +8883,9 @@ function hidePeekPanel() {
   }
   ui.peekPanel.hidden = true;
   ui.peekPanel.innerHTML = '';
+  ui.peekPanel.classList.remove('peek-collapsed', 'peek-settled');
   game.peekKey = null;
+  game.peekCollapsedKey = null;
 }
 
 function updateHUD() {
@@ -9858,7 +9992,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.247';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.248';
   });
 }
 
@@ -9870,8 +10004,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.247'),
-    load('assets/icons/fishing-rod.png?v=1.4.247'),
+    load('assets/icons/cat-on-boat.png?v=1.4.248'),
+    load('assets/icons/fishing-rod.png?v=1.4.248'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -9918,13 +10052,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.247';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.248';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.247';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.248';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -9953,7 +10087,7 @@ if (new URLSearchParams(location.search).has('test')) {
     renderHand, renderTarget, updateHUD, findKongTile, hookPosition, music,
     paceFactor, GAME_SECONDS, MIN_GAME_SECONDS, MAX_GAME_SECONDS, formatClock, parseClock,
     HAIDI_SECONDS, winContext, openingWinContext, checkCatch, randomTileKind, analyzeDiscards, selectDiscard,
-    finishReel, finishAiReel, startCast, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
+    finishReel, finishAiReel, startCast, playCastFx, castFxLine, togglePeekCollapsed, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
     continueAfterOpeningFlowerDecline, hookPositionFor,
     MEMORY_FLIP_CHANCE, MEMORY_FLIP_DELAY, MEMORY_FLIP_DURATION, CLAIM_SECONDS, fishFaceDown,
     discard, nextBotDiscard, passClaim, buildClaimActions, chooseOpponentDiscardKind,

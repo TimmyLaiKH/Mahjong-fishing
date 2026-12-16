@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=1.4.247" />
-<link rel="stylesheet" href="css/theme.css?v=1.4.247" />
+<link rel="stylesheet" href="css/style.css?v=1.4.248" />
+<link rel="stylesheet" href="css/theme.css?v=1.4.248" />
 <script>
   // 1.4.219: the menu / room / loading backdrop is a random 門風 scene
   // (assets/bg/menu-{e,s,w,n}.jpg, rendered by tools/render-menu-bg.html).
@@ -18,7 +18,7 @@
     var s = ['e', 's', 'w', 'n'][Math.floor(Math.random() * 4)];
     var root = document.documentElement;
     root.setAttribute('data-menu-scene', s);
-    var url = new URL('assets/bg/menu-' + s + '.jpg?v=1.4.247', location.href).href;
+    var url = new URL('assets/bg/menu-' + s + '.jpg?v=1.4.248', location.href).href;
     root.style.setProperty('--menu-bg', 'url("' + url + '")');
   })();
 </script>
@@ -75,6 +75,7 @@
   <div id="target" class="target" aria-live="polite"></div>
 </header>
   <div id="inkOverlay" class="ink-overlay" hidden></div>
+  <div id="castFx" class="cast-fx-layer" aria-hidden="true"></div>
 
 <div id="abilityButtons" class="ability-buttons" aria-label="角色技能"></div>
 
@@ -411,6 +412,6 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="this.onerror=null;this.src='js/vendor/peerjs.min.js'"></script>
-<script type="module" src="js/game.js?v=1.4.247"></script>
+<script type="module" src="js/game.js?v=1.4.248"></script>
 </body>
 </html>

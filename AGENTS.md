@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.247**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.248**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -170,6 +170,17 @@ stay true.
   `.peek-wind`, `.peek-timer[data-peek-timer]`; `.peek-progress > span[data-peek-bar]` (scaled in
   `syncPeekTimer()`); hand in `.peek-tiles.peek-hand`, melds in `.peek-melds > .peek-meld`. Its look
   lives in theme.css under `#peekPanel` / `#giraffeTargetOptions` (style.css rules are test-locked).
+  1.4.248: a `.peek-toggle[data-peek-toggle]` button folds the card to its title row + time bar
+  (`.peek-body` hidden, `.peek-collapsed`); the fold is remembered per peek as
+  `game.peekCollapsedKey = peekFoldKey(peek)` (`target|until`), survives `peekFeed` re-renders and
+  resets when the card closes. One delegated click listener (`bindPeekToggle()`).
+- **Cast animations (1.4.248).** `playCastFx(seat, id, info)` appends one `.cast-fx.cast-<id>` to the
+  fixed, pointer-events-none `#castFx` layer (glow, ring, `.cast-bit` particles, `.cast-prop`,
+  caster card); `.cast-mine` = full centre burst, `.cast-other` = compact banner; max 3 at once,
+  removed by timeout. Called at the end of a successful `resolveAbility()` (host/solo) and after the
+  dedupe in `applyAbilityResult()` (guests), so it plays once per device. DOM/CSS only (theme.css),
+  never the canvas; only the four active skills (squid ink drop/splats, giraffe lens + patches,
+  monkey coins flying in, penguin crystal + snowflakes).
 - **Penguin** picks a sea tile or item; `fish.frozenUntil` / `frozenBy` for `FREEZE_SECONDS = 8`.
   `canHookFish()` allows only the caster; other hooks retract (`retractFromFrozenFish()`,
   `catchRejected.reason = 'frozen'`). Pressing the skill again while `game.freezeSelection` is on

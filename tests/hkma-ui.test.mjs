@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.247/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.247/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.247/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.247/);
-  assert.match(readme, /\?v=1\.4\.247/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.248/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.248/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.248/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.248/);
+  assert.match(readme, /\?v=1\.4\.248/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -736,8 +736,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.247/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.247/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.248/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.248/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1176,7 +1176,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.247/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.248/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1446,6 +1446,27 @@ test('1.4.247 昂坪360 纜車由昂坪站開出，唔再喺半空斷開', () =>
   assert.match(scenery, /const st = \{ x: bx \+ 40, w: 18, top: pl - 14, base: pl \+ 3 \};/);
   assert.match(scenery, /out\.cable = \[st\.x \+ st\.w, pl - 10, W \+ 20, top - 24\];/);
   assert.match(scenery, /extrude\(c, st\.x, st\.top, st\.w, st\.base/);
+});
+
+test('1.4.248 偷看卡可以收起，四個主動技能有發動動畫', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const theme = readFileSync('css/theme.css', 'utf8');
+  const html = readFileSync('index.html', 'utf8');
+  const peek = game.slice(game.indexOf('function renderPeekPanel('), game.indexOf('function hidePeekPanel('));
+  assert.match(peek, /peek-toggle/);
+  assert.match(peek, /peek-body/);
+  assert.match(peek, /game\.peekCollapsedKey === peekFoldKey\(peek\)/);
+  assert.match(game, /function togglePeekCollapsed\(/);
+  assert.match(theme, /#peekPanel \.peek-toggle \{/);
+  assert.match(theme, /#peekPanel \.peek-body\[hidden\] \{ display: none; \}/);
+  assert.match(html, /id="castFx" class="cast-fx-layer" aria-hidden="true"/);
+  assert.match(game, /function playCastFx\(seat, id, info = \{\}\)/);
+  const resolve = game.slice(game.indexOf('function resolveAbility('), game.indexOf('function applyAbilityResult('));
+  assert.match(resolve, /playCastFx\(seat, canonical,/);
+  const apply = game.slice(game.indexOf('function applyAbilityResult('), game.indexOf('function applyAbilityResult(') + 400);
+  assert.match(apply, /playCastFx\(msg\.seat, id,/);
+  for (const id of ['squid', 'giraffe', 'monkey', 'penguin']) assert.match(theme, new RegExp(`\\.cast-${id} \\{`));
+  assert.match(theme, /\.cast-fx-layer \{[^}]*pointer-events: none/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

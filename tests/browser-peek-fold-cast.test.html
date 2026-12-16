@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>偷看卡收起及技能動畫回歸測試</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    #result { font-weight: 700; white-space: pre-wrap; }
+    iframe { width: 960px; height: 640px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <iframe id="game" src="../index.html?test=1&v=browser-peek-fold-cast-1" title="遊戲"></iframe>
+  <script>
+    const output = document.getElementById('result');
+    const frame = document.getElementById('game');
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // 背景分頁／高負載時 rAF 會慢，等條件成立（最多 3 秒）。
+    const until = async (fn, ms = 3000) => {
+      const end = Date.now() + ms;
+      while (!fn() && Date.now() < end) await wait(40);
+      return fn();
+    };
+
+    frame.addEventListener('load', () => {
+      const waitForHook = () => {
+        const win = frame.contentWindow;
+        if (!win?.__mf) { setTimeout(waitForHook, 50); return; }
+        run(win).catch((error) => { output.textContent = `測試失敗：${error}`; });
+      };
+      waitForHook();
+    });
+
+    async function run(win) {
+      const mf = win.__mf;
+      const doc = win.document;
+      const lines = [];
+      const errors = [];
+      win.addEventListener('error', (event) => errors.push(event.message));
+      const check = (name, ok, extra = '') => {
+        lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? `：${extra}` : ''}`);
+      };
+
+      try {
+        doc.querySelectorAll('.modal.show').forEach((m) => m.classList.remove('show'));
+        mf.game.seat = 0;
+        mf.game.mode = 'solo';
+        mf.game.players = [
+          { seat: 0, name: '幼羚', isBot: false, isEmpty: false, character: 'giraffe-boat' },
+          { seat: 1, name: '允行', isBot: true, isEmpty: false, character: 'squid' },
+          { seat: 2, name: '一心', isBot: true, isEmpty: false, character: 'monkey-boat' },
+          { seat: 3, name: '念慈', isBot: true, isEmpty: false, character: 'penguin-iceberg' },
+        ];
+
+        // 1. 偷看卡有收起掣；收起後只剩標題同時間條。
+        const hand = mf.handFrom(['W2', 'W3', 'W4', 'T5', 'T6', 'B7', 'B8', 'B9', 'E', 'S']);
+        mf.deliverPeek(0, 1, { tiles: hand.map((t) => t.id), melds: [] }, 'fold-peek-1');
+        const panel = doc.getElementById('peekPanel');
+        let toggle = panel.querySelector('[data-peek-toggle]');
+        check('偷看卡有收起掣', Boolean(toggle) && toggle.textContent.includes('收起')
+          && toggle.getAttribute('aria-expanded') === 'true');
+        const openHeight = panel.getBoundingClientRect().height;
+        toggle.click();
+        toggle = panel.querySelector('[data-peek-toggle]');
+        const body = panel.querySelector('.peek-body');
+        const foldHeight = panel.getBoundingClientRect().height;
+        check('撳收起後手牌區隱藏', panel.classList.contains('peek-collapsed') && body?.hidden === true
+          && body.getBoundingClientRect().height === 0);
+        check('收起後卡片變矮', foldHeight < openHeight * 0.7, `${Math.round(openHeight)} → ${Math.round(foldHeight)}`);
+        check('收起後掣改做展開', toggle.textContent.includes('展開') && toggle.getAttribute('aria-expanded') === 'false');
+        check('收起後倒數同時間條仍在', Boolean(panel.querySelector('[data-peek-timer]'))
+          && Boolean(panel.querySelector('[data-peek-bar]')) && !panel.hidden);
+
+        // 手牌更新（peekFeed）唔會自動彈返開。
+        mf.deliverPeek(0, 1, { tiles: hand.slice(0, 9).map((t) => t.id), melds: [] }, 'fold-peek-feed');
+        check('對手手牌更新後仍保持收起', panel.classList.contains('peek-collapsed')
+          && panel.querySelector('.peek-body')?.hidden === true);
+        panel.querySelector('[data-peek-toggle]').click();
+        check('撳展開後手牌再顯示', !panel.classList.contains('peek-collapsed')
+          && panel.querySelectorAll('.peek-hand .tile-img, .peek-hand > *').length > 0);
+
+        // 時間到關閉後，下一次偷看由展開開始。
+        panel.querySelector('[data-peek-toggle]').click();
+        mf.game.pendingPeek.until = Date.now() / 1000 - 0.1;
+        check('時間到卡片關閉', await until(() => panel.hidden && mf.game.pendingPeek === null));
+        mf.deliverPeek(0, 2, { tiles: hand.map((t) => t.id), melds: [] }, 'fold-peek-2');
+        check('新一次偷看預設展開', !panel.hidden && !panel.classList.contains('peek-collapsed'));
+        mf.game.pendingPeek.until = Date.now() / 1000 - 0.1;
+        await until(() => mf.game.pendingPeek === null);
+
+        // 2. 四個主動技能都有發動動畫。
+        const layer = doc.getElementById('castFx');
+        check('有技能動畫圖層', Boolean(layer) && win.getComputedStyle(layer).pointerEvents === 'none');
+        const cases = [
+          [0, 'giraffe', { target: 1 }, '偷看', /允行/],
+          [1, 'squid', {}, '潑墨', /你的視野被墨遮擋/],
+          [2, 'monkey', { victim: 0, amount: 25 }, '偷錢', /從你偷走/],
+          [3, 'penguin', {}, '冰凍', /冰封一張牌 8 秒/],
+        ];
+        for (const [seat, id, info, label, lineRe] of cases) {
+          mf.playCastFx(seat, id, info);
+          const fx = layer.lastElementChild;
+          const mine = seat === 0;
+          check(`${label}：出現動畫`, fx?.dataset.castFx === id && fx.classList.contains(`cast-${id}`)
+            && fx.classList.contains(mine ? 'cast-mine' : 'cast-other'));
+          check(`${label}：顯示技能名同說明`, fx?.querySelector('.cast-skill')?.textContent === label
+            && lineRe.test(fx?.querySelector('.cast-line')?.textContent ?? ''),
+          fx?.querySelector('.cast-line')?.textContent);
+          check(`${label}：有粒子同道具`, fx.querySelectorAll('.cast-bit').length >= 4
+            && Boolean(fx.querySelector('.cast-prop')));
+          const anim = win.getComputedStyle(fx.querySelector('.cast-card')).animationName;
+          check(`${label}：卡片有動畫`, anim && anim !== 'none', anim);
+        }
+        check('同時最多三個動畫', layer.children.length <= 3, `${layer.children.length}`);
+        mf.playCastFx(0, 'cat-boat');
+        check('被動技能唔會播動畫', layer.querySelector('[data-cast-fx="cat-boat"]') === null);
+        check('動畫播完自動移除', await until(() => layer.children.length === 0, 4000), `${layer.children.length}`);
+      } catch (error) {
+        errors.push(String(error));
+      }
+      check('沒有 JavaScript 例外', errors.length === 0, errors.join('；'));
+      const pass = lines.filter((line) => line.startsWith('PASS')).length;
+      output.textContent = `結果：${pass} 通過，${lines.length - pass} 失敗\n${lines.join('\n')}`;
+    }
+  </script>
+</body>
+</html>
