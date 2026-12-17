@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.252';
-import { createMusic } from './audio.js?v=1.4.252';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.252';
-import { createNet, randomPlayerId } from './net.js?v=1.4.252';
+} from './tiles.js?v=1.4.253';
+import { createMusic } from './audio.js?v=1.4.253';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.253';
+import { createNet, randomPlayerId } from './net.js?v=1.4.253';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.252';
+} from './rules.js?v=1.4.253';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.252';
+} from './abilities.js?v=1.4.253';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.252';
+} from './items.js?v=1.4.253';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -4043,7 +4043,8 @@ function speakWin(result, seat = game.seat, extra = '') {
     .filter((pattern) => pattern && pattern.id !== '重疊扣減' && pattern.name)
     .map((pattern) => pattern.name);
   const name = scoreSeatName(seat).replace(/\s*\(AI\)\s*$/, '');
-  const text = `胡牌，${name}，${names.join('、') || '雞糊'}，共 ${fanInCantonese(result.totalFan)} 番。`;
+  // 1.4.253: no leading「胡牌」— the win animation already shows the win.
+  const text = `${name}，${names.join('、') || '雞糊'}，共 ${fanInCantonese(result.totalFan)} 番。`;
   speakCantonese(extra ? `${text} ${extra}` : text);
 }
 
@@ -8538,7 +8539,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.252`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.253`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -10163,7 +10164,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.252';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.253';
   });
 }
 
@@ -10175,8 +10176,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.252'),
-    load('assets/icons/fishing-rod.png?v=1.4.252'),
+    load('assets/icons/cat-on-boat.png?v=1.4.253'),
+    load('assets/icons/fishing-rod.png?v=1.4.253'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -10223,13 +10224,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.252';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.253';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.252';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.253';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
