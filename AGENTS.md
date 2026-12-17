@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.251**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.252**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -202,6 +202,11 @@ stay true.
   effects switch + master volume, ducks the BGM to 35 %, and `music.stopWin()` (called from
   `playWinFx`'s finish) fades it out on skip. `MOTIF_GAIN` balances loudness — re-measure if a motif
   changes. New characters need a `MOTIFS` entry.
+- **Win speech timing (1.4.252).** `showWinEnd()` builds the `speakWin()` text immediately (so
+  kong / match-end notes reflect this hand) but only speaks it from `holdOverlayForWinFx`'s
+  `onReveal`, i.e. when the settlement screen appears (animation ends or is skipped). If the
+  animation layer is missing or throws, it speaks at once. Do not move `speakWin` back before the
+  animation — it would talk over the win sound. `__mf.winAnnouncedAt()` is for tests.
 - **Penguin** picks a sea tile or item; `fish.frozenUntil` / `frozenBy` for `FREEZE_SECONDS = 8`.
   `canHookFish()` allows only the caster; other hooks retract (`retractFromFrozenFish()`,
   `catchRejected.reason = 'frozen'`). Pressing the skill again while `game.freezeSelection` is on

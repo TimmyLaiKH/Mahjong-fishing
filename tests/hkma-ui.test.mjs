@@ -285,11 +285,11 @@ test('玩家版本與 cachebust 已更新', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const readme = readFileSync('README.md', 'utf8');
   const changelog = readFileSync('CHANGELOG.md', 'utf8');
-  assert.match(html, /css\/style\.css\?v=1\.4\.251/);
-  assert.match(html, /js\/game\.js\?v=1\.4\.251/);
-  assert.match(game, /\.\/tiles\.js\?v=1\.4\.251/);
-  assert.match(game, /\.\/rules\.js\?v=1\.4\.251/);
-  assert.match(readme, /\?v=1\.4\.251/);
+  assert.match(html, /css\/style\.css\?v=1\.4\.252/);
+  assert.match(html, /js\/game\.js\?v=1\.4\.252/);
+  assert.match(game, /\.\/tiles\.js\?v=1\.4\.252/);
+  assert.match(game, /\.\/rules\.js\?v=1\.4\.252/);
+  assert.match(readme, /\?v=1\.4\.252/);
   assert.match(changelog, /^## 1\.4\.185/m);
 
   // 1.4.174: 青龍「點睛」— every new tile rolls 1/20 for 王牌 while a dragon is
@@ -736,8 +736,8 @@ test('玩家版本與 cachebust 已更新', () => {
   // 1.4.159: updated character art, turtle rename, clickable skill button, iOS pointer fix.
   assert.match(game, /name: '玄武'/);
   // 1.4.162: penguin art + wildcard refreshed with new sparrow design.
-  assert.match(game, /wildcard\.png\?v=1\.4\.251/);
-  assert.match(game, /ink-splash\.png\?v=1\.4\.251/);
+  assert.match(game, /wildcard\.png\?v=1\.4\.252/);
+  assert.match(game, /ink-splash\.png\?v=1\.4\.252/);
   // 1.4.161: new dragon design + new favicon/menu cat.
   assert.match(html, /rel="icon" href="assets\/icons\/cat-fishing-boat\.png"/);
   assert.match(html, /src="assets\/icons\/cat-fishing-boat\.png" alt="招財貓"/);
@@ -1176,7 +1176,7 @@ test('1.4.181~195 準備、按鈕與打牌聲', () => {
   assert.match(game, /function sendChat\(/);
   assert.match(game, /net\.on\('chat'/);
   assert.ok(html.indexOf('roomReady') < html.indexOf('roomHostControls'));
-  assert.match(audio, /tile-slap\.wav\?v=1\.4\.251/);
+  assert.match(audio, /tile-slap\.wav\?v=1\.4\.252/);
   const slap = readFileSync('assets/audio/tile-slap.wav');
   assert.equal(slap.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.match(game, /function replaceGuestWithBot\(player\)/);
@@ -1481,7 +1481,7 @@ test('1.4.249 每個角色有胡牌動畫，播完先顯示結算畫面', () => 
     assert.match(theme, new RegExp(`\\.win-${id} \\{ --c1: `));
   }
   const end = game.slice(game.indexOf('function showWinEnd('), game.indexOf('function commitWin('));
-  assert.match(end, /holdOverlayForWinFx\(seat, result, log\)/);
+  assert.match(end, /holdOverlayForWinFx\(seat, result, log(, announce)?\)/);
   assert.ok(end.indexOf('showHandEndOverlay(') < end.indexOf('holdOverlayForWinFx('));
   assert.match(theme, /#overlay\.win-fx-hold \{ visibility: hidden; opacity: 0; \}/);
   assert.match(theme, /\.win-fx-layer\.active \{ pointer-events: auto;/);
@@ -1513,7 +1513,7 @@ test('1.4.251 每個角色有即時合成嘅專屬胡牌音效', () => {
   const game = readFileSync('js/game.js', 'utf8');
   const audio = readFileSync('js/audio.js', 'utf8');
   const sfx = readFileSync('js/win-sfx.js', 'utf8');
-  assert.match(audio, /import \{ scheduleWinSfx, WIN_SFX_SECONDS \} from '\.\/win-sfx\.js\?v=1\.4\.251'/);
+  assert.match(audio, /import \{ scheduleWinSfx, WIN_SFX_SECONDS \} from '\.\/win-sfx\.js\?v=1\.4\.252'/);
   assert.match(audio, /function winFanfare\(id, options = \{\}\) \{\n    stopWin\(\);\n    if \(!effectsEnabled \|\| masterVolume <= 0\) return false;/);
   for (const id of ['cat-boat', 'bee', 'dragon', 'giraffe-boat', 'monkey-boat', 'panda-raft',
     'penguin-iceberg', 'phoenix', 'pig-boat', 'sparrow', 'squid', 'turtle']) {
@@ -1523,6 +1523,17 @@ test('1.4.251 每個角色有即時合成嘅專屬胡牌音效', () => {
   const fx = game.slice(game.indexOf('function playWinFx('), game.indexOf('function holdOverlayForWinFx('));
   assert.match(fx, /music\.winFanfare\?\.\(theme\.id, \{ selfDraw \}\)/);
   assert.match(fx, /music\.stopWin\?\.\(\)/);
+});
+
+test('1.4.252 廣東話胡牌語音等結算畫面出現先讀', () => {
+  const game = readFileSync('js/game.js', 'utf8');
+  const end = game.slice(game.indexOf('function showWinEnd('), game.indexOf('function commitWin('));
+  assert.match(end, /holdOverlayForWinFx\(seat, result, log, announce\)/);
+  assert.ok(end.indexOf('holdOverlayForWinFx(seat, result, log, announce)') < end.lastIndexOf('announce();'));
+  assert.doesNotMatch(end.replace(/const announce = \(\) => \{[\s\S]*?\n  \};/, ''), /speakWin\(/);
+  const hold = game.slice(game.indexOf('function holdOverlayForWinFx('), game.indexOf('function holdOverlayForWinFx(') + 600);
+  assert.match(hold, /if \(!ui\.overlay \|\| !ui\.winFx\) \{ onReveal\(\); return; \}/);
+  assert.match(hold, /ui\.overlay\.classList\.add\('win-fx-reveal'\);\n    onReveal\(\);/);
 });
 
 console.log(`結果：${passed} 通過，${failed} 失敗`);

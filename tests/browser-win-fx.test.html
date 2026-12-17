@@ -86,8 +86,10 @@
         setup('dragon');
         const result = winResult();
         check('測試手牌可以胡', result.isWin === true);
+        const spokeBefore = mf.winAnnouncedAt();
         mf.commitAiWin(1, result);
         const fx = layer.querySelector('.win-fx');
+        check('動畫期間未讀廣東話語音', mf.winAnnouncedAt() === spokeBefore);
         check('胡牌後狀態即刻係 WIN', mf.game.state === mf.S.WIN);
         check('結算畫面已建立', overlay.classList.contains('show') && overlay.querySelector('h2') !== null);
         check('結算畫面喺動畫期間隱藏', overlay.classList.contains('win-fx-hold')
@@ -107,6 +109,7 @@
         // 3. 撳一下略過 → 結算畫面淡入。
         fx.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
         check('略過動畫時停埋音效', sfx.at(-1)?.[0] === 'stop');
+        check('略過後結算畫面出現先讀語音', mf.winAnnouncedAt() > spokeBefore);
         check('撳一下即刻略過動畫', layer.children.length === 0 && !layer.classList.contains('active'));
         check('略過後結算畫面顯示', !overlay.classList.contains('win-fx-hold')
           && overlay.classList.contains('win-fx-reveal') && win.getComputedStyle(overlay).visibility === 'visible');
@@ -117,7 +120,10 @@
         mf.commitAiWin(1, winResult());
         check('第二局播朱雀動畫', layer.querySelector('.win-fx')?.dataset.winFx === 'phoenix');
         const t0 = Date.now();
+        const spokeMid = mf.winAnnouncedAt();
         const done = await until(() => !overlay.classList.contains('win-fx-hold'), mf.WIN_FX_MS + 2500);
+        check('自動播完之後先讀語音', mf.winAnnouncedAt() > spokeMid && mf.winAnnouncedAt() - t0 >= mf.WIN_FX_MS - 200,
+          `${mf.winAnnouncedAt() - t0} ms`);
         check('動畫播完自動顯示結算畫面', done && layer.children.length === 0, `${Date.now() - t0} ms`);
 
         // 5. 每個角色都可以播，冇例外。
