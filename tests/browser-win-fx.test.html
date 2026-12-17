@@ -77,6 +77,12 @@
         check('每個角色口號都唔同', new Set(slogans).size === CHARS.length);
 
         // 2. 真實 AI 胡牌：結算畫面已建立但隱藏，動畫先播。
+        // 1.4.251: spy on the synthesised win sound.
+        const sfx = [];
+        const realFanfare = mf.music.winFanfare;
+        const realStop = mf.music.stopWin;
+        mf.music.winFanfare = (id, opts) => { sfx.push(['play', id, Boolean(opts?.selfDraw)]); return true; };
+        mf.music.stopWin = () => { sfx.push(['stop']); };
         setup('dragon');
         const result = winResult();
         check('測試手牌可以胡', result.isWin === true);
@@ -90,6 +96,7 @@
         check('動畫有角色頭像', /assets\/characters\/dragon\.png/.test(fx?.querySelector('.win-portrait')?.src ?? ''));
         check('動畫顯示口號同番數', fx?.querySelector('.win-slogan')?.textContent === '龍顏大悅'
           && /\d+ 番/.test(fx?.querySelector('.win-fan')?.textContent ?? ''));
+        check('播放青龍專屬胡牌音效（自摸）', sfx.some((c) => c[0] === 'play' && c[1] === 'dragon' && c[2] === true), JSON.stringify(sfx));
         check('自摸顯示自摸印章', fx?.querySelector('.win-stamp')?.textContent === '自摸');
         check('動畫有胡牌手牌', (fx?.querySelectorAll('.win-tiles-fx > *').length ?? 0) >= 14);
         check('動畫有粒子同標誌道具', (fx?.querySelectorAll('.win-bit').length ?? 0) >= 10
@@ -99,6 +106,7 @@
 
         // 3. 撳一下略過 → 結算畫面淡入。
         fx.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
+        check('略過動畫時停埋音效', sfx.at(-1)?.[0] === 'stop');
         check('撳一下即刻略過動畫', layer.children.length === 0 && !layer.classList.contains('active'));
         check('略過後結算畫面顯示', !overlay.classList.contains('win-fx-hold')
           && overlay.classList.contains('win-fx-reveal') && win.getComputedStyle(overlay).visibility === 'visible');
@@ -122,6 +130,10 @@
           node?.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }));
         }
         check('全部略過後圖層清空', layer.children.length === 0);
+        check('每個角色都播自己嘅音效', CHARS.every((id) => sfx.some((c) => c[0] === 'play' && c[1] === id)));
+        mf.music.winFanfare = realFanfare;
+        mf.music.stopWin = realStop;
+        check('音效模組有 winFanfare / stopWin', typeof realFanfare === 'function' && typeof realStop === 'function');
         overlay.classList.remove('show', 'win-fx-hold', 'win-fx-reveal');
       } catch (error) {
         errors.push(String(error));

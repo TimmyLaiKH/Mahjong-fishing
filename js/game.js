@@ -6,25 +6,25 @@
 import {
   TILE_IDS, TILE_INFO, FLOWER_IDS, isFlower, loadImages, loadKingImages, drawTile,
   createTileElement, tileName,
-} from './tiles.js?v=1.4.250';
-import { createMusic } from './audio.js?v=1.4.250';
-import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.250';
-import { createNet, randomPlayerId } from './net.js?v=1.4.250';
+} from './tiles.js?v=1.4.251';
+import { createMusic } from './audio.js?v=1.4.251';
+import { drawScenery, drawWaterGlint } from './scenery.js?v=1.4.251';
+import { createNet, randomPlayerId } from './net.js?v=1.4.251';
 import { settleRound } from './payout.js';
 import {
   WINDS, ORPHANS, PATTERN_TABLE, FLOWER_PATTERN_TABLE, countTiles, randomTileKind,
   evaluateHand, findWaits, formatWinBreakdown, isThirteenOrphans,
   withFlowers, flowerWin, flowerWinResult, sortPatternRows,
-} from './rules.js?v=1.4.250';
+} from './rules.js?v=1.4.251';
 import {
   wildcardWaitTiles, characterAbility, bonusFanFor, applyAbilityMoney,
   cooldownReady, startCooldown, WILDCARD_ID,
-} from './abilities.js?v=1.4.250';
+} from './abilities.js?v=1.4.251';
 import {
   ITEM_IDS, ITEM_DEFS, ITEM_EARN_PCT, ITEM_REDUCE_PCT, ITEM_SPAWN_CHANCE,
   FLOWER_SPAWN_CHANCE, randomItemId, randomGoldPercent, randomNonFlowerTile,
   laiSeeGain, pocketLoss,
-} from './items.js?v=1.4.250';
+} from './items.js?v=1.4.251';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -4124,6 +4124,7 @@ function playWinFx(seat, result, log, onDone = () => {}) {
     finished = true;
     clearTimeout(winFxTimer);
     winFxTimer = null;
+    try { music.stopWin?.(); } catch { /* sound is optional */ }
     if (layer) {
       layer.classList.remove('active');
       layer.innerHTML = '';
@@ -4185,6 +4186,8 @@ function playWinFx(seat, result, log, onDone = () => {}) {
   fx.addEventListener('pointerdown', (event) => { event.stopPropagation(); finish(); });
   layer.appendChild(fx);
   layer.classList.add('active');
+  // 1.4.251: each character's own synthesised win sound (js/win-sfx.js).
+  try { music.winFanfare?.(theme.id, { selfDraw }); } catch { /* sound is optional */ }
   winFxTimer = setTimeout(finish, WIN_FX_MS);
   return finish;
 }
@@ -8520,7 +8523,7 @@ function renderStandings(container, log = null) {
     const scoreCharacter = characterDef(scorePlayer?.character);
     const scoreImg = document.createElement('img');
     scoreImg.className = 'score-seat-icon';
-    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.250`;
+    scoreImg.src = `assets/characters/${scoreCharacter.id}.png?v=1.4.251`;
     scoreImg.alt = '';
     name.append(scoreImg, document.createTextNode(` ${wind} ${scoreSeatName(seat)}${suffix}`));
     const money = document.createElement('span');
@@ -10145,7 +10148,7 @@ function loadBackground() {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = 'assets/bg/underwater.jpg?v=1.4.250';
+    img.src = 'assets/bg/underwater.jpg?v=1.4.251';
   });
 }
 
@@ -10157,8 +10160,8 @@ function loadBoatAssets() {
     img.src = src;
   });
   return Promise.all([
-    load('assets/icons/cat-on-boat.png?v=1.4.250'),
-    load('assets/icons/fishing-rod.png?v=1.4.250'),
+    load('assets/icons/cat-on-boat.png?v=1.4.251'),
+    load('assets/icons/fishing-rod.png?v=1.4.251'),
   ]).then(([cat, rod]) => {
     catBoatImage = cat;
     rodImage = rod;
@@ -10205,13 +10208,13 @@ async function boot() {
       wildcardImage = new Image();
       wildcardImage.onload = () => resolve();
       wildcardImage.onerror = () => resolve();
-      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.250';
+      wildcardImage.src = 'assets/tiles/wildcard.png?v=1.4.251';
     }),
     new Promise((resolve) => {
       inkSplashImage = new Image();
       inkSplashImage.onload = () => resolve();
       inkSplashImage.onerror = () => resolve();
-      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.250';
+      inkSplashImage.src = 'assets/icons/ink-splash.png?v=1.4.251';
     }),
   ]);
   game.images = { ...loaded.images, ...kingLoaded.images, WILD: wildcardImage };
@@ -10240,7 +10243,7 @@ if (new URLSearchParams(location.search).has('test')) {
     renderHand, renderTarget, updateHUD, findKongTile, hookPosition, music,
     paceFactor, GAME_SECONDS, MIN_GAME_SECONDS, MAX_GAME_SECONDS, formatClock, parseClock,
     HAIDI_SECONDS, winContext, openingWinContext, checkCatch, randomTileKind, analyzeDiscards, selectDiscard,
-    finishReel, finishAiReel, startCast, playCastFx, castFxLine, togglePeekCollapsed, playWinFx, winFxTheme, WIN_FX_THEMES, WIN_FX_MS, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
+    finishReel, finishAiReel, startCast, playCastFx, castFxLine, togglePeekCollapsed, playWinFx, winFxTheme, WIN_FX_THEMES, WIN_FX_MS, music, renderFlowers, checkInitialSelfDraw, checkAiOpeningWins,
     continueAfterOpeningFlowerDecline, hookPositionFor,
     MEMORY_FLIP_CHANCE, MEMORY_FLIP_DELAY, MEMORY_FLIP_DURATION, CLAIM_SECONDS, fishFaceDown,
     discard, nextBotDiscard, passClaim, buildClaimActions, chooseOpponentDiscardKind,

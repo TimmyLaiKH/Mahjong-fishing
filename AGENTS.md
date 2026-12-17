@@ -6,7 +6,7 @@ sea, hook tiles from an endless weighted pool and race to a legal winning hand. 
 three AI seats; 聯機 uses PeerJS P2P room codes. No backend, accounts, build step, framework or
 bundler — all state lives in the browser.
 
-Current version: **1.4.250**. History lives in `CHANGELOG.md`; the latest handover (what just
+Current version: **1.4.251**. History lives in `CHANGELOG.md`; the latest handover (what just
 changed, verification, pending ideas) lives in `HANDOFF.md`. This file holds only the rules that
 stay true.
 
@@ -194,6 +194,14 @@ stay true.
   Each CSS block acts out its slogan; props may also use `.win-<id> .win-hero::before/::after` and
   override `.win-portrait` animation. Motion `roll` (玄武 coins) uses `--yy`; odd bits get `.win-roll-back`.
   墨魚 bits use `splat` with alternating `.win-splat-ink` / `.win-splat-powder`.
+- **Win sounds (1.4.251).** `js/win-sfx.js` synthesises each character's win sound live with Web Audio
+  (oscillators + filtered noise — no samples/recordings, so no third-party audio). `scheduleWinSfx(ctx,
+  dest, id, { selfDraw })` is pure scheduling (also used by OfflineAudioContext in
+  `tests/browser-win-sfx.test.html`); timing follows the animation (0.25 s slam, 0.85 s stamp, motif,
+  ends by `WIN_FX_SECONDS` 3.5 s ≤ `WIN_FX_MS`). `music.winFanfare(id, opts)` in audio.js obeys the
+  effects switch + master volume, ducks the BGM to 35 %, and `music.stopWin()` (called from
+  `playWinFx`'s finish) fades it out on skip. `MOTIF_GAIN` balances loudness — re-measure if a motif
+  changes. New characters need a `MOTIFS` entry.
 - **Penguin** picks a sea tile or item; `fish.frozenUntil` / `frozenBy` for `FREEZE_SECONDS = 8`.
   `canHookFish()` allows only the caster; other hooks retract (`retractFromFrozenFish()`,
   `catchRejected.reason = 'frozen'`). Pressing the skill again while `game.freezeSelection` is on

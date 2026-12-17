@@ -7,25 +7,27 @@
  * gesture, then start normally.
  */
 
+import { scheduleWinSfx, WIN_SFX_SECONDS } from './win-sfx.js?v=1.4.251';
+
 export const TRACKS = Object.freeze([
   {
     name: '茶樓早晨',
-    file: 'assets/audio/bgm-teahouse.mp3?v=1.4.250',
+    file: 'assets/audio/bgm-teahouse.mp3?v=1.4.251',
     source: 'scripts/compose_music.py',
   },
   {
     name: '維港夜色',
-    file: 'assets/audio/bgm-harbour.mp3?v=1.4.250',
+    file: 'assets/audio/bgm-harbour.mp3?v=1.4.251',
     source: 'scripts/compose_music.py',
   },
   {
     name: '漁港晨曦',
-    file: 'assets/audio/bgm-village.mp3?v=1.4.250',
+    file: 'assets/audio/bgm-village.mp3?v=1.4.251',
     source: 'scripts/compose_music.py',
   },
   {
     name: '南丫島午後',
-    file: 'assets/audio/bgm-lamma.mp3?v=1.4.250',
+    file: 'assets/audio/bgm-lamma.mp3?v=1.4.251',
     source: 'scripts/compose_music.py',
   },
 ]);
@@ -49,8 +51,10 @@ export function createMusic() {
     return index;
   }
 
+  // 1.4.251: the background track ducks while a win sound plays.
+  let duck = 1;
   function musicGain() {
-    return Math.min(1, masterVolume * musicVolume);
+    return Math.min(1, masterVolume * musicVolume * duck);
   }
 
   function load(index) {
@@ -134,7 +138,7 @@ export function createMusic() {
   // reference clip; starts with no leading silence). Both follow the effects switch
   // and the master volume.
   let context = null;
-  const TILE_SOUND = 'assets/audio/tile-slap.wav?v=1.4.250';
+  const TILE_SOUND = 'assets/audio/tile-slap.wav?v=1.4.251';
   // Pre-create a small pool so a tile play never pays a fresh network fetch +
   // decode cost. Each element is loaded once at start-up; tile() just resets
   // currentTime and calls play(), so the sound begins instantly.
@@ -194,8 +198,55 @@ export function createMusic() {
     } catch { /* sound is optional */ }
   }
 
+  // 1.4.251: per-character win sound (js/win-sfx.js), synthesised live. It
+  // follows the effects switch and master volume, ducks the music, and
+  // stopWin() fades it out when the animation is skipped.
+  let winBus = null;
+  let winTimer = null;
+  function setDuck(value) {
+    duck = value;
+    if (audio) audio.volume = musicGain();
+  }
+  function stopWin() {
+    clearTimeout(winTimer);
+    winTimer = null;
+    setDuck(1);
+    const bus = winBus;
+    winBus = null;
+    if (!bus || !context) return;
+    try {
+      const now = context.currentTime;
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(bus.gain.value, now);
+      bus.gain.linearRampToValueAtTime(0, now + 0.2);
+      setTimeout(() => { try { bus.disconnect(); } catch { /* already gone */ } }, 400);
+    } catch { /* sound is optional */ }
+  }
+  function winFanfare(id, options = {}) {
+    stopWin();
+    if (!effectsEnabled || masterVolume <= 0) return false;
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      const bus = ctx.createGain();
+      bus.gain.value = Math.min(1, masterVolume * 1.6);
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 6;
+      bus.connect(comp).connect(ctx.destination);
+      winBus = bus;
+      const seconds = scheduleWinSfx(ctx, bus, id, options);
+      setDuck(0.35);
+      winTimer = setTimeout(() => { winBus = null; setDuck(1); setTimeout(() => { try { bus.disconnect(); } catch { /* gone */ } }, 300); }, seconds * 1000);
+      return true;
+    } catch { return false; }
+  }
+
   return {
     start,
+    winFanfare,
+    stopWin,
     suspend,
     resume,
     setMusicEnabled,

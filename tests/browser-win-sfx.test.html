@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>角色胡牌音效測試</title>
+  <style>body { font-family: system-ui, sans-serif; margin: 16px; } #result { font-weight: 700; white-space: pre-wrap; }</style>
+</head>
+<body>
+  <pre id="result">測試中…</pre>
+  <script type="module">
+    // 1.4.251: render every character's win sound offline (same bus + compressor
+    // as js/audio.js) and check it is audible, never clips and is unique.
+    import { scheduleWinSfx, WIN_SFX_IDS, WIN_SFX_SECONDS } from '../js/win-sfx.js';
+    const output = document.getElementById('result');
+    const lines = [];
+    const check = (name, ok, detail = '') => lines.push(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? `（${detail}）` : ''}`);
+    const RATE = 22050;
+    async function render(id, selfDraw = false) {
+      const ctx = new OfflineAudioContext(1, Math.ceil(RATE * (WIN_SFX_SECONDS + 0.3)), RATE);
+      const bus = ctx.createGain();
+      bus.gain.value = 0.32 * 1.6;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 6;
+      bus.connect(comp).connect(ctx.destination);
+      scheduleWinSfx(ctx, bus, id, { selfDraw });
+      return (await ctx.startRendering()).getChannelData(0);
+    }
+    const rms = (d, a, b) => {
+      let s = 0; const i0 = Math.floor(a * RATE), i1 = Math.floor(b * RATE);
+      for (let i = i0; i < i1; i += 1) s += d[i] * d[i];
+      return Math.sqrt(s / (i1 - i0));
+    };
+    const envelope = (d) => Array.from({ length: 70 }, (_, k) => rms(d, k * 0.05, k * 0.05 + 0.05));
+    async function run() {
+      const expected = ['cat-boat', 'bee', 'dragon', 'giraffe-boat', 'monkey-boat', 'panda-raft',
+        'penguin-iceberg', 'phoenix', 'pig-boat', 'sparrow', 'squid', 'turtle'];
+      check('12 個角色都有專屬音效', expected.every((id) => WIN_SFX_IDS.includes(id)) && WIN_SFX_IDS.length === 12, WIN_SFX_IDS.join(','));
+      check('音效長度唔超過動畫 3.6 秒', WIN_SFX_SECONDS <= 3.6, String(WIN_SFX_SECONDS));
+      const envs = {};
+      window.__wavs = {};
+      for (const id of expected) {
+        const d = await render(id);
+        let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v));
+        check(`${id} 聽得到`, peak > 0.05, peak.toFixed(3));
+        check(`${id} 冇爆音`, peak < 1, peak.toFixed(3));
+        check(`${id} 角色段落有聲（1–3 秒）`, rms(d, 1, 3) > 0.004, rms(d, 1, 3).toFixed(4));
+        check(`${id} 結尾收得乾淨`, rms(d, WIN_SFX_SECONDS, WIN_SFX_SECONDS + 0.3) < 0.01, rms(d, WIN_SFX_SECONDS, WIN_SFX_SECONDS + 0.3).toFixed(4));
+        envs[id] = envelope(d);
+        window.__wavs[id] = Array.from(d);
+      }
+      const corr = (a, b) => {
+        const m = (x) => x.reduce((s, v) => s + v, 0) / x.length;
+        const ma = m(a), mb = m(b); let n = 0, da = 0, db = 0;
+        a.forEach((v, i) => { n += (v - ma) * (b[i] - mb); da += (v - ma) ** 2; db += (b[i] - mb) ** 2; });
+        return n / Math.sqrt(da * db);
+      };
+      let worst = 0, pair = '';
+      for (let i = 0; i < expected.length; i += 1) for (let j = i + 1; j < expected.length; j += 1) {
+        const c = corr(envs[expected[i]], envs[expected[j]]);
+        if (c > worst) { worst = c; pair = `${expected[i]}/${expected[j]}`; }
+      }
+      check('每個角色嘅音效節奏都唔同', worst < 0.97, `${pair} ${worst.toFixed(3)}`);
+      const self = await render('dragon', true);
+      check('自摸多一下鐘聲', rms(self, 0.9, 1.4) > rms(Float32Array.from(window.__wavs.dragon), 0.9, 1.4), '');
+      const unknown = await render('nobody');
+      check('未知角色用預設音效', rms(unknown, 0.5, 3) > 0.004);
+      const pass = lines.filter((line) => line.startsWith('PASS')).length;
+      output.textContent = `結果：${pass} 通過，${lines.length - pass} 失敗\n${lines.join('\n')}`;
+    }
+    run().catch((error) => { output.textContent = `測試失敗：${error}`; });
+  </script>
+</body>
+</html>
